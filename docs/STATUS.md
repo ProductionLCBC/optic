@@ -44,7 +44,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-08, after his try of the revised brief's build, given once the cue thumbnails that went stale after a thumbnail frame or a grade were fixed, with the brief's recommended answers; every spec correction on the branch before its code (2bcaf3e, 2c3ec7c, 962f681, 8316283, 8b0ac2e; Spec 11 §14's G-87 to G-114); `area/in-out` merged into `main` with `--no-ff` (9df2984), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | merged | Adam's `approved` on 2026-12-08 ("This looks good to me, approved."), as built, with the brief's recommended answers to its six readings; no soak, on his word at stop 2; every spec correction on the branch before its code (1c93719; Spec 11 §14's G-120 to G-131 and G-168); `area/end-actions` merged into `main` with `--no-ff` (6904de4), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | merged | Merged 2026-12-08 (230b2fa) on Adam's `approved` after his third try of its build, as built, with the recommended answers to its twelve readings (G-171 to G-180, G-183, G-184); the four faults his tries found fixed first (G-170, G-181, G-182). |
-| 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | in progress | Started 2026-12-08 on `area/command-browser`, from `main` after Areas 27 and 28 merged, plan approved with Adam's answers (every recommendation: edits by object in two groups, Library Edits and Machine Edits, each picking the object, the action and the field with a value control for its type; OCore's field tables made public as they are, the area's one change under `core/`; the later commands marked and not pickable, the inverses left out; a cue's palette without Channels and edits; the crash commands last in System with a Test tag, not in a cue's palette; Edit… on a command row opening the browser filled in); the mockup and the corrections' exact text first, then a stop for his look. |
+| 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | in progress | Started 2026-12-08 on `area/command-browser`, from `main` after Areas 27 and 28 merged, plan approved with Adam's answers (every recommendation: edits by object in two groups, Library Edits and Machine Edits, each picking the object, the action and the field with a value control for its type; OCore's field tables made public as they are, the area's one change under `core/`; the later commands marked and not pickable, the inverses left out; a cue's palette without Channels and edits; the crash commands last in System with a Test tag, not in a cue's palette; Edit… on a command row opening the browser filled in). Stop 1 reached the same day: the mockup and the corrections' exact text with eighteen readings (G-191 to G-208) wait for his look. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02. |
 | v2 | Slide designer, timelines and clocks, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
@@ -67,10 +67,16 @@ System with a quiet Test tag, in a macro's and a binding's browser only; Edit…
 row opening the browser at its form, filled in. Reading the code found three faults in
 today's browser (an audit that checks a leaf the cue's palette doesn't have, the cue's and
 the macro's media choosers given no machine root, search not focused when the panel opens),
-which the area fixes. Next: the mockup (`nimbalyst-local/mockups/command-browser.mockup.html`)
-and the corrections' exact text with their readings from G-185
-(`nimbalyst-local/mockups/command-browser-corrections.md`), then stop 1 for his look;
-nothing in `core/` or a spec changes before his OK.
+which the area fixes. **Stop 1 reached** (2026-12-08): the working mockup
+(`nimbalyst-local/mockups/command-browser.mockup.html`: the 760 by 560 browser on Spec 10
+§4's rule, its tree and a form for every command and edit, the three scopes, the
+demonstrations the plan names, Edit… on a macro's rows, every measure holding) and the
+corrections' exact text (`nimbalyst-local/mockups/command-browser-corrections.md`, its quotes
+proved by a script: Spec 11 §4, §9, §13 and §14, Spec 10 §11, §15 and §18, OCore's tables
+made public) wait for his look, with eighteen readings (G-191 to G-208; his six plan answers
+are G-185 to G-190) and whether the drawing goes to `docs/mockups/`. Drawing it found that
+playlists, being the machine root's (Spec 1 §5), belong under Machine Edits. The branch is
+pushed with no commit of its own; nothing in `core/` or a spec changes before his OK.
 
 **Area 28, the command log, merged** (230b2fa, 2026-12-08) on Adam's `approved` ("Tested,
 worked well. Approved.") after his third try of its build, as built, with the recommended
