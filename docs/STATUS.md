@@ -44,39 +44,38 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-08, after his try of the revised brief's build, given once the cue thumbnails that went stale after a thumbnail frame or a grade were fixed, with the brief's recommended answers; every spec correction on the branch before its code (2bcaf3e, 2c3ec7c, 962f681, 8316283, 8b0ac2e; Spec 11 §14's G-87 to G-114); `area/in-out` merged into `main` with `--no-ff` (9df2984), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | merged | Adam's `approved` on 2026-12-08 ("This looks good to me, approved."), as built, with the brief's recommended answers to its six readings; no soak, on his word at stop 2; every spec correction on the branch before its code (1c93719; Spec 11 §14's G-120 to G-131 and G-168); `area/end-actions` merged into `main` with `--no-ff` (6904de4), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | merged | Merged 2026-12-08 (230b2fa) on Adam's `approved` after his third try of its build, as built, with the recommended answers to its twelve readings (G-171 to G-180, G-183, G-184); the four faults his tries found fixed first (G-170, G-181, G-182). |
-| 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | in progress | Started 2026-12-08 on `area/command-browser`, from `main` after Areas 27 and 28 merged, plan approved with Adam's answers (every recommendation: edits by object in two groups, Library Edits and Machine Edits, each picking the object, the action and the field with a value control for its type; OCore's field tables made public as they are, the area's one change under `core/`; the later commands marked and not pickable, the inverses left out; a cue's palette without Channels and edits; the crash commands last in System with a Test tag, not in a cue's palette; Edit… on a command row opening the browser filled in). Stop 1 reached the same day: the mockup and the corrections' exact text with eighteen readings (G-191 to G-208) wait for his look. |
+| 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | brief waiting for approval | Built on `area/command-browser` (3159ec0) after Adam's answers to its plan (G-185 to G-190) and at stop 1 (G-191 to G-208, every recommendation, the drawing kept out of `docs/mockups/`), the corrections on the branch before the code (90bd786), OCore's edit tables public (8e51aaa); `scripts/ci-local.sh` and the branch's full hosted run green; the brief, with four readings made while building (G-209 to G-212), is the final message of its session, 2026-12-09. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02. |
 | v2 | Slide designer, timelines and clocks, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
 
-**Area 29, every command in the command browser, in progress** (2026-12-08) on
-`area/command-browser`, in its worktree `.claude/worktrees/area-command-browser`, branched
-from `main` after Areas 27 and 28 merged. The plan
-(`nimbalyst-local/plans/implement-tracker-item-build-17966487893-adaptive-canyon.md`) is
-approved with Adam's answers in his form of 2026-12-08, every recommendation: the edits by
-object in two groups, Library Edits and Machine Edits, each object's form picking which one
-from what exists, then the action (Set a Field first, then New, Delete, Renumber, Swap,
-Duplicate and the object's own), then the field with a value control for its type, search
-finding fields too; OCore's edit field tables made public as they are, read-only, the area's
-one change under `core/`, with the app's own lists for the objects that have none; the later
-commands shown dimmed with their version and not pickable, media undelete and unreplace left
-out, and the fields v1 refuses or only reads left out of the menus; a cue's palette the
-macro's list without Channels and without edits; Area 28's crash and hang commands last in
-System with a quiet Test tag, in a macro's and a binding's browser only; Edit… on a command
-row opening the browser at its form, filled in. Reading the code found three faults in
-today's browser (an audit that checks a leaf the cue's palette doesn't have, the cue's and
-the macro's media choosers given no machine root, search not focused when the panel opens),
-which the area fixes. **Stop 1 reached** (2026-12-08): the working mockup
-(`nimbalyst-local/mockups/command-browser.mockup.html`: the 760 by 560 browser on Spec 10
-§4's rule, its tree and a form for every command and edit, the three scopes, the
-demonstrations the plan names, Edit… on a macro's rows, every measure holding) and the
-corrections' exact text (`nimbalyst-local/mockups/command-browser-corrections.md`, its quotes
-proved by a script: Spec 11 §4, §9, §13 and §14, Spec 10 §11, §15 and §18, OCore's tables
-made public) wait for his look, with eighteen readings (G-191 to G-208; his six plan answers
-are G-185 to G-190) and whether the drawing goes to `docs/mockups/`. Drawing it found that
-playlists, being the machine root's (Spec 1 §5), belong under Machine Edits. The branch is
-pushed with no commit of its own; nothing in `core/` or a spec changes before his OK.
+**Area 29, every command in the command browser, brief waiting for approval** (2026-12-09)
+on `area/command-browser` (3159ec0, pushed), in its worktree
+`.claude/worktrees/area-command-browser`. Adam answered stop 1 with every recommendation
+(G-191 to G-208) and the drawing kept out of `docs/mockups/`; the corrections went on the
+branch before the code (90bd786: Spec 11 §4, §9, §13 and §14, Spec 10 §11, §15 and §18),
+then OCore's edit field tables made public and read-only, the area's one change under
+`core/` (8e51aaa), then the app (beb76d6, 3159ec0). The branch has: the command browser at
+760 by 560, a searchable tree of every Spec 2 §3 command and every edit, each with a small
+form of pickers beside the tree and its canonical text under the form, and a typed line at
+the foot for anything; the edits by object under Library Edits and Machine Edits, each
+picking which one, the action and the field, its value control set to the field's current
+value; the later commands dimmed with their version; a cue's palette without Channels, the
+edits and what changes the library, a cue's command that changes the library warned of;
+Edit… on a cue's and a macro's command rows, and Change in Settings ▸ Key Bindings, opening
+the browser filled in, the old one-line editor gone; every prompt on Spec 10 §4's rule
+(G-204). Tests build every command and every edit from its form, print and parse it, and
+send each edit to the engine's editor on the fixture. `scripts/ci-local.sh` and the
+branch's full hosted run are green on 3159ec0, and the Release try-out app is built in the
+worktree (`.build/xcode`), which the Desktop's chooser lists. `scripts/ci-local.sh`'s first
+run on 3159ec0 failed once in a test this area doesn't touch, ScriptedEngineTests'
+`test_itSendsEventsToEveryClientAndSeesThemLeave` (Area 13's socket harness, a
+five-second wait for the engine to see a client leave); it passed thirty times alone and
+in the rerun, and hadn't failed in any earlier kept log. A second failure would want it
+looked at. Nothing of it is on `main`;
+the brief, the final message of its session, waits for his `approved`, with four readings
+made while building (G-209 to G-212, Needs Adam).
 
 **Area 28, the command log, merged** (230b2fa, 2026-12-08) on Adam's `approved` ("Tested,
 worked well. Approved.") after his third try of its build, as built, with the recommended
@@ -267,7 +266,18 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-None. Area 28's brief was answered "Tested, worked well. Approved." after Adam's third try
+**Area 29, every command in the command browser** (the final message of its session,
+2026-12-09; code on `area/command-browser` at 3159ec0). It asks for his `approved`, after a
+try of the Release build if he wants one, and his word on the four readings made while
+building, each recommended as built (Spec interpretations, G-209 to G-212): Set a Field
+opening at the field's current value; the pickers leaving out what the engine always refuses
+(the built-ins' Delete, Renumber and Swap dimmed, Replace's With without the item itself or
+anything not in the pool); an action with nothing to act on kept, its picker empty and Add
+disabled; the form's label column widening to its longest label in a longer language.
+Nothing else waits: his answers to the plan and at stop 1 are in the specs on the branch
+(Spec 11 §14's G-185 to G-208).
+
+Area 28's brief was answered "Tested, worked well. Approved." after Adam's third try
 of its build: approved as built, with the recommended answer to each of its twelve readings,
 which follow under Spec interpretations; Area 28 merged (230b2fa). Area 27's brief (the
 final message of its session, 2026-12-08) was answered "This looks
@@ -623,6 +633,9 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
+Area 29's, made while building after its stop 1, wait for Adam's word with its brief
+(2026-12-09); they are the first rows below, numbered G-209 to G-212 here only, after Spec
+11 §14's G-185 to G-208, which hold his answers to its plan and at stop 1 on the branch.
 Area 28's, made while building after its stop 1 and after Adam's tries, were answered with
 its `approved` on 2026-12-08, as built, with the brief's recommended answers; they are the
 first rows below, numbered G-171 to G-180, G-183 and G-184 (Spec 11 §14 holds his answers
@@ -675,6 +688,10 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 11 §4 as corrected for Area 29, Set a Field (G-209) | What the value control holds when a field is picked | The field's current value, as the library or the machine holds it, so a change starts from what is there; a field left out, or null, opens empty (Area 29, waiting for Adam) | Empty, or the type's default, the value typed from nothing |
+| Spec 5 §6 and Spec 11 §4, what the pickers offer (G-210) | Whether the browser offers what the engine always refuses | Left out or dimmed: with preset 1 or transitions 1–3 picked, Delete, Renumber and Swap dimmed (disabled, not hidden) and one already chosen saying "This one is built in and stays."; Swap's With without the object itself or the built-ins; Replace's With without the item replaced, the pool's media by hash only (Spec 2 §3); a preset's `*` layout without Not Set (Spec 1 §2). What depends on the whole library, as a renumber that would leave references dangling (check 5), is left to the engine's refusal (Area 29, waiting for Adam) | Everything offered, the engine's refusal logged when the macro runs |
+| Spec 10 §4, an action with nothing to act on (G-211) | Swap on a library with one grade, Move on a channel with one audio output | The action stays in the menu, its picker empty and Add disabled (Area 29, waiting for Adam) | The action hidden until there is something to act on |
+| Spec 10 §4, the form's label column (G-212) | A label longer than the drawing's 128 points, as in a longer language | The column widens to the form's longest label, up to half the form's width, the controls moving right with it (Area 29, waiting for Adam) | The drawing's 128, a longer label cut short |
 | Spec 10 §2 as corrected 2026-12-08, the engine opening the app again (G-171) | Whether a connection the engine itself drops, for falling too far behind, counts as the app ending | It doesn't: only a close by the app with neither `bye` nor `stop` opens it again; a dropped app connects again on its own (Area 28, approved as built) | Any close without `bye` opening the app, which would open a second copy beside the one still running |
 | Spec 10 §2 and §3 as corrected 2026-12-08, the reopen's note (G-172) | When "Opened the app again" is noted in the command log | Once the system says the app opened; an open that fails is an engine log line naming the path and the reason (Area 28, approved as built) | Noted when the open is asked for, whether or not it worked |
 | Spec 10 §3 as corrected 2026-12-08, `app` (G-173) | Which app names itself | Only Project O running from its `.app` bundle, with the bundle's path; a test host or a bare executable never does, so nothing reopens it (Area 28, approved as built) | Any client of the local socket with its executable's path |
@@ -936,11 +953,11 @@ Found while planning Area 24 (2026-12-06), not fixed there:
 
 ## Next
 
-**Area 29, every command in the command browser** (branch `area/command-browser`), in its
-own Nimbalyst worktree session: the next area in `docs/build-order.md` that can start, with
-Areas 27 and 28 merged. App only; its plan asks Adam
-the open points its block names, and its mockup stops for his look before any correction
-or code. Its prompt, verbatim from `docs/build-order.md`:
+**Area 21, output performance and quality** (branch `area/output-performance`), in its own
+Nimbalyst worktree session: the one v1 area not yet started, engine only. It runs on the
+bench Mac in windows Adam sets aside, and nothing in it runs unattended: it starts by
+asking him what he sees on the outputs, and its first measuring run is the soak Area 17
+owes. Its prompt, verbatim from `docs/build-order.md`:
 
 ```
 Read docs/STATUS.md, then CLAUDE.md. Work on exactly one area from
@@ -958,45 +975,27 @@ message under the four headings in CLAUDE.md. Then stop. Merge only when I write
 ```
 
 ```
-Area: 29, every command in the command browser. Spec: docs/specs/11-edit-mode.md §4 (the
-palette's command browser) and §9 (the macro editor), docs/specs/10-show-mode-ui.md §11
-(Key bindings: a binding's command is picked in the browser), Spec 2 §3 and §4 (the v1
-vocabulary and its text forms) and Spec 5 §3 and §4 (the edit commands). Starts after
-Area 22 is merged. Adam's word of 2026-12-07: "the full list of commands being in the gui
-selection for features like macros and key bindings". On main: the browser offers
-Playback (next, previous, cue N, a list's or an item's cue, an item's section, playlist
-load, disarm), Channels in a macro and a binding (write media or text, clear, reset,
-play, pause and stop, seek, end behavior, lock, freeze, grade, transition, audio
-transition, gain), Stacks and outputs, Audio, Macros, Timers, Popups and System
-(clearall, preflight, snapshot, undo, redo); anything else only typed in canonical text
-at the browser's foot; no edits (Spec 11 §4). Not offered as a form: a cue's state (cue N
-state, and an item's or a list's), stack all and audio all, a write's in, out and loop
-and its riders (transition, audio transition, grade, gain, once or track), system
-restore list and system restore snapshot, media import, rebuild, replace and delete, and
-every edit. His answer of 2026-12-07: every Spec 2 §3 command and every edit, each with
-a form, in a macro's browser and a key binding's. Propose the Spec 11 §4 and §9 and Spec
-10 §11 corrections in the plan: how the edits are laid out (for example by object, then
-the address from what exists, then the field or verb with a form for its type, as edit
-machine operatorLock.enabled true locks the station); what is left out or marked (the
-inverses media undelete and unreplace; what v1 refuses with notInV1, as history jump;
-freeze, offered today though live sources are v1.5); and whether a cue's palette takes
-the same list (Spec 11 §4: it offers no edits; Spec 5 §2: an edit in a cue is
-permanent): ask Adam. Draw the browser with its new groups as a Nimbalyst mockup in
-~/Developer/project-o/nimbalyst-local/mockups/ on Spec 10 §4's reference and stop for
-Adam's look; on his OK the corrections go on the branch before the code. Tests first,
-with one that fails when a command or an edit in OCore's vocabulary has no form in the
-browser, and every form's command round-tripping through the printer and the parser
-(parse(print(x)) == x). App only: the engine already takes every command and every edit
-from every source (Spec 5 §2).
+Area: 21, output performance and quality. Spec: docs/specs/4-render-pipeline.md, with
+§1's five guarantees and §3's thread rules unchanged, §2 for pacing, §12 for failures and
+§13 for the measurement, and §15 and §16 for the soak and the capture rig. From Adam's
+tries of 2026-11-30: "output could def be better". Start by asking Adam what he sees and
+where: stutter or repeats, tearing, softness or scaling, color, text, latency; on which
+output, at which format, with which media. Then measure before changing anything: the
+soak on the bench Mac with its metrics and, on the card's loop, capture
+(scripts/soak.sh tests/soak/spike.json --machine <bench root> --capture --no-lan, the
+root from scripts/bench-machine.py), and a short run with his own media. That run is also
+the soak Area 17 owes (docs/STATUS.md, Decisions). Known already: at 2160p30 this iMac is
+over the GPU budget; a display beside the card re-presents at the card's drift, about
+once in three minutes, accepted with Area 7; on 2026-11-30, with no card in the machine,
+output 2 showed watchdog lines of 41 to 49 ms about a dozen times in forty-five minutes.
+Stop for review with the numbers and a ranked list of causes and fixes; Adam picks which
+go in. Then each fix tests first, with golden images where a render changes, and a green
+soak before the brief. It runs on the bench Mac in windows Adam sets aside, independent of
+the app areas. Nothing here runs unattended. Nothing in app/.
 ```
 
-**Beside it:** Areas 22 to 28 have merged; Area 29 is in progress in its own session (Now).
-It adds to the command browser, which
-Area 27 gave new command forms (`channel N end clear transition R DURATION offset
-DURATION`, `channel N clear transition R`) and Area 28 three more (`system crash engine`,
-`system crash app`, `system hang engine`), all on `main` for it to take in. Area 21, output performance and quality
-(`area/output-performance`, engine only), whenever Adam sets the bench Mac aside; its
-first measuring run is the soak Area 17 owes, and nothing in it runs unattended. Besides the areas, each on Adam's word:
+**Beside it:** Areas 22 to 28 have merged; Area 29's brief waits for Adam's `approved`
+(Now), its branch to merge on his word. Besides the areas, each on Adam's word:
 
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
   the system's accessibility audit, with Area 17's panels and Area 18's Forgot Passcode….
@@ -1006,4 +1005,4 @@ first measuring run is the soak Area 17 owes, and nothing in it runs unattended.
   writer and changes on disk), Area 8 (the media edits and the defaults edits), Area 12
   (edit undo and redo, and the restores), Area 14 (the edits of the library's and the
   machine's objects), Area 17 (outputs, audio outputs, key bindings and the machine
-  settings) and Area 18 (the lock's edit).
+  settings) and Area 18 (the lock's edit); Area 29 put every edit in the command browser.

@@ -2,7 +2,7 @@
 
 A Metal-native macOS presenter with DeckLink SDI output, built by LCBC Church for a multi-campus church. Working name until the brand team names it.
 
-**Status, 2026-12-08:** in development; it has not run a service yet. Every v1 area of `docs/build-order.md` has shipped: the playback engine, the operator app's show mode and edit mode, the Settings window and the operator lock. The work now is a round of changes from hands-on tries of the app, before a pilot at one campus. `docs/STATUS.md` is the current one-page view.
+**Status, 2026-12-09:** in development; it has not run a service yet. Every v1 area of `docs/build-order.md` has shipped: the playback engine, the operator app's show mode and edit mode, the Settings window and the operator lock. The work now is a round of changes from hands-on tries of the app, before a pilot at one campus. `docs/STATUS.md` is the current one-page view.
 
 ## What works today
 
@@ -20,11 +20,11 @@ A Metal-native macOS presenter with DeckLink SDI output, built by LCBC Church fo
 | Stage | Areas | State |
 | --- | --- | --- |
 | v1: run a Sunday at one campus from a linked playlist | 1–19 | shipped |
-| Before the pilot: changes from hands-on tries | 20–29 | 20 and 22 to 28 shipped; 21 and 29 not started |
+| Before the pilot: changes from hands-on tries | 20–29 | 20 and 22 to 28 shipped; 29 in review; 21 not started |
 | v1.5: after the pilot | — | specs to write |
 | v2 | — | deferred |
 
-- **Before the pilot:** UI performance (shipped); output performance and quality; a written design reference with every view moved onto it (shipped); tracking lanes per channel (shipped); cue tiles showing what each cue changes (shipped); sections with their own identity and colors (shipped); a seek step and an in/out inspector (shipped); end actions with an offset (shipped); a command log beside the command bar; every command in the command browser.
+- **Before the pilot:** UI performance (shipped); output performance and quality; a written design reference with every view moved onto it (shipped); tracking lanes per channel (shipped); cue tiles showing what each cue changes (shipped); sections with their own identity and colors (shipped); a seek step and an in/out inspector (shipped); end actions with an offset (shipped); a command log beside the command bar (shipped); every command in the command browser (in review).
 - **v1.5:** runtime undo, library mode and local copies, NDI output, live inputs, audio transitions, a pre-flight report, optimize on import, macro guards and a scheduler, lookahead polish, distribution between campuses, and export and import.
 - **v2:** a slide designer, timelines and clocks (LTC, MTC, Art-Net), custom transitions, CCLI reporting.
 
