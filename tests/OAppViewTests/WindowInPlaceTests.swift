@@ -141,7 +141,10 @@ final class WindowInPlaceTests: XCTestCase {
         }
         divider.onEnd?()
         XCTAssertGreaterThan(widthChanges, 0, "the cells fill the row: the drag changed their width")
-        XCTAssertLessThan(widthChanges, 8, "and some steps left it as it was")
+        // One a row (the hosted runner's narrow screen) changes width with every point; more a row, not every step.
+        if bench.model.shownCueColumns > 1 {
+            XCTAssertLessThan(widthChanges, 8, "and some steps left it as it was")
+        }
         XCTAssertEqual(document.cells.map(ObjectIdentifier.init), made, "no cue cell made again")
     }
 
