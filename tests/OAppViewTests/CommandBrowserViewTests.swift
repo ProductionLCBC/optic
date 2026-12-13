@@ -187,4 +187,100 @@ final class CommandBrowserViewTests: XCTestCase {
         }
         XCTAssertEqual(found, [], "\n" + found.joined(separator: "\n"))
     }
+
+    /// G-213, Adam's answer after his try: one edge. In every form of a macro's browser, at every action of every object,
+    /// a row with a picker, a field or a segmented control in it ends at the column's right edge; a number is 72 wide; a
+    /// segmented control's segments share its width, so no well runs on past them.
+    func test_everyRowEndsAtTheColumnsRightEdge() throws {
+        let rig = try Rig()
+        let (panel, browser) = CommandBrowser.panel(model: rig.model, scope: .macro(99), action: "Add") { _ in }
+        panel.finish()
+        panel.layoutSubtreeIfNeeded()
+        let edge = try XCTUnwrap(browser.canon.superview).frame.width
+        XCTAssertEqual(edge, 484)
+        var found: [String] = []
+        var rows = 0
+        func look(_ what: String) {
+            browser.layoutSubtreeIfNeeded()
+            for row in browser.laidOut.rows {
+                for (view, width) in row {
+                    if width == .number, view.frame.width != 72 { found.append("\(what): a number \(view.frame.width) wide") }
+                    if let segments = view as? SegmentedView, width == .full, !segments.fills { found.append("\(what): segments don't fill") }
+                }
+                guard row.contains(where: { $0.width == .full }), let last = row.last?.view else { continue }
+                rows += 1
+                if abs(last.frame.maxX - edge) > 0.5 { found.append("\(what): a row ends at \(last.frame.maxX)") }
+            }
+        }
+        for leaf in browser.nodes.flatMap(\.children).compactMap(\.leaf) where leaf.canPick {
+            XCTAssertTrue(browser.select(leaf.kind), leaf.title)
+            guard case .object(let object) = leaf.kind else {
+                look(leaf.title)
+                continue
+            }
+            for action in EditForms.actions(object) {
+                browser.set("action", .text(action.rawValue))
+                look("\(object) \(action)")
+            }
+        }
+        XCTAssertGreaterThan(rows, 300, "every form's rows were looked at")
+        XCTAssertEqual(found, [], "\n" + found.joined(separator: "\n"))
+    }
+
+    /// Adam's try after the brief — a picker with nothing in it says so, dim and disabled, rather than stand blank.
+    func test_anEmptyPickerSaysNothingToPick() throws {
+        let rig = try Rig()
+        let (_, browser) = CommandBrowser.panel(model: rig.model, scope: .macro(99), action: "Add") { _ in }
+        XCTAssertTrue(browser.select(.object(.outputs)))
+        browser.set("action", .text(EditFormAction.create.rawValue))
+        let empty = browser.laidOut.rows.joined().compactMap { $0.view as? PickerPopUp }.filter { $0.numberOfItems == 0 }
+        XCTAssertEqual(empty.count, 1, "the fixture's Mac offers outputs no screen")
+        XCTAssertEqual(empty.first?.shownTitle, "Nothing to pick")
+        XCTAssertEqual(empty.first?.isEnabled, false)
+    }
+
+    /// Adam's try after the brief — the field's path shows once beside its words in the picker, not after them twice.
+    func test_aPickedFieldShowsItsPathOnce() throws {
+        let rig = try Rig()
+        let (_, browser) = CommandBrowser.panel(model: rig.model, scope: .macro(99), action: "Add") { _ in }
+        XCTAssertTrue(browser.select(.object(.outputs)))
+        let field = try XCTUnwrap(browser.controls["field"]?.first as? PickerPopUp)
+        XCTAssertEqual(field.shownTitle, "Label")
+        XCTAssertEqual(field.shownDetail, "label")
+    }
+
+    /// Adam's try after the brief — a field that also takes typing (a section, a map's key) has its chevron drawn as a
+    /// pull-down beside it, whose choice is typed into the field.
+    func test_aComboFieldsChevronIsAPullDownThatTypes() throws {
+        var got: [String] = []
+        let combo = ComboField(options: ["Verse", "Chorus"]) { got.append($0) }
+        combo.frame = NSRect(x: 0, y: 0, width: 300, height: 28)
+        combo.layoutSubtreeIfNeeded()
+        XCTAssertTrue(combo.menuButton.pullsDown)
+        XCTAssertEqual(combo.menuButton.frame, NSRect(x: 272, y: 0, width: 28, height: 28))
+        // One control in two pieces: the kit's tight 4 between them, not the 8 between controls.
+        XCTAssertEqual(combo.field.frame.maxX + 4, combo.menuButton.frame.minX)
+        XCTAssertTrue(combo.menuButton.isEnabled)
+        combo.menuButton.selectItem(at: 2)
+        combo.menuButton.sendAction(combo.menuButton.action, to: combo.menuButton.target)
+        XCTAssertEqual(got, ["Chorus"])
+        XCTAssertFalse(ComboField(options: []) { _ in }.menuButton.isEnabled, "drawn, dim, with nothing to pick")
+    }
+
+    /// Adam's try after the brief — a form of notes alone starts them at the form's edge, as "Nothing to set." does; under
+    /// a form's controls a note keeps to their column.
+    func test_aFormOfNotesAloneStartsThemAtTheEdge() throws {
+        let rig = try Rig()
+        let (panel, browser) = CommandBrowser.panel(model: rig.model, scope: .macro(99), action: "Add") { _ in }
+        panel.finish()
+        panel.layoutSubtreeIfNeeded()
+        XCTAssertTrue(browser.select(.crashEngine))
+        browser.layoutSubtreeIfNeeded()
+        XCTAssertEqual(browser.laidOut.notes.map(\.frame.minX), [0])
+        XCTAssertTrue(browser.select(.object(.outputs)))
+        browser.set("action", .text(EditFormAction.delete.rawValue))
+        browser.layoutSubtreeIfNeeded()
+        let control = try XCTUnwrap(browser.laidOut.rows.first?.first?.view)
+        XCTAssertEqual(browser.laidOut.notes.map(\.frame.minX), [control.frame.minX])
+    }
 }

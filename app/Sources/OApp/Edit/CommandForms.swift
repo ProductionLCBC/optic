@@ -121,7 +121,7 @@ public enum CommandForms {
 
     // MARK: - Controls
 
-    static func pick(_ key: String, _ choices: [FormChoice], _ width: FormControl.Width = .medium) -> FormControl {
+    static func pick(_ key: String, _ choices: [FormChoice], _ width: FormControl.Width = .full) -> FormControl {
         FormControl(key, .pick(choices), width: width)
     }
 
@@ -131,7 +131,7 @@ public enum CommandForms {
 
     static func unit(_ key: StringKey) -> FormControl { FormControl("", .unit(Strings.text(key)), width: .short) }
 
-    static func check(_ key: String, _ title: StringKey) -> FormControl { FormControl(key, .check(Strings.text(title)), width: .wide) }
+    static func check(_ key: String, _ title: StringKey) -> FormControl { FormControl(key, .check(Strings.text(title)), width: .full) }
 
     static func row(_ label: StringKey, _ controls: [FormControl]) -> FormRow { FormRow(Strings.text(label), controls) }
 
@@ -225,15 +225,15 @@ public enum CommandForms {
         case .cue:
             return [row(.editBrowserCueNumber, [field("cue", Strings.text(.editBrowserNumber))]), stateBox]
         case .listCue:
-            let cue = cues(context, list: state.int("list")).map { pick("cue", $0, .wide) } ?? field("cue", Strings.text(.editBrowserNumber))
-            return [row(.editBrowserList, [pick("list", lists(context), .wide)]), row(.editBrowserCueNumber, [cue]), stateBox]
+            let cue = cues(context, list: state.int("list")).map { pick("cue", $0, .full) } ?? field("cue", Strings.text(.editBrowserNumber))
+            return [row(.editBrowserList, [pick("list", lists(context), .full)]), row(.editBrowserCueNumber, [cue]), stateBox]
         case .itemCue:
             return [row(.editBrowserItem, [itemControl(context)]), row(.editBrowserCueNumber, [field("cue", Strings.text(.editBrowserNumber))]), stateBox]
         case .itemSection:
             return [row(.editBrowserItem, [itemControl(context)]),
-                    row(.editBrowserSection, [FormControl("section", .combo(sectionNames(context)), width: .medium)])]
+                    row(.editBrowserSection, [FormControl("section", .combo(sectionNames(context)), width: .full)])]
         case .playlist:
-            return [row(.editBrowserPlaylistName, [pick("playlist", playlists(context), .wide)])]
+            return [row(.editBrowserPlaylistName, [pick("playlist", playlists(context), .full)])]
         case .write:
             return writeRows(state, context: context)
         case .clear:
@@ -242,20 +242,20 @@ public enum CommandForms {
             return [channel, row(.editBrowserMode, [FormControl("mode", .segments([
                 FormChoice(.text("play"), Strings.text(.editBrowserPlay)), FormChoice(.text("pause"), Strings.text(.editBrowserPause)),
                 FormChoice(.text("stop"), Strings.text(.editBrowserStop)),
-            ]), width: .wide)])]
+            ]), width: .full)])]
         case .seek:
             return [channel, row(.editBrowserPosition, [field("position", "1:30"), unit(.editBrowserPastIn)])]
         case .endBehavior:
             var rows = [channel, row(.editBrowserAtEnd, [FormControl("end", .segments([
                 FormChoice(.text("loop"), Strings.text(.editBrowserLoop)), FormChoice(.text("hold"), Strings.text(.editBrowserHold)),
                 FormChoice(.text("clear"), Strings.text(.editBrowserClear)),
-            ]), width: .wide)])]
+            ]), width: .full)])]
             if state.text("end") == "clear" { rows += clearRows(state, context: context, starts: true) }
             return rows
         case .lock:
             return [channel, row(.editBrowserMode, [FormControl("mode", .segments([
                 FormChoice(.text("lock"), Strings.text(.editBrowserLockOn)), FormChoice(.text("unlock"), Strings.text(.editBrowserUnlock)),
-            ]), width: .wide)])]
+            ]), width: .full)])]
         case .grade:
             return [channel, row(.editFormGrade, [pick("grade", grades(context))]),
                     row(.editBrowserOver, [field("length", "0"), unit(.editBrowserSecondsUnit)])]
@@ -271,13 +271,13 @@ public enum CommandForms {
             return [row(.editFormOutput, [pick("output", outputs(context))]), row(.editFormStack, [pick("stack", stacks(context))])]
         case .blackout:
             return [row(.editFormStack, [pick("stack", stacks(context, all: true))]),
-                    row(.editBrowserBlackout, [FormControl("state", .segments(switchStates), width: .wide)])]
+                    row(.editBrowserBlackout, [FormControl("state", .segments(switchStates), width: .full)])]
         case .mute:
             return [row(.editFormStack, [pick("stack", stacks(context))]), row(.editFormChannel, [pick("channel", channels(context, all: false))]),
-                    row(.editBrowserMute, [FormControl("state", .segments(switchStates), width: .wide)])]
+                    row(.editBrowserMute, [FormControl("state", .segments(switchStates), width: .full)])]
         case .audioMute:
-            return [row(.editBrowserAudioOutput, [pick("audio", audioOutputs(context, all: true), .wide)]),
-                    row(.editBrowserMute, [FormControl("state", .segments(switchStates), width: .wide)])]
+            return [row(.editBrowserAudioOutput, [pick("audio", audioOutputs(context, all: true), .full)]),
+                    row(.editBrowserMute, [FormControl("state", .segments(switchStates), width: .full)])]
         case .timerSet:
             return [row(.editFormTimer, [pick("timer", timers(context))]), row(.editBrowserDuration, [field("duration", "5:00")]),
                     FormRow("", [check("up", .editFormCountsUp)])]
@@ -285,26 +285,26 @@ public enum CommandForms {
             return [row(.editFormTimer, [pick("timer", timers(context))])]
         case .popupSet:
             return [row(.editFormPopup, [pick("popup", popups(context))]),
-                    row(.editFormText, [field("text", "", numeric: false, .wide), FormControl("text", .variables(variables(catalog)), width: .short)]),
+                    row(.editFormText, [field("text", "", numeric: false, .full), FormControl("text", .variables(variables(catalog)), width: .short)]),
                     row(.editBrowserClearAfter, [field("after", Strings.text(.editBrowserNever)), unit(.editBrowserSecondsUnit)])]
         case .popupClear:
             return [row(.editFormPopup, [pick("popup", popups(context))])]
         case .mediaImport:
-            return [row(.editBrowserPath, [FormControl("path", .field(placeholder: Strings.text(.editBrowserNoneChosen), numeric: false), width: .wide,
+            return [row(.editBrowserPath, [FormControl("path", .field(placeholder: Strings.text(.editBrowserNoneChosen), numeric: false), width: .full,
                                                        enabled: false),
                                            FormControl("path", .choose, width: .short)])]
         case .mediaReplace:
             // An item can't replace itself: With offers the pool's others.
             let old = state.values["old"]
-            return [row(.editContentFormItem, [pick("old", pool(context), .wide)]),
-                    row(.editBrowserReplaceWith, [pick("new", pool(context).filter { $0.value != old }, .wide)])]
+            return [row(.editContentFormItem, [pick("old", pool(context), .full)]),
+                    row(.editBrowserReplaceWith, [pick("new", pool(context).filter { $0.value != old }, .full)])]
         case .mediaDelete:
-            return [row(.editContentFormItem, [pick("media", pool(context), .wide)])]
+            return [row(.editContentFormItem, [pick("media", pool(context), .full)])]
         case .restoreList:
-            let list = row(.editBrowserList, [pick("list", lists(context), .wide)])
+            let list = row(.editBrowserList, [pick("list", lists(context), .full)])
             guard let versions = versions(context, list: state.int("list")) else { return [list] }
             if versions.isEmpty { return [list, .note(Strings.text(.editBrowserNoVersions))] }
-            return [list, row(.editBrowserVersion, [pick("version", versions, .wide)])]
+            return [list, row(.editBrowserVersion, [pick("version", versions, .full)])]
         case .restoreSnapshot:
             guard let snapshots = snapshots(context) else { return [] }
             if snapshots.isEmpty { return [.note(Strings.text(.editBrowserNoSnapshots))] }
@@ -318,7 +318,7 @@ public enum CommandForms {
     /// `item N`: the live playlist's items by their place, or a number typed while none is live.
     static func itemControl(_ context: BrowserContext) -> FormControl {
         let items = items(context)
-        return items.isEmpty ? field("item", Strings.text(.editBrowserNumber)) : pick("item", items, .wide)
+        return items.isEmpty ? field("item", Strings.text(.editBrowserNumber)) : pick("item", items, .full)
     }
 
     /// The section names the library's lists give, for an item's section.
@@ -367,7 +367,7 @@ public enum CommandForms {
         ]), width: .full)]))
         switch content {
         case "media":
-            rows.append(row(.editContentFormItem, [pick("media", pool(context), .wide)]))
+            rows.append(row(.editContentFormItem, [pick("media", pool(context), .full)]))
             rows.append(row(.editBrowserIn, [field("in", "0:00"), unit(.editBrowserOut), field("out", Strings.text(.editBrowserEnd))]))
             rows.append(row(.editBrowserAtEnd, [pick("end", [
                 FormChoice(.text("default"), Strings.text(.editBrowserItemsDefault)),
@@ -386,7 +386,7 @@ public enum CommandForms {
             for index in 0..<(state.int("fields") ?? 0) {
                 rows.append(FormRow(Strings.text(.editBrowserField), [
                     field("fieldName.\(index)", Strings.text(.editBrowserFieldName), numeric: false, .number),
-                    field("fieldText.\(index)", "", numeric: false, .wide),
+                    field("fieldText.\(index)", "", numeric: false, .full),
                 ]))
             }
             rows.append(FormRow("", [FormControl("addField", .addField, width: .short),

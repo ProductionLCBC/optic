@@ -43,21 +43,28 @@ final class BrowserOutline: NSOutlineView {
 @MainActor
 final class ComboField: NSView {
     let field = ShowField(kind: .edit)
-    let menuButton = FlatButton("", style: .bare)
+    /// A pull-down of the kit's picker, its chevron alone: drawn whether or not there is anything to pick, dim when not.
+    let menuButton = PickerPopUp(pullsDown: true)
+    private let onPick: @MainActor (String) -> Void
 
     override var isFlipped: Bool { true }
 
     init(options: [String], onPick: @escaping @MainActor (String) -> Void) {
+        self.onPick = onPick
         super.init(frame: .zero)
         Kit.dressField(field)
-        menuButton.chevron = true
-        menuButton.drawsChevron = true
-        let menu = NSMenu()
-        for option in options { menu.addItem(ClosureMenuItem(title: option) { onPick(option) }) }
-        menuButton.dropMenu = menu
+        menuButton.addItem(withTitle: "")
+        for option in options { menuButton.addItem(withTitle: option) }
+        menuButton.target = self
+        menuButton.action = #selector(picked)
         menuButton.isEnabled = !options.isEmpty
         addSubview(field)
         addSubview(menuButton)
+    }
+
+    @objc private func picked() {
+        guard let title = menuButton.selectedItem?.title, !title.isEmpty else { return }
+        onPick(title)
     }
 
     @available(*, unavailable)
@@ -176,7 +183,8 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
         rowsScroll.drawsBackground = false
         rowsScroll.scrollerStyle = .overlay
         canon.maximumNumberOfLines = 2
-        canon.lineBreakMode = .byCharWrapping
+        // At words, a hash too long for a line broken where it must be.
+        canon.lineBreakMode = .byWordWrapping
         canon.cell?.wraps = true
         canonWell.addSubview(canon)
         for view in [search, treeWell, noMatch, formTitle, rowsScroll, canonWell] as [NSView] { addSubview(view) }
@@ -485,6 +493,11 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
 
     private var placed: [Placed] = []
 
+    /// Each row's controls with the width each was given, and the form's notes, as laid out (G-213).
+    var laidOut: (rows: [[(view: NSView, width: FormControl.Width)]], notes: [NSTextField]) {
+        (placed.filter { !$0.views.isEmpty }.map { $0.views.map { (view: $0.0, width: $0.1) } }, placed.compactMap(\.note))
+    }
+
     private func build(_ row: FormRow, _ state: FormState) {
         if row.isHeading {
             let heading = Kit.label(row.label, .small, weight: .semibold, color: Palette.dimText)
@@ -572,6 +585,14 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
                 if choice.value == value { selected = item }
             }
             if let selected { popup.select(selected) }
+            // G-211 — a picker with nothing in it says so, dim, rather than stand blank.
+            if choices.isEmpty { popup.shownTitle = Strings.text(.editBrowserNothingToPick) }
+            // G-193 — the field's path dim beside its words, in the button as in its menu and the tree.
+            if let index = selected?.tag, choices.indices.contains(index), !choices[index].isGroup, let detail = choices[index].detail {
+                // The item's title carries the detail once its words are styled, so the button is given the two apart.
+                popup.shownTitle = choices[index].title
+                popup.shownDetail = detail
+            }
             popup.isEnabled = enabled && !choices.isEmpty
             popup.setAccessibilityLabel(label)
             let target = ClosureTarget { [weak self, weak popup] in
@@ -595,6 +616,8 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
         case .segments(let choices):
             let titles = choices.map { choice in choice.later.map { choice.title + " " + CommandCatalog.version($0) } ?? choice.title }
             let segments = SegmentedView(titles)
+            // G-213 — segments share the column evenly, so no well runs on past them.
+            segments.fills = control.width == .full
             segments.selected = choices.firstIndex { $0.value == value }
             for (index, segment) in segments.segments.enumerated() where index < choices.count {
                 segment.isEnabled = enabled && choices[index].canPick
@@ -705,7 +728,8 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
 
     // MARK: - Layout
 
-    /// The width a control takes, as the Area 29 mockup draws it.
+    /// The width a control takes (G-213, one edge): its words for `short`, 72 for a number, and nil for `full`, which
+    /// spans the column or shares it with the row's other full ones.
     static func width(_ width: FormControl.Width, of view: NSView) -> CGFloat? {
         switch width {
         case .short:
@@ -721,8 +745,6 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
             }
             return view.frame.width > 0 ? view.frame.width : view.fittingSize.width
         case .number: return 72
-        case .medium: return 140
-        case .wide: return 220
         case .full: return nil
         }
     }
@@ -733,6 +755,7 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
         let labels = placed.compactMap { $0.label as? NSTextField }
         let labelWidth = min(width / 2, max(Self.labelWidth, labels.map { Kit.width(of: $0) }.max() ?? 0))
         let left = labelWidth + Kit.controlGap
+        let alone = placed.allSatisfy { $0.label == nil && $0.views.isEmpty }
         var y: CGFloat = 0
         for row in placed {
             if let message = row.message {
@@ -746,8 +769,11 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
                 continue
             }
             if let note = row.note {
-                let height = max(16, ceil(note.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: width - left, height: 200)).height ?? 16))
-                note.frame = NSRect(x: left, y: y, width: width - left, height: height)
+                // Under a form's controls a note keeps to their column; on a form of notes alone it starts at the edge, as
+                // "Nothing to set." does.
+                let x = alone ? 0 : left
+                let height = max(16, ceil(note.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: width - x, height: 200)).height ?? 16))
+                note.frame = NSRect(x: x, y: y, width: width - x, height: height)
                 y += height + Kit.rowGap
                 continue
             }
@@ -756,17 +782,10 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
                 label.frame = isBox ? NSRect(x: 0, y: y, width: labelWidth, height: Self.rowHeight)
                     : NSRect(x: 0, y: y + (Self.rowHeight - 16) / 2, width: labelWidth, height: 16)
             }
-            // A row with no label runs from the controls' column; the widths fixed first, the full ones sharing what's left.
-            var fixed = row.views.map { Self.width($0.1, of: $0.0).map { max(24, $0) } }
+            // G-213 — the fixed widths first (words, numbers), the full ones sharing what's left evenly, so every row ends
+            // at the column's right edge and a rider's scope is never clipped.
+            let fixed = row.views.map { Self.width($0.1, of: $0.0).map { max(24, $0) } }
             let gaps = CGFloat(max(0, row.views.count - 1)) * Kit.controlGap
-            // A row wider than the column takes the room from its menus and wide fields, each in its share, none under
-            // a number field's 72, rather than clip what comes last (a rider's scope).
-            let over = fixed.compactMap { $0 }.reduce(0, +) + gaps - (width - left)
-            let give = row.views.indices.filter { [.medium, .wide].contains(row.views[$0].1) }
-            let giving = give.compactMap { fixed[$0] }.reduce(0, +)
-            if over > 0, giving > 0 {
-                for index in give { if let w = fixed[index] { fixed[index] = max(72, (w - over * w / giving).rounded(.down)) } }
-            }
             let flexible = fixed.filter { $0 == nil }.count
             let room = width - left - gaps - fixed.compactMap { $0 }.reduce(0, +)
             var x = left

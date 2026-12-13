@@ -285,4 +285,59 @@ final class CommandFormTests: XCTestCase {
         XCTAssertEqual(actions(preset)["delete"], true, "preset 2 is the library's own")
         XCTAssertEqual(actions(FormDriver.start(.presets, .set, context, which: [("number", .int(1))]))["delete"], false)
     }
+
+    /// The titles of the picker under `key` in a form.
+    private func titles(_ key: String, _ state: FormState, _ context: BrowserContext) -> [String] {
+        for row in CommandForms.rows(state, context: context) {
+            for control in row.controls where control.key == key {
+                if case .pick(let choices) = control.kind { return choices.map(\.title) }
+            }
+        }
+        return []
+    }
+
+    /// Adam's try after the brief — an element that names a channel or a numbered object reads as it once, "1 Background",
+    /// not after its place, "1 1 Background"; an element with words of its own keeps its place in front of them.
+    func test_anElementNamingAnObjectReadsAsItOnce() throws {
+        let context = try BrowserFixture.context()
+        let slots = titles("position", FormDriver.start(.stacks, .remove, context, which: [("number", .int(1))]), context)
+        XCTAssertEqual(slots.first, "1 Background")
+        XCTAssertFalse(slots.contains { $0.hasPrefix("1 1 ") || $0.hasPrefix("2 2 ") }, "\(slots)")
+        let commands = titles("position", FormDriver.start(.macros, .remove, context, which: [("number", .int(1))]), context)
+        XCTAssertTrue(commands.first?.hasPrefix("1 when ") ?? false, "\(commands)")
+    }
+
+    /// G-213, Adam's answer: one edge. Every picker, field, segmented control and check of a form spans the column; only a
+    /// number keeps its 72 points, and only words (a unit, a tag, a button, a scope) keep their own width.
+    func test_everyControlSpansTheColumnButNumbersAndWords() throws {
+        let context = try BrowserFixture.context()
+        var found: [String] = []
+        func look(_ state: FormState, _ what: String) {
+            for row in CommandForms.rows(state, context: context) {
+                for control in row.controls {
+                    switch (control.kind, control.width) {
+                    case (.pick, .full), (.combo, .full), (.segments, .full), (.typed, .full), (.check, .full), (.color, _): break
+                    case (.field(_, let numeric), let width) where numeric ? width == .number : width == .full: break
+                    case (.unit, .short), (.tag, .short), (.variables, .short), (.addField, .short), (.choose, .short): break
+                    // Words after a number may take the rest of its row: a range, "1 to 65535".
+                    case (.unit, .full): break
+                    // A rider's scope keeps to its words beside its value; so does a lone On before its note.
+                    case (.pick, .short) where control.key.hasSuffix("Scope"): break
+                    case (.segments(let choices), .short) where choices.count == 1: break
+                    default: found.append("\(what) \(control.key): \(control.kind) at \(control.width)")
+                    }
+                }
+            }
+        }
+        for leaf in FormDriver.leaves(CommandCatalog.groups(context: context, scope: .macro(99))) {
+            guard case .object(let object) = leaf.kind else {
+                look(FormDriver.fill(FormDriver.begin(leaf.kind, context), context, .everything), leaf.title)
+                continue
+            }
+            for action in EditForms.actions(object) {
+                look(FormDriver.fill(FormDriver.start(object, action, context), context), "\(object) \(action)")
+            }
+        }
+        XCTAssertEqual(found, [], "\n" + found.joined(separator: "\n"))
+    }
 }

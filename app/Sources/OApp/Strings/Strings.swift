@@ -1628,6 +1628,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case editBrowserAddField = "edit.browser.addField"
     case editBrowserChoose = "edit.browser.choose"
     case editBrowserNothingToSet = "edit.browser.nothingToSet"
+    case editBrowserNothingToPick = "edit.browser.nothingToPick"
     case editBrowserNoMatch = "edit.browser.noMatch"
     case editBrowserHit = "edit.browser.hit"
     case editFieldDefaultPreset = "edit.field.defaultPreset"

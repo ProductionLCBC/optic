@@ -281,11 +281,11 @@ public enum EditForms {
 
     // MARK: - Rows
 
-    static func pick(_ key: String, _ choices: [FormChoice], _ width: FormControl.Width = .wide, enabled: Bool = true) -> FormControl {
+    static func pick(_ key: String, _ choices: [FormChoice], _ width: FormControl.Width = .full, enabled: Bool = true) -> FormControl {
         FormControl(key, .pick(choices), width: width, enabled: enabled)
     }
 
-    static func field(_ key: String, _ placeholder: String = "", numeric: Bool = false, _ width: FormControl.Width = .wide,
+    static func field(_ key: String, _ placeholder: String = "", numeric: Bool = false, _ width: FormControl.Width = .full,
                       enabled: Bool = true) -> FormControl {
         FormControl(key, .field(placeholder: placeholder, numeric: numeric), width: width, enabled: enabled)
     }
@@ -304,7 +304,7 @@ public enum EditForms {
         let refused = isBuiltIn(object, state) ? Self.refusedOnBuiltIns : []
         rows.append(row(.editBrowserAction, [pick("action", all.map {
             FormChoice(.text($0.rawValue), title($0), separatorBefore: $0 == first, isDisabled: refused.contains($0))
-        }, .medium)]))
+        }, .full)]))
         guard let current else { return rows }
         if refused.contains(current) { return rows + [.note(Strings.text(.rejectedProtected))] }
         return rows + actionRows(object, current, state, context)
@@ -427,7 +427,7 @@ public enum EditForms {
         case .insertItem:
             var rows = [row(.editBrowserKind, [FormControl("kind", .segments([
                 FormChoice(.text("list"), Strings.text(.editBrowserList)), FormChoice(.text("header"), Strings.text(.editBrowserHeader)),
-            ]), width: .wide)])]
+            ]), width: .full)])]
             if state.text("kind") == "header" {
                 rows.append(row(.editBrowserLabel, [field("label")]))
             } else {
@@ -504,7 +504,7 @@ public enum EditForms {
         value.later = field.later
         rows.append(value)
         if canUnset(field, state), field.value != .hue {
-            var unset = FormRow("", [FormControl("notSet", .check(Strings.text(.editBrowserNotSet)), width: .wide)])
+            var unset = FormRow("", [FormControl("notSet", .check(Strings.text(.editBrowserNotSet)), width: .full)])
             unset.later = field.later
             rows.append(unset)
         }
@@ -527,7 +527,7 @@ public enum EditForms {
             let here = tree(object, state, context).flatMap { descend($0, prefix) }
             if part == "*" {
                 let wildcard = index < field.wildcards.count ? field.wildcards[index] : .key(.axis)
-                rows.append(FormRow(Strings.text(keyLabel(wildcard)), [FormControl(key, .combo(mapKeys(wildcard, here, context)), width: .medium)]))
+                rows.append(FormRow(Strings.text(keyLabel(wildcard)), [FormControl(key, .combo(mapKeys(wildcard, here, context)), width: .full)]))
                 prefix.append(state.text(key) ?? "")
             } else {
                 let items = here?.arrayValue ?? []
@@ -576,9 +576,15 @@ public enum EditForms {
     /// text, a binding by its key, a slot by its channel.
     static func summary(_ value: JSONValue, _ index: Int, reference: NumberedType?, _ context: BrowserContext) -> String {
         var words = ""
+        // An element that names a numbered object, or a channel, reads as that object ("1 System default"), with no
+        // place in front of it to read twice ("1 1 System default").
         if let reference, let n = value.intValue {
-            words = references(reference, context).first { $0.value == .int(n) }?.title ?? String(n)
-            return EditModeWording.numbered(index + 1, words)
+            return references(reference, context).first { $0.value == .int(n) }?.title ?? String(n)
+        }
+        if let object = value.objectValue, object["cmd"] == nil, object["channel"]?.intValue != nil,
+           ["label", "key", "name", "text", "host"].allSatisfy({ (object[$0]?.stringValue ?? "").isEmpty }),
+           let channel = object["channel"]?.intValue {
+            return channelWords(channel, context)
         }
         if let object = value.objectValue {
             if object["cmd"]?.stringValue != nil, let entry = try? JSONCoding.decode(GuardedCommand.self, from: value) {
@@ -606,7 +612,7 @@ public enum EditForms {
                 if !all.isEmpty { all[0].separatorBefore = true }
                 all.insert(FormChoice(.text(""), Strings.text(.editBrowserNone)), at: 0)
             }
-            return FormControl(key, .pick(all), width: .wide, enabled: enabled)
+            return FormControl(key, .pick(all), width: .full, enabled: enabled)
         }
         func number(_ placeholder: String) -> FormControl {
             FormControl(key, .field(placeholder: placeholder, numeric: true), width: .number, enabled: enabled)
@@ -619,10 +625,10 @@ public enum EditForms {
             return [FormControl(key, .field(placeholder: none, numeric: false), width: .full, enabled: enabled)]
         case .flag:
             return [FormControl(key, .segments([FormChoice(.bool(true), Strings.text(.editFormOn)), FormChoice(.bool(false), Strings.text(.editFormOff))]),
-                                width: .medium, enabled: enabled)]
+                                width: .full, enabled: enabled)]
         case .onlyOn:
             return [FormControl(key, .segments([FormChoice(.bool(true), Strings.text(.editFormOn))]), width: .short, enabled: enabled),
-                    FormControl("", .unit(Strings.text(.editBrowserOnlyOnNote)), width: .wide)]
+                    FormControl("", .unit(Strings.text(.editBrowserOnlyOnNote)), width: .full)]
         case .whole(let min, let max, let unit):
             return [number(none.isEmpty ? "0" : none)] + units(unit, range(min.map(Double.init), max.map(Double.init)))
         case .number(let min, let max, let unit):
@@ -636,7 +642,7 @@ public enum EditForms {
         case .reference(let type):
             return [choices(references(type, context))]
         case .color:
-            return [FormControl(key, .color(none: field.nullable), width: .medium, enabled: enabled)]
+            return [FormControl(key, .color(none: field.nullable), width: .full, enabled: enabled)]
         case .json:
             return [FormControl(key, .typed(.json), width: .full, enabled: enabled)]
         case .command:
@@ -649,14 +655,14 @@ public enum EditForms {
                 hues[0].separatorBefore = true
                 hues.insert(FormChoice(.text(""), Strings.text(.editBrowserNotSet), detail: SectionWording.hue(nil)), at: 0)
             }
-            return [FormControl(key, .pick(hues), width: .medium, enabled: enabled)]
+            return [FormControl(key, .pick(hues), width: .full, enabled: enabled)]
         }
     }
 
     static func units(_ unit: StringKey?, _ range: String?) -> [FormControl] {
         var out: [FormControl] = []
         if let unit { out.append(FormControl("", .unit(Strings.text(unit)), width: .short)) }
-        if let range { out.append(FormControl("", .unit(range), width: .medium)) }
+        if let range { out.append(FormControl("", .unit(range), width: .full)) }
         return out
     }
 
@@ -722,7 +728,7 @@ public enum EditForms {
         if object == .keys {
             // Spec 10 §11 — a keyboard binding: its key and its command, inserted among the bindings.
             let titles = context.catalog.keys.enumerated().map { summary((try? JSONCoding.encode($0.element)) ?? .null, $0.offset, reference: nil, context) }
-            return [row(.editBrowserKey, [field("newKey", "f5", .medium)]),
+            return [row(.editBrowserKey, [field("newKey", "f5", .full)]),
                     row(.editBrowserCommandLabel, [FormControl("value", .typed(.command), width: .full)]),
                     row(.editBrowserAt, [pick("position", insertPositions(titles))])]
         }
@@ -820,11 +826,11 @@ public enum EditForms {
                     row(.editBrowserMode, [FormControl("state", .segments([
                         FormChoice(.text("write"), Strings.text(.editBrowserWriteState)), FormChoice(.text("clear"), Strings.text(.editBrowserClear)),
                         FormChoice(.text("hold"), Strings.text(.editBrowserHold)),
-                    ]), width: .wide)])]
+                    ]), width: .full)])]
         guard state.text("state") == "write" || state.values["state"] == nil else { return rows }
         rows.append(row(.editBrowserContent, [FormControl("content", .segments([
             FormChoice(.text("media"), Strings.text(.editContentFormMedia)), FormChoice(.text("text"), Strings.text(.editContentFormText)),
-        ]), width: .wide)]))
+        ]), width: .full)]))
         if state.text("content") == "text" {
             rows.append(row(.editContentFormBody, [field("writeBody", "", .full)]))
         } else {
@@ -840,7 +846,7 @@ public enum EditForms {
         let titles: [String: StringKey] = ["duplicate": .editBrowserSectionDuplicate, "move": .editBrowserSectionMove, "remove": .editBrowserSectionRemove,
                                            "start": .editBrowserSectionStart, "join": .editBrowserSectionJoin, "hue": .editBrowserSectionHue]
         var rows = [row(.editBrowserMode, [pick("do", sectionVerbs.map { FormChoice(.text($0), Strings.text(titles[$0] ?? .editBrowserSectionMove)) },
-                                               .medium)])]
+                                               .full)])]
         switch state.text("do") {
         case "move"?:
             rows.append(row(.editBrowserTo, [pick("target", sectionTargets(state, context))]))
@@ -848,7 +854,7 @@ public enum EditForms {
             var hues = SectionHue.allCases.map { FormChoice(.text($0.rawValue), SectionWording.hue($0)) }
             hues[0].separatorBefore = true
             hues.insert(FormChoice(.text(""), Strings.text(.editBrowserNone)), at: 0)
-            rows.append(row(.editBrowserColor, [pick("hue", hues, .medium)]))
+            rows.append(row(.editBrowserColor, [pick("hue", hues, .full)]))
         default:
             break
         }

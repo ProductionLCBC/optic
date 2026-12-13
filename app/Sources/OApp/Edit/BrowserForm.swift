@@ -184,15 +184,17 @@ public struct FormControl: Equatable, Sendable {
 
     public enum TypedKind: Equatable, Sendable { case command, json }
 
-    /// How wide a control is drawn, as the Area 29 mockup draws it.
-    public enum Width: Equatable, Sendable { case short, number, medium, wide, full }
+    /// How wide a control is drawn. G-213, Adam's answer after his try (2026-12-13): one edge, every picker, field and
+    /// segmented control spanning the form's column (`full`, several in a row sharing it), a number or a time 72 points
+    /// with its unit (`number`), and what is only as wide as its words (`short`: a unit, a tag, a button, a rider's scope).
+    public enum Width: Equatable, Sendable { case short, number, full }
 
     public var key: String
     public var kind: Kind
     public var width: Width
     public var enabled: Bool
 
-    public init(_ key: String, _ kind: Kind, width: Width = .medium, enabled: Bool = true) {
+    public init(_ key: String, _ kind: Kind, width: Width = .full, enabled: Bool = true) {
         self.key = key
         self.kind = kind
         self.width = width

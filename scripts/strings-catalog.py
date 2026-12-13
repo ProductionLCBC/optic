@@ -1731,6 +1731,7 @@ ENTRIES = [
     ("edit.browser.addField", "Add Field", "A button of the command browser's text write: another named field of the text."),
     ("edit.browser.choose", "Choose…", "A button of the command browser's Import form: opens a file dialog."),
     ("edit.browser.nothingToSet", "Nothing to set.", "In the command browser's form, for a command that takes nothing."),
+    ("edit.browser.nothingToPick", "Nothing to pick", "Dim in a pop-up of the command browser's form that has no choices, as Swap's With in a library with one grade."),
     ("edit.browser.noMatch", "No command matches “%@”.", "In the command browser's tree when the search finds nothing: %@ is what was typed."),
     ("edit.browser.hit", "%@, field %@", "VoiceOver for a field the command browser's search found under an object: its words, then its path."),
     ("edit.field.defaultPreset", "Default preset", "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `defaultPreset`."),
