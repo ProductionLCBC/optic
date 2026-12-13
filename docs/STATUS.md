@@ -44,15 +44,31 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-08, after his try of the revised brief's build, given once the cue thumbnails that went stale after a thumbnail frame or a grade were fixed, with the brief's recommended answers; every spec correction on the branch before its code (2bcaf3e, 2c3ec7c, 962f681, 8316283, 8b0ac2e; Spec 11 §14's G-87 to G-114); `area/in-out` merged into `main` with `--no-ff` (9df2984), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | merged | Adam's `approved` on 2026-12-08 ("This looks good to me, approved."), as built, with the brief's recommended answers to its six readings; no soak, on his word at stop 2; every spec correction on the branch before its code (1c93719; Spec 11 §14's G-120 to G-131 and G-168); `area/end-actions` merged into `main` with `--no-ff` (6904de4), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | merged | Merged 2026-12-08 (230b2fa) on Adam's `approved` after his third try of its build, as built, with the recommended answers to its twelve readings (G-171 to G-180, G-183, G-184); the four faults his tries found fixed first (G-170, G-181, G-182). |
-| 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | brief waiting for approval | Built on `area/command-browser` (3159ec0) after Adam's answers to its plan (G-185 to G-190) and at stop 1 (G-191 to G-208, every recommendation, the drawing kept out of `docs/mockups/`), the corrections on the branch before the code (90bd786), OCore's edit tables public (8e51aaa); `scripts/ci-local.sh` and the branch's full hosted run green; the brief, with four readings made while building (G-209 to G-212), is the final message of its session, 2026-12-09. |
+| 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | brief waiting for approval | Built on `area/command-browser` (3159ec0) after Adam's answers to its plan (G-185 to G-190) and at stop 1 (G-191 to G-208, every recommendation, the drawing kept out of `docs/mockups/`), the corrections on the branch before the code (90bd786), OCore's edit tables public (8e51aaa); brief 2026-12-09. Round 2 after his try (2026-12-13): the forms' look made consistent and his one-edge answer built (c8bba93, Spec 11 §4 and §14's G-213 in 026fe19); the revised brief, with five readings (G-209 to G-212, G-214), is the final message of its session. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02. |
 | v2 | Slide designer, timelines and clocks, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
 
-**Area 29, every command in the command browser, brief waiting for approval** (2026-12-09)
-on `area/command-browser` (3159ec0, pushed), in its worktree
-`.claude/worktrees/area-command-browser`. Adam answered stop 1 with every recommendation
+**Area 29, every command in the command browser, revised brief waiting for approval**
+(2026-12-13) on `area/command-browser` (026fe19, pushed), in its worktree
+`.claude/worktrees/area-command-browser`. Round 2 after Adam's try of the first brief's
+build ("Functionality looks good overall but the UI leaves something to be desired at
+points, especially in consistency and how the multi select fields are laid out, with some
+having significant blank spaces"): drawings of all 156 forms found segmented controls'
+tracks running on past their segments, three control widths making ragged edges, empty
+pickers standing blank, a field's path shown twice in its picker, a section's and a map
+key's menu chevron never drawn, numbers read twice ("1 1 System default"), a lone note
+indented and the canonical text wrapping mid-word. All are fixed (c8bba93), the widths on
+his answer in a form the same day, one edge (G-213, in Spec 11 §4 and §14 on the branch,
+026fe19): every picker, field and segmented control spans the form's column, segments
+sharing it evenly, numbers and times 72 points with their unit; one reading made building
+it waits (G-214). `scripts/ci-local.sh` is green on c8bba93 (3215 tests) and the branch's
+full hosted run green on its second try: the first failed once in Area 22's
+TransportLookTests `test_theTimesAreWrittenOnceASecondNotEveryFrame`, its thirty head steps
+crossing a second of the wall clock on the slow runner, which this area doesn't touch. The
+Release try-out app is rebuilt in the worktree (`.build/xcode`). The first round, as
+briefed on 2026-12-09, follows. Adam answered stop 1 with every recommendation
 (G-191 to G-208) and the drawing kept out of `docs/mockups/`; the corrections went on the
 branch before the code (90bd786: Spec 11 §4, §9, §13 and §14, Spec 10 §11, §15 and §18),
 then OCore's edit field tables made public and read-only, the area's one change under
@@ -73,9 +89,9 @@ run on 3159ec0 failed once in a test this area doesn't touch, ScriptedEngineTest
 `test_itSendsEventsToEveryClientAndSeesThemLeave` (Area 13's socket harness, a
 five-second wait for the engine to see a client leave); it passed thirty times alone and
 in the rerun, and hadn't failed in any earlier kept log. A second failure would want it
-looked at. Nothing of it is on `main`;
-the brief, the final message of its session, waits for his `approved`, with four readings
-made while building (G-209 to G-212, Needs Adam).
+looked at (it passed in round 2's ci-local). Nothing of it is on `main`; the revised brief,
+the final message of its session, waits for his `approved`, with five readings made while
+building (G-209 to G-212 and G-214, Needs Adam).
 
 **Area 28, the command log, merged** (230b2fa, 2026-12-08) on Adam's `approved` ("Tested,
 worked well. Approved.") after his third try of its build, as built, with the recommended
@@ -266,16 +282,20 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-**Area 29, every command in the command browser** (the final message of its session,
-2026-12-09; code on `area/command-browser` at 3159ec0). It asks for his `approved`, after a
-try of the Release build if he wants one, and his word on the four readings made while
-building, each recommended as built (Spec interpretations, G-209 to G-212): Set a Field
-opening at the field's current value; the pickers leaving out what the engine always refuses
-(the built-ins' Delete, Renumber and Swap dimmed, Replace's With without the item itself or
-anything not in the pool); an action with nothing to act on kept, its picker empty and Add
-disabled; the form's label column widening to its longest label in a longer language.
-Nothing else waits: his answers to the plan and at stop 1 are in the specs on the branch
-(Spec 11 §14's G-185 to G-208).
+**Area 29, every command in the command browser** (the revised brief, the final message of
+its session, 2026-12-13; code on `area/command-browser` at 026fe19). Adam tried the first
+brief's build and found the function good and the forms' look inconsistent, the segmented
+controls' tracks running on past their segments; round 2 fixes the look and builds his
+answer, one edge (G-213, in Spec 11 §4 and §14 on the branch). It asks for his `approved`,
+after a try of the rebuilt Release app if he wants one, and his word on five readings, each
+recommended as built (Spec interpretations, G-209 to G-212 and G-214): Set a Field opening
+at the field's current value; the pickers leaving out what the engine always refuses (the
+built-ins' Delete, Renumber and Swap dimmed, Replace's With without the item itself or
+anything not in the pool); an action with nothing to act on kept, its picker saying "Nothing
+to pick" and Add disabled; the form's label column widening to its longest label in a longer
+language; and, within one edge, a rider's scope and a lone On keeping to their words.
+Nothing else waits: his answers to the plan, at stop 1 and after his try are in the specs on
+the branch (Spec 11 §14's G-185 to G-208 and G-213).
 
 Area 28's brief was answered "Tested, worked well. Approved." after Adam's third try
 of its build: approved as built, with the recommended answer to each of its twelve readings,
@@ -633,9 +653,10 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
-Area 29's, made while building after its stop 1, wait for Adam's word with its brief
-(2026-12-09); they are the first rows below, numbered G-209 to G-212 here only, after Spec
-11 §14's G-185 to G-208, which hold his answers to its plan and at stop 1 on the branch.
+Area 29's, made while building after its stop 1 and in its round 2 after Adam's try, wait
+for his word with its revised brief (2026-12-13); they are the first rows below, numbered
+G-209 to G-212 and G-214 here only, beside Spec 11 §14's G-185 to G-208 and G-213, which
+hold his answers to its plan, at stop 1 and after his try on the branch.
 Area 28's, made while building after its stop 1 and after Adam's tries, were answered with
 its `approved` on 2026-12-08, as built, with the brief's recommended answers; they are the
 first rows below, numbered G-171 to G-180, G-183 and G-184 (Spec 11 §14 holds his answers
@@ -690,8 +711,9 @@ on 2026-11-03, and Area 4's in 7032182.
 | --- | --- | --- | --- |
 | Spec 11 §4 as corrected for Area 29, Set a Field (G-209) | What the value control holds when a field is picked | The field's current value, as the library or the machine holds it, so a change starts from what is there; a field left out, or null, opens empty (Area 29, waiting for Adam) | Empty, or the type's default, the value typed from nothing |
 | Spec 5 §6 and Spec 11 §4, what the pickers offer (G-210) | Whether the browser offers what the engine always refuses | Left out or dimmed: with preset 1 or transitions 1–3 picked, Delete, Renumber and Swap dimmed (disabled, not hidden) and one already chosen saying "This one is built in and stays."; Swap's With without the object itself or the built-ins; Replace's With without the item replaced, the pool's media by hash only (Spec 2 §3); a preset's `*` layout without Not Set (Spec 1 §2). What depends on the whole library, as a renumber that would leave references dangling (check 5), is left to the engine's refusal (Area 29, waiting for Adam) | Everything offered, the engine's refusal logged when the macro runs |
-| Spec 10 §4, an action with nothing to act on (G-211) | Swap on a library with one grade, Move on a channel with one audio output | The action stays in the menu, its picker empty and Add disabled (Area 29, waiting for Adam) | The action hidden until there is something to act on |
+| Spec 10 §4, an action with nothing to act on (G-211) | Swap on a library with one grade, Move on a channel with one audio output | The action stays in the menu, its picker saying "Nothing to pick", dim and disabled, and Add disabled (Area 29, waiting for Adam; the words added in round 2 after his try) | The action hidden until there is something to act on |
 | Spec 10 §4, the form's label column (G-212) | A label longer than the drawing's 128 points, as in a longer language | The column widens to the form's longest label, up to half the form's width, the controls moving right with it (Area 29, waiting for Adam) | The drawing's 128, a longer label cut short |
+| Spec 11 §4 as corrected after Adam's try, one edge (G-214) | What keeps its own width in a row that spans the column | Words only: a unit, a version tag, a button (Variables, Choose…, Add Field), a rider's This Cue Only or From Here On picker beside its value, and a lone On before its note; the row's value pickers and fields take the rest, so the row still ends at the right edge (Area 29, round 2, waiting for Adam) | Every picker spanning, a rider's value picker and its scope sharing the row evenly |
 | Spec 10 §2 as corrected 2026-12-08, the engine opening the app again (G-171) | Whether a connection the engine itself drops, for falling too far behind, counts as the app ending | It doesn't: only a close by the app with neither `bye` nor `stop` opens it again; a dropped app connects again on its own (Area 28, approved as built) | Any close without `bye` opening the app, which would open a second copy beside the one still running |
 | Spec 10 §2 and §3 as corrected 2026-12-08, the reopen's note (G-172) | When "Opened the app again" is noted in the command log | Once the system says the app opened; an open that fails is an engine log line naming the path and the reason (Area 28, approved as built) | Noted when the open is asked for, whether or not it worked |
 | Spec 10 §3 as corrected 2026-12-08, `app` (G-173) | Which app names itself | Only Project O running from its `.app` bundle, with the bundle's path; a test host or a bare executable never does, so nothing reopens it (Area 28, approved as built) | Any client of the local socket with its executable's path |
