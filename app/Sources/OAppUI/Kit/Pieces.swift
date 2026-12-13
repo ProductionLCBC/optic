@@ -156,6 +156,9 @@ class PickerPopUp: NSPopUpButton {
     var shownTitle: String? { didSet { needsDisplay = true } }
     /// The words dim, as a fallback's are (Spec 11 §4: "its words are dim while they are the item's").
     var dimsTitle = false { didSet { needsDisplay = true } }
+    /// Faint words after the title, as the command browser's field menu shows a field's path beside its words (Spec 11
+    /// §4, G-193: "its path dim beside it").
+    var shownDetail: String? { didSet { needsDisplay = true } }
 
     /// A pull-down shows its first item, the title its owner keeps, and opens a menu whose items it never chooses
     /// among (the command log's Sources, whose items are checkable).
@@ -190,7 +193,10 @@ class PickerPopUp: NSPopUpButton {
 
     /// The width its chosen value and chevron need.
     var fitting: NSSize {
-        let words = (ownTitle as NSString).size(withAttributes: [.font: AppFonts.font(textSize, .medium)]).width
+        var words = (ownTitle as NSString).size(withAttributes: [.font: AppFonts.font(textSize, .medium)]).width
+        if let shownDetail, !shownDetail.isEmpty {
+            words += ("  " + shownDetail as NSString).size(withAttributes: [.font: AppFonts.font(textSize, .regular, digits: .mono)]).width
+        }
         return NSSize(width: ceil(words) + 10 + 22, height: Kit.Height.small)
     }
 
@@ -206,19 +212,24 @@ class PickerPopUp: NSPopUpButton {
         }
         let words = isEnabled && dimsTitle ? Palette.dimText : drawn.words
         let attributes: [NSAttributedString.Key: Any] = [.font: AppFonts.font(textSize, .medium), .foregroundColor: words]
-        let title = (shownTitle ?? ownTitle) as NSString
-        let size = title.size(withAttributes: attributes)
+        let title = NSMutableAttributedString(string: shownTitle ?? ownTitle, attributes: attributes)
+        if let shownDetail, !shownDetail.isEmpty {
+            title.append(NSAttributedString(string: "  " + shownDetail, attributes: [
+                .font: AppFonts.font(textSize, .regular, digits: .mono), .foregroundColor: Palette.faintText,
+            ]))
+        }
+        let size = title.size()
         let room = NSRect(x: 10, y: (bounds.height - size.height) / 2, width: max(0, bounds.width - 32), height: size.height)
-        title.draw(with: room, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attributes)
-        // The chevron: a menu opens from it.
-        let mid = bounds.width - 12
+        title.draw(with: room, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        // The chevron: a menu opens from it; centered when it stands alone, as a field's menu of choices beside it.
+        let mid = title.length == 0 ? bounds.midX : bounds.width - 12
         let y = bounds.midY + 1
         let chevron = NSBezierPath()
         chevron.move(to: NSPoint(x: mid - 3.5, y: y - 2))
         chevron.line(to: NSPoint(x: mid, y: y + 1.5))
         chevron.line(to: NSPoint(x: mid + 3.5, y: y - 2))
         chevron.lineWidth = 1.5
-        Palette.dimText.setStroke()
+        (isEnabled ? Palette.dimText : Palette.faintText).setStroke()
         chevron.stroke()
     }
 }
