@@ -841,3 +841,9 @@ What the drawing and those answers left open, the session settled in the drawing
 | # | Question | Adam's answer | Alternative |
 | --- | --- | --- | --- |
 | G-213 | How wide a form's controls are | One edge: every picker, field and segmented control spans the form's column, segments sharing it evenly; numbers and times stay 72 points with their unit | Fit to content: each picker and segmented control as wide as its longest choice, the text fields keeping the drawing's 140 or 220, the right edges ragged (the drawing's widths as built shown beside both) |
+
+**Answered 2026-12-13, after Area 29 shipped.** Adam asked for the show grid's size to "snap to only show widths of x number of thumbnails, I.e. 2 wide, 3 wide, etc. No inbetween. Ideally with markers on the slider", and picked what a resize keeps in a form the same day; Spec 10 §4, §6 and §18 read accordingly.
+
+| # | Question | Adam's answer | Alternative |
+| --- | --- | --- | --- |
+| G-215 | What stays when the window or a divider changes the grid's width | The number a row: the cells grow or shrink to fill the row, fewer showing where they would go under 180 points, the number chosen coming back as the grid widens; a divider's step places the cells again when their width changes (Spec 10 §18's Area 22 rule corrected) | The cells' width: the slider snaps to a width that fills the row, and after a resize the cells keep it, a gap at the right coming back until the slider is touched again |

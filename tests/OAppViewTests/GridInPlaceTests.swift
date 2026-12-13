@@ -270,31 +270,36 @@ final class GridInPlaceTests: XCTestCase {
     func test_aStepOfTheSizePlacesEveryCellAgainAndMakesNoneAgain() throws {
         let bench = try live(try Bench(counts: LongSunday.long))
         defer { bench.stop() }
-        // The hosted runner's screen holds the window narrower than 1440 points: the columns at their least give the grid
-        // room for a step, and the step is to 320 where two cells of 320 fit a row, to 180 where they don't.
+        // The columns at their least give the grid its most room: at 1440 by 900 a step from the four at first to two a
+        // row. The hosted runner's screen holds the window narrower, at times to a grid with room for two a row at most,
+        // where the size has no step to take (Spec 10 §6 as corrected 2026-12-13, G-215); this Mac's run proves it.
         bench.model.resize {
             $0.leftColumnWidth = ViewSettings.leftWidth.min
             $0.rightColumnWidth = ViewSettings.rightWidth.min
         }
         bench.settle()
-        let step = bench.model.largestCueWidth >= 320 ? 320 : CueTileSize.least
-        XCTAssertNotEqual(bench.model.shownCueWidth, step, "the grid has room for a step: \(bench.model.largestCueWidth) at most")
         let before = cells(bench)
         let builds = bench.model.gridBuilds
-        let placements = bench.view.grid.document.placements
-        bench.model.setCueWidth(step)
-        bench.view.layoutSubtreeIfNeeded()
-        XCTAssertEqual(cells(bench).map(\.view), before.map(\.view), "every cell is the same view")
-        XCTAssertEqual(cells(bench), before, "showing the same")
-        XCTAssertEqual(bench.model.gridBuilds, builds, "nothing is built again")
-        XCTAssertEqual(bench.view.grid.document.placements, placements + 1, "every cell is placed again, once")
-        XCTAssertTrue(bench.view.grid.document.cells.allSatisfy { $0.frame.width == CGFloat(step) })
-        XCTAssertEqual(bench.view.grid.size.doubleValue, step, "the slider follows")
-        assertSameAsFresh(bench, "at \(step) points")
-        // Steps that keep the size place nothing.
-        bench.model.setCueWidth(step)
-        bench.view.layoutSubtreeIfNeeded()
-        XCTAssertEqual(bench.view.grid.document.placements, placements + 1)
+        if bench.model.mostCueColumns > 2 {
+            let shown = bench.model.shownCueColumns
+            let step = shown != 2 ? 2 : bench.model.mostCueColumns
+            let placements = bench.view.grid.document.placements
+            bench.model.setCueColumns(step)
+            bench.view.layoutSubtreeIfNeeded()
+            XCTAssertEqual(cells(bench).map(\.view), before.map(\.view), "every cell is the same view")
+            XCTAssertEqual(cells(bench), before, "showing the same")
+            XCTAssertEqual(bench.model.gridBuilds, builds, "nothing is built again")
+            XCTAssertEqual(bench.view.grid.document.placements, placements + 1, "every cell is placed again, once")
+            let width = CueTileSize.width(columns: step, gridWidth: Double(bench.view.grid.scroll.contentSize.width))
+            XCTAssertTrue(bench.view.grid.document.cells.allSatisfy { $0.frame.width == CGFloat(width) })
+            XCTAssertEqual(bench.view.grid.size.doubleValue, -Double(step), "the slider follows")
+            assertSameAsFresh(bench, "at \(step) a row")
+            // Steps that keep the size place nothing.
+            bench.model.setCueColumns(step)
+            bench.view.layoutSubtreeIfNeeded()
+            XCTAssertEqual(bench.view.grid.document.placements, placements + 1)
+        }
+        let step = bench.model.shownCueColumns
 
         // A setting the cells don't draw makes none again.
         bench.model.change { $0.multiviewer.toggle() }
@@ -306,24 +311,24 @@ final class GridInPlaceTests: XCTestCase {
         bench.settle()
         XCTAssertEqual(cells(bench).map(\.view), before.map(\.view), "Changes Only makes no cell again")
         XCTAssertTrue(bench.view.grid.document.cells.allSatisfy(\.showsChangesOnlyPicture))
-        assertSameAsFresh(bench, "Changes Only at \(step) points")
-        bench.model.setCueWidth(CueTileSize.standard)
+        assertSameAsFresh(bench, "Changes Only at \(step) a row")
+        bench.model.setCueColumns(CueTileSize.standard)
         bench.view.layoutSubtreeIfNeeded()
-        assertSameAsFresh(bench, "Changes Only at 212 points, or two a row")
-        bench.model.setCueWidth(180)
+        assertSameAsFresh(bench, "Changes Only at four a row, or as many as fit")
+        bench.model.setCueColumns(CueTileSize.ceiling)
         bench.view.layoutSubtreeIfNeeded()
-        assertSameAsFresh(bench, "Changes Only at 180 points")
+        assertSameAsFresh(bench, "Changes Only at the most a row")
         // Compact, which the cells draw, makes them again, and shows no changes-only picture.
         bench.model.change { $0.showsThumbnails = false }
         bench.settle()
         XCTAssertFalse(bench.view.grid.document.cells.contains(where: \.showsChangesOnlyPicture))
-        assertSameAsFresh(bench, "Compact at 180 points")
+        assertSameAsFresh(bench, "Compact at the most a row")
         bench.model.change { $0.showsThumbnails = true }
         bench.model.change { $0.changesOnly = false }
-        bench.model.setCueWidth(CueTileSize.ceiling)
+        bench.model.setCueColumns(CueTileSize.fewest)
         bench.settle()
         assertSameAsFresh(bench, "back to full pictures at the largest size, two a row")
-        XCTAssertEqual(bench.model.settings.cueWidth, bench.model.largestCueWidth)
+        XCTAssertEqual(bench.model.settings.cueColumns, 2)
     }
 
     /// A changes-only thumbnail's event updates its one cell's changes-only file, and leaves the full one as it was.

@@ -39,8 +39,8 @@ final class ViewSettingsFileTests: XCTestCase {
         settings.showsChips = false
         settings.showsTriggers = false
         settings.showsNotes = true
-        // Spec 10 §6 as corrected 2026-12-06 (Area 24) — the cells' size and Changes Only.
-        settings.cueWidth = 320
+        // Spec 10 §6 as corrected 2026-12-06 (Area 24) and 2026-12-13 (G-215) — the cells' number a row and Changes Only.
+        settings.cueColumns = 3
         settings.changesOnly = true
         // Spec 10 §6 as corrected at Area 25's approval (G-86) — Section Names.
         settings.showsSectionNames = false
@@ -118,7 +118,7 @@ final class ViewSettingsFileTests: XCTestCase {
         XCTAssertTrue(text.hasPrefix("{\n  \"boxAnchor\" : 4,\n  \"browserTab\" : \"media\",\n  \"changesOnly\" : true,\n"
                                      + "  \"commandLogFilter\" : {\n    \"hidden\" : [\n      \"api\",\n      \"osc\"\n    ],\n    \"notes\" : true\n  },\n"
                                      + "  \"commandLogHeight\" : 300,\n  \"commandLogOpen\" : false,\n"
-                                     + "  \"cueWidth\" : 320,\n  \"dismissedRestoreRun\" : \"51e2\",\n  \"editBrowserWidth\" : 300,\n  \"editChannel\""),
+                                     + "  \"cueColumns\" : 3,\n  \"dismissedRestoreRun\" : \"51e2\",\n  \"editBrowserWidth\" : 300,\n  \"editChannel\""),
                       String(text.prefix(400)))
         XCTAssertTrue(text.hasSuffix("\n}\n"))
         XCTAssertFalse(text.contains("\r"))
@@ -152,17 +152,20 @@ final class ViewSettingsFileTests: XCTestCase {
         XCTAssertEqual(read.recentMedia.count, 20)
     }
 
-    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — the cells' size "from 180 points to the width at which two cells fill a row, 212 at first ...
-    /// `view.json` keeps it", and Changes Only, off at first: a value that doesn't read gives the default, and a width
-    /// outside the range is held to it.
+    /// Spec 10 §6 as corrected 2026-12-13 (G-215, G-216, G-219) — the cells' size "chosen as a number of cells a row
+    /// ... from two a row ..., four at first ... `view.json` keeps the number chosen (§4); the width it kept before is
+    /// ignored, as unknown keys are", and Changes Only, off at first: a value that doesn't read gives the default, and a
+    /// number outside the range is held to it.
     func test_theCellsSizeAndChangesOnlyReadHeldToTheRange() throws {
-        XCTAssertEqual(ViewSettings().cueWidth, 212)
+        XCTAssertEqual(ViewSettings().cueColumns, 4)
         XCTAssertFalse(ViewSettings().changesOnly)
-        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": 900 }"#.utf8)).cueWidth, 900, "a size a wide screen allows")
-        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": 90000 }"#.utf8)).cueWidth, CueTileSize.ceiling)
-        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": 12 }"#.utf8)).cueWidth, 180)
-        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": 250.6 }"#.utf8)).cueWidth, 251, "whole points")
-        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": "wide", "changesOnly": "yes" }"#.utf8)), ViewSettings())
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueColumns": 9 }"#.utf8)).cueColumns, 9, "a number a wide screen allows")
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueColumns": 90000 }"#.utf8)).cueColumns, CueTileSize.ceiling)
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueColumns": 1 }"#.utf8)).cueColumns, 2)
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueColumns": -5 }"#.utf8)).cueColumns, 2)
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueColumns": 2.5 }"#.utf8)).cueColumns, 4, "not a whole number: the default")
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueColumns": "wide", "changesOnly": "yes" }"#.utf8)), ViewSettings())
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": 320 }"#.utf8)), ViewSettings(), "the width kept before is ignored (G-219)")
         XCTAssertTrue(ViewSettingsFile.settings(from: Data(#"{ "changesOnly": true }"#.utf8)).changesOnly)
         // Compact drops the pictures, so it shows no changes-only one either; the setting itself is kept.
         var compact = ViewSettings()

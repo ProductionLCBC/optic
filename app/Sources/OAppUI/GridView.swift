@@ -1146,14 +1146,16 @@ final class GridDocument: Surface {
     private(set) var placements = 0
 
     /// Lays everything out for a width and takes the height that needs. A change of width alone that keeps the column
-    /// count only widens the list headers: no cue cell is placed again (Area 22, "the right column's divider": "a step
-    /// ... places no cue cell again while the grid keeps its column count").
+    /// count and the cells' size only widens the list headers: no cue cell is placed again (Area 22, "the right column's
+    /// divider": "a step ... places no cue cell again while the grid keeps its column count"; since the cells fill the
+    /// row, G-215, "a step that changes their width places them again, and makes none again").
     func arrange(width: CGFloat, contentChanged: Bool = false) {
         let margin = Self.margin
         let gap = Self.gap
         let settings = current
-        // "the cells shrink to fit two a row, and the size chosen comes back as the grid widens again".
-        let shown = CueTileSize.shown(settings.cueWidth, gridWidth: Double(width))
+        // Spec 10 §6 as corrected 2026-12-13 (G-215) — "the cells fill the row from margin to margin, 12 apart, in whole
+        // points ... where that would take them under 180 points the row holds as many as fit at 180 or wider".
+        let shown = CueTileSize.shown(settings.cueColumns, gridWidth: Double(width))
         let cellWidth = CGFloat(shown)
         let cellHeight = CueCellView.height(cellWidth: shown, settings: settings)
         let columns = Self.columns(width: width, cellWidth: cellWidth)
@@ -1249,10 +1251,12 @@ final class GridView: Surface {
     let fromLibrary = Kit.label(Strings.text(.gridFromLibrary), .secondary)
     private var browsing: TagView?
     let search = Kit.search(placeholder: Strings.text(.gridSearch))
-    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "the size slider in the grid's header sets it, from 160 to 480
-    /// points"; like edit mode's zoom it has no typed field (§4).
-    let size = KitSlider(value: CueTileSize.standard, minValue: CueTileSize.least, maxValue: CueTileSize.ceiling,
-                         target: nil, action: nil)
+    /// Spec 10 §6 as corrected 2026-12-13 (G-215, G-217) — "The size slider in the grid's header chooses the number,
+    /// from two a row to as many as fit at 180 points or wider in the grid as it stands ... The slider moves only from
+    /// one number to the next, a mark under its track at each"; like edit mode's zoom it has no typed field (§4). Its
+    /// value is the number a row with its sign turned, so its right end, two a row, is the largest cells.
+    let size = KitSlider(value: -Double(CueTileSize.standard), minValue: -Double(CueTileSize.ceiling),
+                         maxValue: -Double(CueTileSize.fewest), target: nil, action: nil)
     /// "While Changes Only is on and Compact off, a quiet "Changes only" tag follows the count."
     let changesTag = TagView(Strings.text(.gridChangesOnly), style: .quiet)
     let view = FlatButton(Strings.text(.gridView), style: .plain)
@@ -1335,6 +1339,8 @@ final class GridView: Surface {
         size.target = self
         size.action = #selector(sized)
         size.isContinuous = true
+        // AppKit holds the head, a drag and the arrow keys to the marks.
+        size.allowsTickMarkValuesOnly = true
         size.setAccessibilityLabel(Strings.text(.gridSize))
         size.toolTip = Strings.text(.gridSize)
         view.onPress = { [weak self] in self?.showViewMenu() }
@@ -1348,11 +1354,13 @@ final class GridView: Surface {
     }
 
     @objc private func sized() {
-        model.setCueWidth(size.doubleValue)
+        model.setCueColumns(Int(-size.doubleValue.rounded()))
     }
 
-    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "and so do a pinch on the grid".
+    /// Spec 10 §6 as corrected 2026-12-13 (G-218) — "and so do a pinch on the grid, one number for each quarter it opens
+    /// or closes".
     override func magnify(with event: NSEvent) {
+        if event.phase == .began { model.pinchBegan() }
         model.pinchCues(by: Double(event.magnification))
     }
 
@@ -1663,21 +1671,29 @@ final class GridView: Surface {
         notice.frame = NSRect(x: pad, y: top + Self.headerHeight + noteHeight + Kit.controlGap, width: w - 2 * pad, height: noticeHeight)
         let headerHeight = Self.headerHeight + noteHeight + (noticeHeight > 0 ? noticeHeight + Kit.controlGap : 0)
         scroll.frame = NSRect(x: 0, y: top + headerHeight, width: w, height: max(0, bounds.height - top - headerHeight))
-        // Spec 10 §6 as corrected 2026-12-06 (Area 24) — the top of the size's range follows the grid's width.
+        // Spec 10 §6 as corrected 2026-12-13 (G-215) — the range of the number a row, and the cells' width, follow the
+        // grid's width.
         model.gridLaidOut(width: Double(scroll.contentSize.width))
         showSize()
         document.arrange(width: scroll.contentSize.width)
         empty.frame = NSRect(x: pad, y: bounds.height / 2 - 10, width: w - 2 * pad, height: 20)
     }
 
-    /// The slider shows the width the cells show, its top "the width at which two cells fill a row of the grid as it
-    /// stands" (Spec 10 §6 as corrected 2026-12-06, Area 24).
+    /// The slider shows the number a row shows, from two to "as many as fit at 180 points or wider in the grid as it
+    /// stands", a mark at each (Spec 10 §6 as corrected 2026-12-13, G-215, G-217). A grid with room for two at most
+    /// leaves it one number, so it is disabled, not hidden (§4).
     private func showSize() {
-        let largest = model.largestCueWidth
-        if size.maxValue != largest { size.maxValue = largest }
-        let shown = model.shownCueWidth
-        if size.doubleValue != shown { size.doubleValue = shown }
-        size.setAccessibilityValueDescription(Strings.text(.gridSizeValue, Int(shown)))
+        let most = model.mostCueColumns
+        let least = -Double(most)
+        if size.minValue != least { size.minValue = least }
+        let marks = most - CueTileSize.fewest + 1
+        if size.numberOfTickMarks != marks { size.numberOfTickMarks = marks }
+        let enabled = most > CueTileSize.fewest
+        if size.isEnabled != enabled { size.isEnabled = enabled }
+        let shown = model.shownCueColumns
+        let value = -Double(max(CueTileSize.fewest, shown))
+        if size.doubleValue != value { size.doubleValue = value }
+        size.setAccessibilityValueDescription(Strings.counted(.gridSizeValue, shown))
     }
 }
 

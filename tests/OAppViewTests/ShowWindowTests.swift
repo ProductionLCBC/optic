@@ -608,7 +608,14 @@ final class ShowWindowTests: XCTestCase {
             // is clipped": the cells at 160 points, with Changes Only's tag in the header, and Compact.
             rig.model.browse(.playlist(Self.sunday))
             rig.model.change { $0.showsNotes = false; $0.changesOnly = true }
-            rig.model.setCueWidth(CueTileSize.least)
+            // As corrected 2026-12-13 (G-215): the most a row, the right column widened until they are 180 points.
+            rig.model.setCueColumns(CueTileSize.ceiling)
+            rig.view.layoutSubtreeIfNeeded()
+            let most = Double(rig.model.shownCueColumns)
+            let spare = Double(rig.view.grid.scroll.contentSize.width) - (most * (CueTileSize.least + 12) + 12)
+            rig.model.resize { $0.rightColumnWidth += spare }
+            rig.view.layoutSubtreeIfNeeded()
+            XCTAssertEqual(rig.model.shownCueWidth, CueTileSize.least, "the cells at 180 points")
             check("the cells at their smallest, Changes Only")
             rig.model.change { $0.showsThumbnails = false }
             check("the cells at their smallest, Compact")

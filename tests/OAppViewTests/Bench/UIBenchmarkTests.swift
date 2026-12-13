@@ -133,15 +133,18 @@ final class UIBenchmarkTests: XCTestCase {
         }
         // Spec 10 §18 as corrected 2026-12-06 (Area 24) — "The benchmark times twenty steps of the size slider, and
         // Changes Only turned on and off", against Area 20's 16 ms a step.
-        try bench.moment("cue size slider 20 steps", group: "show", setUp: { bench.model.setCueWidth(CueTileSize.standard) }) { m in
+        // As corrected 2026-12-13 (G-215): each step a number a row, back and forth across the slider's marks.
+        try bench.moment("cue size slider 20 steps", group: "show", setUp: { bench.model.setCueColumns(CueTileSize.fewest) }) { m in
             let slider = bench.view.grid.size
+            let marks = max(1, bench.model.mostCueColumns - CueTileSize.fewest)
             for step in 1...20 {
                 m.step {
-                    slider.doubleValue = CueTileSize.standard + Double(step * 6)
+                    let along = step % (2 * marks)
+                    slider.doubleValue = -Double(CueTileSize.fewest + (along <= marks ? along : 2 * marks - along))
                     _ = NSApplication.shared.sendAction(slider.action!, to: slider.target, from: slider)
                 }
             }
-            bench.model.setCueWidth(CueTileSize.standard)
+            bench.model.setCueColumns(CueTileSize.standard)
         }
         try bench.moment("Changes Only on and off", group: "show", setUp: { bench.model.change { $0.changesOnly = false } }) { m in
             m.act { bench.model.change { $0.changesOnly = true } }

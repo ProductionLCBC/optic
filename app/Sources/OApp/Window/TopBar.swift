@@ -200,10 +200,10 @@ public struct ViewSettings: Codable, Equatable, Sendable {
     public var showsChips = true
     public var showsTriggers = true
     public var showsNotes = false
-    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "Every cue cell has one width, the same for every list ...
-    /// from 180 points to the width at which two cells fill a row of the grid as it stands, 212 at first ...;
-    /// `view.json` keeps the size chosen", which the cells show unless the grid is too narrow for two a row of it.
-    public var cueWidth = CueTileSize.standard
+    /// Spec 10 §6 as corrected 2026-12-13 (G-215) — "Every cue cell has one width, the same for every list, chosen as a
+    /// number of cells a row ... from two a row to as many as fit at 180 points or wider in the grid as it stands, four
+    /// at first ... `view.json` keeps the number chosen", which the row shows unless the grid is too narrow for it.
+    public var cueColumns = CueTileSize.standard
     /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "With Changes Only on ..., a cell shows the engine's
     /// changes-only picture of the cue instead"; off at first.
     public var changesOnly = false
@@ -338,8 +338,9 @@ public struct ViewSettings: Codable, Equatable, Sendable {
         read(.showsChips, into: &showsChips)
         read(.showsTriggers, into: &showsTriggers)
         read(.showsNotes, into: &showsNotes)
-        read(.cueWidth, into: &cueWidth)
-        cueWidth = CueTileSize.clamped(cueWidth)
+        // "the width it kept before is ignored, as unknown keys are (G-219)".
+        read(.cueColumns, into: &cueColumns)
+        cueColumns = CueTileSize.clamped(cueColumns)
         read(.changesOnly, into: &changesOnly)
         read(.showsSectionNames, into: &showsSectionNames)
         read(.poolFolder, into: &poolFolder)

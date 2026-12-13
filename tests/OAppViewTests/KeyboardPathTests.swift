@@ -43,6 +43,9 @@ final class KeyboardPathTests: XCTestCase {
     func test_theGridsFocusMovesWithOptionArrowsFiresWithOptionReturnAndOpensTheMenu() throws {
         let rig = try Rig()
         let grid = rig.view.grid
+        // Two a row, so the first list's four cues take two rows for ⌥↓ (four a row at first since 2026-12-13, G-216).
+        rig.model.setCueColumns(2)
+        rig.view.layoutSubtreeIfNeeded()
         let opened = focus(grid, grid.focus, in: rig)
         XCTAssertTrue(grid.focus.isActive)
         // It starts on the first list's header; ⌥→ goes on to its cues.

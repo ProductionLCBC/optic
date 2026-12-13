@@ -14702,7 +14702,7 @@
       }
     },
     "grid.size" : {
-      "comment" : "VoiceOver and tooltip: the slider in the grid's header that sets how wide each cue is.",
+      "comment" : "VoiceOver and tooltip: the slider in the grid's header that sets how many cues fill each row, and so how wide each cue is.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14714,13 +14714,25 @@
       }
     },
     "grid.size.value" : {
-      "comment" : "VoiceOver: the cue size slider's value.",
+      "comment" : "VoiceOver: the cue size slider's value, how many cues fill each row of the grid.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld points wide"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cue a row"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cues a row"
+                }
+              }
+            }
           }
         }
       }

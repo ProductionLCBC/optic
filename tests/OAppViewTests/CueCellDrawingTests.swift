@@ -133,12 +133,14 @@ final class CueCellDrawingTests: XCTestCase {
     func test_thePictureKeepsTheThumbnailsShapeAtEverySize() throws {
         let rig = try Rig()
         rig.view.layoutSubtreeIfNeeded()
-        // The top of the range: two a row of the grid at 1440 by 900 (Area 24, on Adam's word after his try).
-        let largest = rig.model.largestCueWidth
-        XCTAssertLessThan(largest, 480)
-        for width in [180.0, 212, 320, largest] {
-            rig.model.setCueWidth(width)
+        // Every number a row the grid offers, from the most to two (Spec 10 §6 as corrected 2026-12-13, G-215); the top
+        // of the range two a row of the grid at 1440 by 900 (Area 24, on Adam's word after his try).
+        let most = rig.model.mostCueColumns
+        XCTAssertGreaterThanOrEqual(most, 3)
+        for columns in (CueTileSize.fewest...most).reversed() {
+            rig.model.setCueColumns(columns)
             rig.view.layoutSubtreeIfNeeded()
+            let width = rig.model.shownCueWidth
             let cell = try rig.cell("Verse 1")
             XCTAssertEqual(cell.frame.width, CGFloat(width))
             XCTAssertEqual(cell.frame.height, CGFloat(CueTileSize.height(cellWidth: width, parts: .init(rig.model.settings))))
@@ -201,7 +203,8 @@ final class CueCellDrawingTests: XCTestCase {
         rig.view.layoutSubtreeIfNeeded()
         let cell = try rig.cell("Verse 1")
         XCTAssertEqual(cell.editRect.minY, 8, "over the picture, at its top")
-        XCTAssertEqual(cell.editRect.height, 109, "the picture at 212 points: 193 by 109, 16:9 (Area 24)")
+        // The picture at the width four a row fill (G-215), 16:9 (Area 24).
+        XCTAssertEqual(Double(cell.editRect.height), CueTileSize.picture(cellWidth: rig.model.shownCueWidth).height)
         rig.model.change { $0.showsThumbnails = false }
         rig.view.layoutSubtreeIfNeeded()
         let compact = try rig.cell("Verse 1")
