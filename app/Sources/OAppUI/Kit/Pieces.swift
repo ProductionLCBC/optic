@@ -629,6 +629,35 @@ final class KitSliderCell: NSSliderCell {
         NSBezierPath(roundedRect: played, xRadius: 2, yRadius: 2).fill()
     }
 
+    /// Spec 10 §4 as corrected 2026-12-13 (G-217) — the show grid's cell size "moves from one number a row to the next,
+    /// a mark under its track at each: 2 points wide and 4 high, 2 under the track, in the faint text color". A slider
+    /// without marks draws none.
+    override func drawTickMarks() {
+        guard !isVertical else { return super.drawTickMarks() }
+        guard numberOfTickMarks > 1, let view = controlView else { return }
+        let bar = track(in: barRect(flipped: view.isFlipped))
+        let y = view.isFlipped ? bar.maxY + Self.markGap : bar.minY - Self.markGap - Self.markSize.height
+        Palette.faintText.setFill()
+        for x in markCenters(in: view.bounds) {
+            NSRect(x: (x - Self.markSize.width / 2).rounded(), y: y, width: Self.markSize.width, height: Self.markSize.height).fill()
+        }
+    }
+
+    /// Where the head's middle stands at each mark, in a slider `bounds` wide: AppKit moves the head across the whole
+    /// control, a half knob in from each side, while its own marks sit at the bar's ends, 2 points in; so each is drawn
+    /// under the head instead (a test holds it to AppKit's head at every mark).
+    func markCenters(in bounds: NSRect) -> [CGFloat] {
+        let count = numberOfTickMarks
+        guard count > 1 else { return [] }
+        let first = bounds.minX + knobThickness / 2
+        let last = bounds.maxX - knobThickness / 2
+        return (0..<count).map { first + (last - first) * CGFloat($0) / CGFloat(count - 1) }
+    }
+
+    /// A mark's size and its room under the track (G-217).
+    static let markSize = NSSize(width: 2, height: 4)
+    static let markGap: CGFloat = 2
+
     override func drawKnob(_ knobRect: NSRect) {
         guard !isVertical else { return super.drawKnob(knobRect) }
         let diameter = headDiameter

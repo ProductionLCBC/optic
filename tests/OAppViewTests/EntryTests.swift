@@ -125,18 +125,19 @@ final class EntryTests: XCTestCase {
             bar.refresh()
         }
         room()
-        model.setCueWidth(CueTileSize.least)
-        func press(_ characters: String, flags: NSEvent.ModifierFlags, keyCode: UInt16, _ step: (Double, Double) -> Double,
+        // The most a row at 1200 points (six), so each press below has room (Spec 10 §6 as corrected 2026-12-13, G-215).
+        model.setCueColumns(CueTileSize.ceiling)
+        func press(_ characters: String, flags: NSEvent.ModifierFlags, keyCode: UInt16, _ step: (Int, Double) -> Int,
                    _ what: String) throws {
             room()
-            let before = model.shownCueWidth
-            let expected = step(before, model.largestCueWidth)
+            let before = model.shownCueColumns
+            let expected = step(before, 1200)
             XCTAssertNotEqual(expected, before, "\(what) has room for a step")
             let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
                                                       characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
                                                       keyCode: keyCode))
             XCTAssertTrue(bar.menu.performKeyEquivalent(with: event), what)
-            XCTAssertEqual(model.settings.cueWidth, expected, "\(what) steps the size")
+            XCTAssertEqual(model.settings.cueColumns, expected, "\(what) steps the number a row")
         }
         // The = key is key code 24 on a US keyboard; with ⇧ it types +. The keypad's + is key code 69.
         try press("=", flags: [.command], keyCode: 24, CueTileSize.larger, "⌘= without Shift")

@@ -781,23 +781,35 @@ public final class ShowModel {
         changed([.grid, .left, .right, .strip, .top, .pool, .edit])
     }
 
-    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "the width at which two cells fill a row of the grid as it
-    /// stands": the grid says it each time it is laid out; until then nothing holds the size chosen back.
-    public private(set) var largestCueWidth = CueTileSize.ceiling
+    /// Spec 10 §6 as corrected 2026-12-13 (G-215) — "in the grid as it stands": the grid says its width each time it is
+    /// laid out; until then nothing holds the number chosen back.
+    public private(set) var cueGridWidth: Double?
 
-    /// The grid was laid out at a width: the top of the size's range follows it. Not a change of what is shown: the
-    /// grid places its own cells.
+    /// The grid was laid out at a width: the range of the number a row, and the cells' width, follow it. Not a change
+    /// of what is shown: the grid places its own cells.
     public func gridLaidOut(width: Double) {
-        largestCueWidth = CueTileSize.largest(gridWidth: width)
+        cueGridWidth = width
     }
 
-    /// "the cells shrink to fit two a row, and the size chosen comes back as the grid widens again": the width the
-    /// cells show now.
-    public var shownCueWidth: Double { min(settings.cueWidth, largestCueWidth) }
+    /// "where that would take them under 180 points the row holds as many as fit at 180 or wider ..., and the number
+    /// chosen comes back as the grid widens again": the number a row shows now.
+    public var shownCueColumns: Int {
+        guard let cueGridWidth else { return CueTileSize.clamped(settings.cueColumns) }
+        return CueTileSize.shownColumns(settings.cueColumns, gridWidth: cueGridWidth)
+    }
 
-    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "the size slider in the grid's header sets it, from 180 points
-    /// to the width at which two cells fill a row of the grid as it stands": the cells are placed again at the new
-    /// width, and nothing is built again.
+    /// The slider's other end, "as many as fit at 180 points or wider in the grid as it stands".
+    public var mostCueColumns: Int {
+        guard let cueGridWidth else { return CueTileSize.ceiling }
+        return CueTileSize.most(gridWidth: cueGridWidth)
+    }
+
+    /// "the cells fill the row from margin to margin": the width the cells show now.
+    public var shownCueWidth: Double {
+        guard let cueGridWidth else { return CueTileSize.unplacedWidth }
+        return CueTileSize.shown(settings.cueColumns, gridWidth: cueGridWidth)
+    }
+
     /// Spec 10 §7 as corrected 2026-12-07 (G-88) — "Choosing one sets the step for both buttons at once, in place";
     /// `view.json` keeps it. A value not in the list, or the step already in force, changes nothing.
     public func setSeekStep(_ ms: Int) {
@@ -806,27 +818,38 @@ public final class ShowModel {
         changed([.seekStep])
     }
 
-    public func setCueWidth(_ width: Double) {
-        let width = CueTileSize.clamped(width, largest: largestCueWidth)
-        guard width != settings.cueWidth else { return }
-        settings.cueWidth = width
+    /// Spec 10 §6 as corrected 2026-12-13 (G-215) — "The size slider in the grid's header chooses the number, from two
+    /// a row to as many as fit at 180 points or wider in the grid as it stands": the cells are placed again at the new
+    /// width, and nothing is built again.
+    public func setCueColumns(_ columns: Int) {
+        let columns = cueGridWidth.map { CueTileSize.clamped(columns, gridWidth: $0) } ?? CueTileSize.clamped(columns)
+        guard columns != settings.cueColumns else { return }
+        settings.cueColumns = columns
         changed([.cueSize])
     }
 
-    /// "and so do a pinch on the grid", from the width shown.
+    /// A pinch's travel since its gesture began, toward its next step.
+    private var pinchTravel = 0.0
+
+    /// A pinch on the grid began: its travel starts again from nothing.
+    public func pinchBegan() { pinchTravel = 0 }
+
+    /// "and so do a pinch on the grid, one number for each quarter it opens or closes (G-218)", from the number shown.
     public func pinchCues(by magnification: Double) {
-        setCueWidth(CueTileSize.pinched(shownCueWidth, by: magnification, largest: largestCueWidth))
+        let (steps, travel) = CueTileSize.pinch(travel: pinchTravel, by: magnification)
+        pinchTravel = travel
+        if steps != 0 { setCueColumns(shownCueColumns - steps) }
     }
 
-    /// "View ▸ Larger Cues (⌘+, or ⌘= without Shift, ...) and Smaller Cues (⌘−), each a quarter larger or smaller, as
-    /// far as the range allows",
-    /// from the width shown.
-    public func largerCues() { setCueWidth(CueTileSize.larger(shownCueWidth, largest: largestCueWidth)) }
-    public func smallerCues() { setCueWidth(CueTileSize.smaller(shownCueWidth, largest: largestCueWidth)) }
+    /// "View ▸ Larger Cues (⌘+, or ⌘= without Shift, ...), one fewer a row, and Smaller Cues (⌘−), one more, as far as
+    /// the range allows", from the number shown.
+    public func largerCues() { setCueColumns(shownCueColumns - 1) }
+    public func smallerCues() { setCueColumns(shownCueColumns + 1) }
 
-    /// Whether Larger Cues and Smaller Cues can step the size further.
-    public var canEnlargeCues: Bool { shownCueWidth < largestCueWidth }
-    public var canShrinkCues: Bool { shownCueWidth > CueTileSize.least }
+    /// Whether Larger Cues and Smaller Cues can step the number further.
+    public var canEnlargeCues: Bool { shownCueColumns > CueTileSize.fewest }
+    /// A grid too narrow for two at 180 shows one a row and has nothing more to show.
+    public var canShrinkCues: Bool { shownCueColumns >= CueTileSize.fewest && shownCueColumns < mostCueColumns }
 
     /// A divider moved: the settings change and the regions are placed again, with nothing redrawn.
     public func resize(_ edit: (inout ViewSettings) -> Void) {

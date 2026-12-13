@@ -288,22 +288,23 @@ final class LookRenderTests: XCTestCase {
         try region(view, view.left, "left-column-search")
         rig.model.search(library: "")
 
-        // Area 24 — the cells at their sizes, Changes Only's tag, Compact at the smallest, and a line that ends in "+N".
-        for (width, name) in [(180.0, "180"), (320, "320"), (CueTileSize.ceiling, "largest")] {
-            rig.model.setCueWidth(width)
+        // Area 24 — the cells at their sizes, Changes Only's tag, Compact at the smallest, and a line that ends in "+N";
+        // the sizes as numbers a row since 2026-12-13 (G-215), the slider's marks in the header.
+        for (columns, name) in [(CueTileSize.ceiling, "most"), (3, "3"), (2, "2")] {
+            rig.model.setCueColumns(columns)
             refreshed(rig)
             try region(view, view.grid, "grid-size-\(name)")
         }
-        rig.model.setCueWidth(CueTileSize.standard)
+        rig.model.setCueColumns(CueTileSize.standard)
         rig.model.change { $0.changesOnly = true }
         refreshed(rig)
         try region(view, view.grid, "grid-changes-only")
         rig.model.change { $0.showsThumbnails = false }
-        rig.model.setCueWidth(180)
+        rig.model.setCueColumns(CueTileSize.ceiling)
         refreshed(rig)
-        try region(view, view.grid, "grid-compact-180")
+        try region(view, view.grid, "grid-compact-most")
         rig.model.change { $0.showsThumbnails = true; $0.changesOnly = false }
-        rig.model.setCueWidth(CueTileSize.standard)
+        rig.model.setCueColumns(CueTileSize.standard)
         refreshed(rig)
         let base = try rig.cell("Verse 1", at: 1)
         var twelve = base.cell

@@ -1,64 +1,83 @@
-// OApp — Spec 10 §6 as corrected 2026-12-06 (Area 24), the cells' size.
+// OApp — Spec 10 §6 as corrected 2026-12-13 (G-215), the cells' size.
 
 import Foundation
 
-/// Spec 10 §6 as corrected 2026-12-06 (Area 24), "The cells' size" — "Every
-/// cue cell has one width, the same for every list: the size slider in the
-/// grid's header sets it, from 180 points to the width at which two cells fill
-/// a row of the grid as it stands, 212 at first, and so do a pinch on the
-/// grid, the slider's arrow keys while it has the focus, and View ▸ Larger
-/// Cues (⌘+) and Smaller Cues (⌘−), each a quarter larger or smaller, as far
-/// as the range allows; `view.json` keeps it (§4). When the window or a
-/// column's divider narrows the grid below two cells a row of the size chosen,
-/// the cells shrink to fit two a row, and the size chosen comes back as the
-/// grid widens again". Set as edit mode's zoom is (`CueGridZoom`).
+/// Spec 10 §6 as corrected 2026-12-13 (G-215), "The cells' size" — "Every cue
+/// cell has one width, the same for every list, chosen as a number of cells a
+/// row: the cells fill the row from margin to margin, 12 apart, in whole
+/// points, the point or two the division leaves going at the right. The size
+/// slider in the grid's header chooses the number, from two a row to as many
+/// as fit at 180 points or wider in the grid as it stands, four at first ...
+/// When the window or a column's divider changes the grid's width, the number
+/// stays and the cells grow or shrink to fill the row; where that would take
+/// them under 180 points the row holds as many as fit at 180 or wider ..., and
+/// the number chosen comes back as the grid widens again."
 public enum CueTileSize {
-    /// "from 180 points" (180 in place of 160 on Adam's answer of 2026-12-06).
+    /// "as many as fit at 180 points or wider" (180 in place of 160 on Adam's answer of 2026-12-06).
     public static let least: Double = 180
-    public static let standard: Double = 212
-    /// A size kept in `view.json` that no grid could show two a row is held here: no screen gives a grid of 4,000
-    /// points, the width two cells of 2,000 need.
-    public static let ceiling: Double = 2000
-    /// "each a quarter larger or smaller".
-    public static let step = 1.25
+    /// "from two a row" (two a row the largest since Adam's word of 2026-12-06).
+    public static let fewest = 2
+    /// "four at first" (G-216).
+    public static let standard = 4
+    /// A number kept in `view.json` that no grid could show at 180 points is held here: no screen gives a grid of
+    /// 7,700 points, the width forty cells of 180 need.
+    public static let ceiling = 40
+    /// The width the cells take before the grid has first been laid out, when no width of the grid is known yet.
+    public static let unplacedWidth: Double = 212
+    /// "one number for each quarter it opens or closes" (G-218).
+    public static let pinchStep = 0.25
     /// The grid's margins and the room between two cells (Spec 10 §4: 12 from the panel's sides, cells 12 apart).
     public static let margin: Double = 12
     public static let gap: Double = 12
 
-    /// "the width at which two cells fill a row of the grid as it stands", in whole points, never under 180.
-    public static func largest(gridWidth: Double) -> Double {
-        guard gridWidth.isFinite else { return least }
-        return max(least, ((gridWidth - 2 * margin - gap) / 2).rounded(.down))
+    /// How many cells a row of a grid `gridWidth` wide holds at 180 points or wider; never under one.
+    public static func fitting(gridWidth: Double) -> Int {
+        guard gridWidth.isFinite else { return 1 }
+        return max(1, Int(((gridWidth - 2 * margin + gap) / (least + gap)).rounded(.down)))
     }
 
-    /// A size chosen, as `view.json` keeps it: whole points from 180 to the ceiling; one that isn't a number is the
-    /// first size.
-    public static func clamped(_ width: Double) -> Double {
-        guard width.isFinite else { return standard }
-        return min(ceiling, max(least, width.rounded()))
+    /// The slider's other end, "as many as fit at 180 points or wider in the grid as it stands"; never under two, so a
+    /// grid too narrow for two at 180 leaves the slider one number, two.
+    public static func most(gridWidth: Double) -> Int { max(fewest, fitting(gridWidth: gridWidth)) }
+
+    /// A number chosen, as `view.json` keeps it: from two to the ceiling.
+    public static func clamped(_ columns: Int) -> Int { min(ceiling, max(fewest, columns)) }
+
+    /// A number the slider, a pinch or the menus choose, held to the range of a grid `gridWidth` wide.
+    public static func clamped(_ columns: Int, gridWidth: Double) -> Int { min(most(gridWidth: gridWidth), clamped(columns)) }
+
+    /// "where that would take them under 180 points the row holds as many as fit at 180 or wider ..., and the number
+    /// chosen comes back as the grid widens again": the number a row shows.
+    public static func shownColumns(_ chosen: Int, gridWidth: Double) -> Int {
+        min(clamped(chosen), fitting(gridWidth: gridWidth))
     }
 
-    /// A width the slider, a pinch or the menus set, held to the range of a grid whose largest is `largest`.
-    public static func clamped(_ width: Double, largest: Double) -> Double {
-        min(max(least, largest), clamped(width))
+    /// "the cells fill the row from margin to margin, 12 apart, in whole points": the width of `columns` cells a row,
+    /// rounded down; never under 180, so in a grid narrower than one cell of 180 it runs past the right margin.
+    public static func width(columns: Int, gridWidth: Double) -> Double {
+        guard gridWidth.isFinite, columns > 0 else { return least }
+        let count = Double(columns)
+        return max(least, ((gridWidth - 2 * margin - (count - 1) * gap) / count).rounded(.down))
     }
 
-    /// "the cells shrink to fit two a row, and the size chosen comes back as the grid widens again": the width the cells
-    /// show in a grid `gridWidth` wide.
-    public static func shown(_ chosen: Double, gridWidth: Double) -> Double {
-        min(clamped(chosen), largest(gridWidth: gridWidth))
+    /// The width the cells show in a grid `gridWidth` wide with `chosen` a row chosen.
+    public static func shown(_ chosen: Int, gridWidth: Double) -> Double {
+        width(columns: shownColumns(chosen, gridWidth: gridWidth), gridWidth: gridWidth)
     }
 
-    /// A pinch's magnification, as AppKit reports it (0.1 for a tenth wider), applied to the width.
-    public static func pinched(_ width: Double, by magnification: Double, largest: Double) -> Double {
-        clamped(width * (1 + magnification), largest: largest)
+    /// View ▸ Larger Cues (⌘+, or ⌘=): "one fewer a row", from the number shown.
+    public static func larger(_ shown: Int, gridWidth: Double) -> Int { clamped(shown - 1, gridWidth: gridWidth) }
+
+    /// View ▸ Smaller Cues (⌘−): "one more", from the number shown.
+    public static func smaller(_ shown: Int, gridWidth: Double) -> Int { clamped(shown + 1, gridWidth: gridWidth) }
+
+    /// A pinch's travel since the gesture began, and the magnification AppKit just reported (0.1 for a tenth wider):
+    /// how many numbers it steps, positive for larger cells (fewer a row), and the travel kept toward the next step.
+    public static func pinch(travel: Double, by magnification: Double) -> (steps: Int, travel: Double) {
+        let total = travel + (magnification.isFinite ? magnification : 0)
+        let steps = Int((total / pinchStep).rounded(.towardZero))
+        return (steps, total - Double(steps) * pinchStep)
     }
-
-    /// View ▸ Larger Cues (⌘+, or ⌘=).
-    public static func larger(_ width: Double, largest: Double) -> Double { clamped(width * step, largest: largest) }
-
-    /// View ▸ Smaller Cues (⌘−).
-    public static func smaller(_ width: Double, largest: Double) -> Double { clamped(width / step, largest: largest) }
 
     // MARK: - What a cell of a width holds
 

@@ -101,8 +101,9 @@ final class WindowInPlaceTests: XCTestCase {
     }
 
     /// Spec 10 §18, Area 22 — "The right column's divider: a step lays out only the center and the right column, places
-    /// no cue cell again while the grid keeps its column count, and redraws neither the whole window nor edit mode's
-    /// regions". Area 20's review found a step at 16.6 ms against its 16 ms target, much of it these.
+    /// no cue cell again while the grid keeps its column count (since 2026-12-13 the cells fill the row, G-215, so a step
+    /// that changes their width places them again, and makes none again), and redraws neither the whole window nor edit
+    /// mode's regions". Area 20's review found a step at 16.6 ms against its 16 ms target, much of it these.
     func test_aStepOfTheRightColumnsDividerLaysOutOnlyWhatItMoves() throws {
         let bench = try Bench(counts: LongSunday.small)
         defer { bench.stop() }
@@ -113,17 +114,24 @@ final class WindowInPlaceTests: XCTestCase {
         bench.display()
         let modes = view.placements
         let document = view.grid.document
-        let cells = document.placements
-        let columns = GridDocument.columns(width: document.frame.width, cellWidth: CGFloat(bench.model.shownCueWidth))
+        let made = document.cells.map(ObjectIdentifier.init)
         let divider = view.rightDivider
+        var widthChanges = 0
         divider.onBegin?()
-        for step in 1...3 {
+        // Eight steps of a point: four a row change their width every four points of the grid's, so some steps change it
+        // and some don't.
+        for step in 1...8 {
+            let placed = document.placements
+            let width = bench.model.shownCueWidth
             divider.onDrag?(CGFloat(-step))
             view.layoutSubtreeIfNeeded()
             let marked = bench.marked()
             XCTAssertEqual(view.placements, modes, "step \(step): no region shown or hidden again")
-            if GridDocument.columns(width: document.frame.width, cellWidth: CGFloat(bench.model.shownCueWidth)) == columns {
-                XCTAssertEqual(document.placements, cells, "step \(step): no cue cell placed again while the columns stay")
+            if bench.model.shownCueWidth == width {
+                XCTAssertEqual(document.placements, placed, "step \(step): no cue cell placed again while their width stays")
+            } else {
+                widthChanges += 1
+                XCTAssertEqual(document.placements, placed + 1, "step \(step): placed again once, at their new width")
             }
             XCTAssertFalse(marked.contains("ShowWindowView"), "step \(step): the whole window isn't drawn again: \(marked)")
             for region in ["WorkspaceView", "BrowserView", "InspectorView", "PreviewPanelView", "ProgramPanelView"] {
@@ -132,14 +140,9 @@ final class WindowInPlaceTests: XCTestCase {
             bench.display()
         }
         divider.onEnd?()
-        // A width that changes the column count does place the cells again.
-        bench.model.resize { $0.rightColumnWidth = ViewSettings.rightWidth.max }
-        view.layoutSubtreeIfNeeded()
-        bench.model.resize { $0.rightColumnWidth = ViewSettings.rightWidth.min }
-        view.layoutSubtreeIfNeeded()
-        if GridDocument.columns(width: document.frame.width, cellWidth: CGFloat(bench.model.shownCueWidth)) != columns {
-            XCTAssertGreaterThan(document.placements, cells, "a new column count places them")
-        }
+        XCTAssertGreaterThan(widthChanges, 0, "the cells fill the row: the drag changed their width")
+        XCTAssertLessThan(widthChanges, 8, "and some steps left it as it was")
+        XCTAssertEqual(document.cells.map(ObjectIdentifier.init), made, "no cue cell made again")
     }
 
     /// The hosted runner's failure of 8b0e524: a grid first laid out at no width gave a header a negative width, AppKit
