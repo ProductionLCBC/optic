@@ -2,12 +2,12 @@
 
 A Metal-native macOS presenter with DeckLink SDI output, built by LCBC Church for a multi-campus church. Working name until the brand team names it.
 
-**Status, 2026-12-09:** in development; it has not run a service yet. Every v1 area of `docs/build-order.md` has shipped: the playback engine, the operator app's show mode and edit mode, the Settings window and the operator lock. The work now is a round of changes from hands-on tries of the app, before a pilot at one campus. `docs/STATUS.md` is the current one-page view.
+**Status, 2026-12-13:** in development; it has not run a service yet. Every v1 area of `docs/build-order.md` has shipped: the playback engine, the operator app's show mode and edit mode, the Settings window and the operator lock. The work now is a round of changes from hands-on tries of the app, before a pilot at one campus. `docs/STATUS.md` is the current one-page view.
 
 ## What works today
 
 - **The engine.** `OEngine` runs as its own process and owns the screens. It composites in linear light on Metal and outputs 10-bit to displays and to DeckLink SDI cards, interlaced formats included. Video is decoded by VideoToolbox. Audio is routed to numbered outputs with gain, on the audio device's clock. Every output gets a frame every refresh: a missing frame is a repeat, never black. Every tick is measured, and soak runs of up to three hours check it on a test bench.
-- **One command vocabulary.** Keys, cues, macros, OSC, the API and every control in the app send the same commands. Each prints in one canonical text form and is logged with its source.
+- **One command vocabulary.** Keys, cues, macros, OSC, the API and every control in the app send the same commands. Each prints in one canonical text form and is logged with its source. A searchable command browser builds any of them, and any edit of the library or the machine, from a small form, for cues, macros and key bindings.
 - **Cues, lists and playlists.** Write, clear and hold; Go and Time triggers; sections, each with its own color and its start marked in the grid; linked items; a live pointer and Next. Channel attributes track from cue to cue, as on a lighting console. Macros are command lists.
 - **Presets and text.** Stacks of boxes with text styles, variables for the time, the date, timers and popups, and captions over OSC.
 - **The media pool.** Media is identified by content hash, imported by copy and given poster frames. An item can have a thumbnail frame of its own, and its in and out points are set in an inspector that shows the frame at the playhead. At its end it loops, holds its last frame or clears, a clear taking a transition of its own and starting before the out-point so the picture fades out as the media ends. Missing media shows as missing instead of breaking the show.
@@ -24,7 +24,7 @@ A Metal-native macOS presenter with DeckLink SDI output, built by LCBC Church fo
 | v1.5: after the pilot | — | specs to write |
 | v2 | — | deferred |
 
-- **Before the pilot:** UI performance (shipped); output performance and quality; a written design reference with every view moved onto it (shipped); tracking lanes per channel (shipped); cue tiles showing what each cue changes (shipped); sections with their own identity and colors (shipped); a seek step and an in/out inspector (shipped); end actions with an offset (shipped); a command log beside the command bar (shipped); every command in the command browser (in review).
+- **Before the pilot:** UI performance (shipped); output performance and quality; a written design reference with every view moved onto it (shipped); tracking lanes per channel (shipped); cue tiles showing what each cue changes (shipped); sections with their own identity and colors (shipped); a seek step and an in/out inspector (shipped); end actions with an offset (shipped); a command log beside the command bar (shipped); every command in the command browser (shipped).
 - **v1.5:** runtime undo, library mode and local copies, NDI output, live inputs, audio transitions, a pre-flight report, optimize on import, macro guards and a scheduler, lookahead polish, distribution between campuses, and export and import.
 - **v2:** a slide designer, timelines and clocks (LTC, MTC, Art-Net), custom transitions, CCLI reporting.
 
