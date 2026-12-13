@@ -50,24 +50,28 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**The show grid's cue size in whole numbers a row, in review** (`tweak/cue-columns`,
-bad0d1c, 2026-12-13), a small ask of Adam's after Area 29: "can we make the zoom on the show
-page snap to only show widths of x number of thumnails, I.e. 2 wide, 3 wide, etc. No
-inbetween. Ideally with markers on the slider". He answered in a form that the number stays
-when the window or a divider changes the grid's width (G-215). Spec 10 §4, §6 and §18 and
-Spec 11 §14 were corrected on the branch before the code (10cca41). The branch has: the
-cells filling the row edge to edge, chosen as a number a row from two to as many as fit at
-180 points, four at first; a resize keeping the number, fewer showing where 180 won't fit and
-the number coming back as the grid widens; the size slider stepping from one number to the
-next with a mark under the head at each, its arrow keys, ⌘+, ⌘= and ⌘− stepping one and a
-pinch one for each quarter; `view.json` keeping `cueColumns`, the old width ignored.
-`scripts/ci-local.sh` and the branch's full hosted run are green on bad0d1c (two earlier
-hosted tries found tests assuming the dev Mac's wide grid, fixed in b3fca87 and bad0d1c).
-The benchmark, Release: a step of the right column's divider 13.4 ms on `main`, 34.8 ms on
-the branch (Area 20's target 16), the cells now re-laid and redrawn at nearly every step;
-the size slider 25.2 ms a step. Its Release try-out app is built in the worktree, and the
-Desktop chooser lists it. Nothing of it is on `main`; it waits for his `approved`. Next is
-still Area 21.
+**The show grid's cue size in whole numbers a row, merged** (4587eb2, 2026-12-13) on
+Adam's `approved` ("Looks good, approved.") after his try of the branch's Release build, as
+built, with the recommended answers to its five readings (Spec interpretations, G-216 to
+G-220) and no change to the divider's drag. It was a small ask of his after Area 29: "can we
+make the zoom on the show page snap to only show widths of x number of thumnails, I.e. 2
+wide, 3 wide, etc. No inbetween. Ideally with markers on the slider". He answered in a form
+that the number stays when the window or a divider changes the grid's width (G-215). Spec 10
+§4, §6 and §18 and Spec 11 §14 were corrected on the branch before the code (10cca41).
+`main` now has: the cells filling the row edge to edge, chosen as a number a row from two to
+as many as fit at 180 points, four at first; a resize keeping the number, fewer showing where
+180 won't fit and the number coming back as the grid widens; the size slider stepping from
+one number to the next with a mark under the head at each, its arrow keys, ⌘+, ⌘= and ⌘−
+stepping one and a pinch one for each quarter; `view.json` keeping `cueColumns`, the old
+width ignored. The benchmark, Release: a step of the right column's divider 13.4 ms before,
+34.8 ms after (Area 20's target 16), the cells re-laid and redrawn at nearly every step,
+accepted with his approval after his try; the size slider 25.2 ms a step.
+`scripts/ci-local.sh` and the branch's full hosted run went green on bad0d1c and
+`scripts/ci-local.sh` on the merged tree, and `main`'s hosted run is green on the merge. The
+branch and its worktree are removed, and the Release try-out app is rebuilt from `main`
+(`.build/xcode` in the main folder). The session's scratch (benchmarks, renders, logs) is
+kept, uncommitted, in the main checkout's `.build/cue-columns-scratch/`. Next is still
+Area 21.
 
 **Area 29, every command in the command browser, merged** (4e09d6a, 2026-12-13) on Adam's
 `approved` ("Ok approved.") after his try of round 2, as built, with the recommended
@@ -292,19 +296,11 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-- **The show grid's cue size in whole numbers a row** (`tweak/cue-columns`, bad0d1c; the
-  brief is the final message of its session, 2026-12-13). Built on Adam's ask ("snap to
-  only show widths of x number of thumbnails ... No inbetween. Ideally with markers on the
-  slider") and his answer that the number stays through a resize (G-215). It asks for his
-  `approved` after a try of its Release build (the Desktop chooser lists it as
-  `tweak/cue-columns`), with the recommended answer to each of its five readings (G-216 to
-  G-220, under Spec interpretations: as built), and one decision: the right column's divider
-  now re-lays the cells on nearly every step, 34.8 ms a step in Release against `main`'s
-  13.4 and Area 20's 16 ms target. Recommended: try the drag in the build; if it feels heavy,
-  have the cells keep their width while a divider or the window is being dragged and fit
-  the row on release, built on the branch before the merge.
-
-Area 29's revised brief (the final message of its session, 2026-12-13) was answered
+None. The cue size session's brief (the final message of its session, 2026-12-13) was
+answered "Looks good, approved." after Adam's try of its Release build: approved as built,
+with the recommended answer to each of its five readings, which follow under Spec
+interpretations, and the divider's slower drag (34.8 ms a step against 13.4) accepted as it
+is, the fix it offered not wanted; merged (4587eb2). Area 29's revised brief (the final message of its session, 2026-12-13) was answered
 "Ok approved." after Adam's try of round 2: approved as built, with the recommended
 answer to each of its five readings, which follow under Spec interpretations; Area 29
 merged (4e09d6a). Area 28's brief was answered "Tested, worked well. Approved." after Adam's third try
@@ -663,9 +659,9 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
-The cue size session's (2026-12-13, `tweak/cue-columns`) wait for his word with its brief;
-they are the first rows below, numbered G-216 to G-220 here only, beside Spec 11 §14's
-G-215, which holds his answer.
+The cue size session's (2026-12-13, `tweak/cue-columns`) were answered with its `approved`
+the same day, as built, with the brief's recommended answers; they are the first rows below,
+numbered G-216 to G-220 here only, beside Spec 11 §14's G-215, which holds his answer.
 Area 29's, made while building after its stop 1 and in its round 2 after Adam's try, were
 answered with its `approved` on 2026-12-13, as built, with the brief's recommended answers;
 they are the first rows below, numbered G-209 to G-212 and G-214 here only, beside Spec 11
@@ -723,11 +719,11 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
-| Spec 10 §6 as corrected 2026-12-13, the number at first (G-216) | How many a row at first, now that the size is a number | Four a row: 184 points at 1440 by 900, the width nearest the old 212 (waits for his word) | Three a row, as many as 212 points showed at 1440 by 900, at 249 |
-| Spec 10 §4 as corrected 2026-12-13, the slider's marks (G-217) | How the marks look and where they stand | 2 points wide and 4 high, 2 under the track, in the faint text color, each under the head's middle at its number, a half head in from the slider's sides (waits for his word) | AppKit's own tick marks, in the system's gray at the bar's ends, a half head off where the head stops |
-| Spec 10 §6 as corrected 2026-12-13, a pinch (G-218) | How far a pinch moves the number | One number for each quarter it opens or closes, its travel counted from the gesture's start (waits for his word) | A fifth, nearer the old Smaller Cues step |
-| Spec 10 §4 and §6 as corrected 2026-12-13, the width kept before (G-219) | What becomes of the width `view.json` kept until now | Ignored, as unknown keys are: the first launch of this build shows four a row (waits for his word) | Turned into the nearest number a row at the grid's first layout |
-| Spec 10 §6 as corrected 2026-12-13, one a row (G-220) | How one a row looks in a grid too narrow for two at 180 | The one cell fills the row, never under 180, as every number does; the slider, with only two to offer, disabled (Spec 10 §4: disable, don't hide) (waits for his word) | One cell at 180 and the rest of the row empty, as before |
+| Spec 10 §6 as corrected 2026-12-13, the number at first (G-216) | How many a row at first, now that the size is a number | Four a row: 184 points at 1440 by 900, the width nearest the old 212 (the cue size session, approved as built 2026-12-13) | Three a row, as many as 212 points showed at 1440 by 900, at 249 |
+| Spec 10 §4 as corrected 2026-12-13, the slider's marks (G-217) | How the marks look and where they stand | 2 points wide and 4 high, 2 under the track, in the faint text color, each under the head's middle at its number, a half head in from the slider's sides (the cue size session, approved as built 2026-12-13) | AppKit's own tick marks, in the system's gray at the bar's ends, a half head off where the head stops |
+| Spec 10 §6 as corrected 2026-12-13, a pinch (G-218) | How far a pinch moves the number | One number for each quarter it opens or closes, its travel counted from the gesture's start (the cue size session, approved as built 2026-12-13) | A fifth, nearer the old Smaller Cues step |
+| Spec 10 §4 and §6 as corrected 2026-12-13, the width kept before (G-219) | What becomes of the width `view.json` kept until now | Ignored, as unknown keys are: the first launch of this build shows four a row (the cue size session, approved as built 2026-12-13) | Turned into the nearest number a row at the grid's first layout |
+| Spec 10 §6 as corrected 2026-12-13, one a row (G-220) | How one a row looks in a grid too narrow for two at 180 | The one cell fills the row, never under 180, as every number does; the slider, with only two to offer, disabled (Spec 10 §4: disable, don't hide) (the cue size session, approved as built 2026-12-13) | One cell at 180 and the rest of the row empty, as before |
 | Spec 11 §4 as corrected for Area 29, Set a Field (G-209) | What the value control holds when a field is picked | The field's current value, as the library or the machine holds it, so a change starts from what is there; a field left out, or null, opens empty (Area 29, approved as built 2026-12-13) | Empty, or the type's default, the value typed from nothing |
 | Spec 5 §6 and Spec 11 §4, what the pickers offer (G-210) | Whether the browser offers what the engine always refuses | Left out or dimmed: with preset 1 or transitions 1–3 picked, Delete, Renumber and Swap dimmed (disabled, not hidden) and one already chosen saying "This one is built in and stays."; Swap's With without the object itself or the built-ins; Replace's With without the item replaced, the pool's media by hash only (Spec 2 §3); a preset's `*` layout without Not Set (Spec 1 §2). What depends on the whole library, as a renumber that would leave references dangling (check 5), is left to the engine's refusal (Area 29, approved as built 2026-12-13) | Everything offered, the engine's refusal logged when the macro runs |
 | Spec 10 §4, an action with nothing to act on (G-211) | Swap on a library with one grade, Move on a channel with one audio output | The action stays in the menu, its picker saying "Nothing to pick", dim and disabled, and Add disabled (Area 29, approved as built 2026-12-13; the words added in round 2 after his try) | The action hidden until there is something to act on |
