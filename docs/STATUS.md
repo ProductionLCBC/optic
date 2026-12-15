@@ -36,7 +36,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, given after he tried the lock by hand in the try-out app built from the branch, with the brief's readings as built; Spec 10 §3, §11 and §12 corrected on the branch before the code (9db1ec4), the bench-run gate lifted on `main` (2081a74); `area/lock` merged into `main` with `--no-ff` (f83da7b), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
 | 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-12-05 with the brief's recommended answers (the two missed targets accepted, the divider's left to Area 22, whose block now says so), after his try of the Release build; the fix from that try first (f8588d7: the strip moves at once when a taller tab comes in); Spec 10 §6, §18 and Spec 11 §13 corrected on the branch before the code (8845a02); `area/ui-performance` merged into `main` with `--no-ff` (622e5a0), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started | Added 2026-12-02. Can start whenever Adam sets the bench Mac aside, beside the app areas; its first measuring run is the soak Area 17 owes. |
+| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | in progress | Started 2026-12-13 on `area/output-performance`. Stopped for review on 2026-12-15 at 21d8655 (Now): the measurement and a headless benchmark are built, `scripts/ci-local.sh` and the branch's full hosted run green; Adam picks the fixes from the ranked list (Decisions). No run on the screens until he sets a window aside after Christmas; the soak Area 17 owes comes with that run. |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | merged | Adam's `approved` on 2026-12-06 with every recommended answer ("Rec all, approved"), after his look at the brief found the spacing sloppy and the spacing round answered it on the branch; Spec 10 §4 (the design reference, the spacing rule, the radio button, switch and overlay rows), §7, §15, §18 and Spec 11 §2, §9, §10, §13 corrected on the branch before the code (b1a0709, 73d8ecf, fec848a); `area/look` merged into `main` with `--no-ff` (4ee68d5), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-06 ("consider this overall approved"), given with one last change built first (G-72: the default's words alone, with no line), after his tries of the Release build at each round: the brief's (G-55 to G-61), round two (G-62 to G-66) and round three (G-67 to G-71); every Spec 11 correction went on the branch before its code (35aa591, 02aa1dd, 688b5ea, 1f3b5a3); `area/lanes` merged into `main` with `--no-ff` (cdbb662), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | merged | Adam's `approved` on 2026-12-06 ("Looks good, approved."), after his try of the branch with `main` (Area 23) merged into it on his word, with the brief's recommended answers: ⌘= beside ⌘+ for Larger Cues and Spec 10 §6's "+N" example quoting the app, on the branch first (8f8c036, ff6b958), the slider's 19.6 ms step accepted for now, the readings as built; every spec correction on the branch before its code (5c46eee, 1aecad5, 82f50b7, 8f8c036); `area/cue-tiles` merged into `main` with `--no-ff` (59c981a), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
@@ -49,6 +49,33 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | v2 | Slide designer, timelines and clocks, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
+
+**Area 21, output performance and quality, stopped for review** (2026-12-15) on
+`area/output-performance` at 21d8655, with the numbers and a ranked list of causes and fixes
+for Adam to pick from (Decisions). His answers of 2026-12-13: stutter, judder and latency on
+the V247Y E, with his large videos with sound (4032×2352 and 3696×2184 at 29.97), in steady
+playback and while working in the app; no runs on the screens this week, given Christmas,
+and the code looked into for optimizations meanwhile. On his answers to the plan
+(2026-12-15) Spec 4 §6, §10, §12, §13, §15 and §16 and Spec 9 §2 were corrected on the
+branch before the code (acca44e), and the engine now records a display's lost frames
+(98ee7ff): `videoRepeat` counts only a late video frame; a display's refresh records how
+late its callback woke, how long it waited for a drawable, the vsyncs it missed and the
+frames it passed over; macOS's report of when each drawable reached the screen is kept; the
+soak judges a display's frames held or lost. A headless benchmark plays his two videos in
+place, alone, with lyrics, with dissolves and with an app attached (21d8655, `O_BENCH=1`).
+What it all shows: the engine is light at 1080p60 (GPU p99 4.9 to 7.0 ms against the 8 ms
+budget, the control thread about 1 ms, no late frame, the decoder four or five frames
+ahead); his runs' master ticks are exactly one refresh apart (60.000 Hz), yet the display
+passed over 166 frames in 45 minutes on 2026-11-30 and 4,102 in 8 minutes just after a wake
+on 2026-12-06, so frames are lost at the display's own refresh; the display's thread and the
+master clock's run at user-interactive, and with every core busy such a thread woke up to
+14.8 ms late (8.7 ms at p99), where a real-time one woke within 0.01 ms; his 29.97 video kept
+an even two refreshes a frame on 98.8% of frames, with the third refresh about every 16.7 s
+that 29.97 on a 60 Hz screen makes; a 4K picture is sampled down to 1080 with one bilinear
+tap, which shimmers; and whether the display runs one frame behind the master or two is
+decided by a race at its first refresh. `scripts/ci-local.sh` (3,238 tests) and the
+branch's full hosted run are green on 21d8655. The scratch (black box readers, the wake
+probe, benchmark logs) is in the worktree's `.build/area-output-scratch/`.
 
 **The show grid's cue size in whole numbers a row, merged** (4587eb2, 2026-12-13) on
 Adam's `approved` ("Looks good, approved.") after his try of the branch's Release build, as
@@ -332,6 +359,36 @@ corrections it recommended (fec848a). Area 20's was answered on 2026-12-05 (622e
 fix's on 2026-11-30.
 
 ### Decisions
+
+- **Area 21's fixes** (its stop of 2026-12-15, Now): Adam picks which go in. Each puts its
+  spec sentence on the branch before its tests and code. Ranked by the evidence:
+  1. *Real-time priority for the display's thread and the master clock's.* Spec 4 §3's
+     table has no row for either; each would get one, real-time like the render thread.
+     Small. For the frames lost while the Mac is busy (the wake probe).
+  2. *The display's frame worked out from the master's timeline,* always the same number
+     of frames behind: two (33.3 ms, recommended) or one (16.7 ms less latency, but the GPU
+     must finish within one refresh, which it did headless and not in the run after the
+     wake, at 20 ms p99). Spec 4 §10's latch, decided now by a race at the first refresh.
+  3. *A filtered downscale:* a video more than about one and a half times its channel's
+     size sampled with a filter as wide as its footprint, so 4K motion graphics at 1080
+     stop shimmering. Spec 4 §7, stage 1; new golden images.
+  4. *No channel pass where it would draw the same picture again* (the same video frame,
+     no transition, the same grade): every other tick for 29.97 on a 60 Hz output, about
+     0.4 ms of GPU a tick, which pays for 3. Spec 4 §2, "Render only what is due"; proven
+     by the channel texture matching, bit for bit, with the skip on and off over a scripted
+     show.
+  5. *A record, each tick, of the channels that showed a new video frame* (Spec 4 §13), so
+     cadence and a Go's first new frame read straight from the black box, now that
+     `videoRepeat` counts only late frames.
+  6. *A display that never waits for a drawable:* `CAMetalDisplayLink` (macOS 14) hands
+     each refresh a drawable with its deadline, where the callback can now wait up to a
+     second for one, though §10 says it skips. Larger; recommended after the screen run
+     shows whether drawable waits happen.
+  Recommended: 1 to 5 now, headless; 6 after the screen run. Beside them, for the screen
+  run: the V247Y E at 59.94 Hz (a macOS Displays setting, if the screen offers it) with
+  output 1 at 59.94, so a 29.97 video shows every frame for exactly two refreshes. The
+  screen run itself, the soak Area 17 owes with it, waits for the window he sets aside
+  after Christmas.
 
 - **Output 2's watchdog lines** (Adam's try of the A/V clock fix, 2026-11-30, no card in
   the machine): the external screen presenting nothing for 41 to 49 ms, about a dozen
@@ -991,10 +1048,11 @@ Found while planning Area 24 (2026-12-06), not fixed there:
 ## Next
 
 **Area 21, output performance and quality** (branch `area/output-performance`), in its own
-Nimbalyst worktree session: the one v1 area not yet started, engine only. It runs on the
-bench Mac in windows Adam sets aside, and nothing in it runs unattended: it starts by
-asking him what he sees on the outputs, and its first measuring run is the soak Area 17
-owes. Its prompt, verbatim from `docs/build-order.md`:
+Nimbalyst worktree session: the one v1 area not yet merged, engine only, in progress and
+stopped for review since 2026-12-15 (Now), its fixes waiting for Adam's pick (Decisions). It
+runs on the bench Mac in windows Adam sets aside, and nothing in it runs unattended; its
+first run on the screens, after Christmas, is the soak Area 17 owes. Its prompt, verbatim
+from `docs/build-order.md`:
 
 ```
 Read docs/STATUS.md, then CLAUDE.md. Work on exactly one area from
@@ -1031,7 +1089,7 @@ soak before the brief. It runs on the bench Mac in windows Adam sets aside, inde
 the app areas. Nothing here runs unattended. Nothing in app/.
 ```
 
-**Beside it:** Areas 22 to 29 have merged, so Area 21 is the one area not yet started.
+**Beside it:** Areas 22 to 29 have merged, so Area 21 is the one v1 area not yet merged.
 Besides the areas, each on Adam's word:
 
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
