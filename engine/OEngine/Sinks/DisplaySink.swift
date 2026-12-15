@@ -37,6 +37,16 @@ public struct DisplaySinkState: Equatable, Sendable {
     /// refresh with nothing new to show is a re-present (Spec 4 §13), not the
     /// hold by design of a slower output on a faster screen.
     public var screenMatchesOutput = true
+    /// Spec 4 §10 as corrected 2026-12-15 — "A refresh that moves on by more
+    /// than one frame of the output, as it does when it catches up after its
+    /// thread fell behind, counts the frames it passed over as skipped": since
+    /// start, and by the latest present (none at the first present after the
+    /// sink starts or resumes).
+    public var skipped: Int64 = 0
+    public var lastSkipped: Int64 = 0
+    /// Spec 4 §13 as corrected 2026-12-15 — the latest present was the first
+    /// since the sink started or resumed: the screen reports' baseline.
+    public var lastPresentWasFirst = false
 
     public init() {}
 
@@ -129,6 +139,10 @@ public struct DisplaySinkState: Equatable, Sendable {
         var tick = due
         while tick > lastPresentedTick, tick > due - 3 * perFrame {
             if isComplete(tick) {
+                // Spec 4 §10 as corrected 2026-12-15 — the frames of the output between the last one shown and this one.
+                lastSkipped = lastPresentedTick >= 0 ? max(0, (tick - lastPresentedTick) / perFrame - 1) : 0
+                skipped += lastSkipped
+                lastPresentWasFirst = lastPresentedTick < 0
                 lastPresentedTick = tick
                 presented += 1
                 return .present(tick)
@@ -187,6 +201,9 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
     private var lastRefreshTimestamp: CFTimeInterval = 0
     /// The master tick the previous refresh fell on, read from the published frames' references.
     private var lastMasterTick: Double?
+    /// Spec 4 §13 as corrected 2026-12-15 — the state's skipped frames as of
+    /// the last record written, so a drop's, which writes none, goes on the next.
+    private var skippedRecorded: Int64 = 0
     private var layer: CAMetalLayer?
     private var link: CADisplayLink?
 
@@ -449,6 +466,47 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
         Double(newestTick) + Double(atNs - newestReferenceNs) / 1_000_000_000 * masterRate.perSecond
     }
 
+    /// Spec 4 §13 as corrected 2026-12-15 — "the vsyncs that passed with no
+    /// callback since the one before": the vsyncs between two callbacks'
+    /// timestamps, less one, rounded so timestamp jitter is no vsync. None at
+    /// the first callback, or without an interval.
+    public static func missedVsyncs(timestampNs: Int64, previousNs: Int64, intervalNs: Int64) -> Int32 {
+        guard previousNs > 0, intervalNs > 0, timestampNs > previousNs else { return 0 }
+        let vsyncs = ((Double(timestampNs) - Double(previousNs)) / Double(intervalNs)).rounded()
+        guard vsyncs.isFinite else { return 0 }
+        return Int32(min(max(vsyncs - 1, 0), 1_000_000))
+    }
+
+    /// Spec 4 §13 as corrected 2026-12-15 — "how late after its vsync the
+    /// sink's callback ran": the callback's start less the vsync's timestamp.
+    public static func callbackLateness(wakeNs: Int64, vsyncNs: Int64) -> Int64 {
+        guard vsyncNs > 0 else { return 0 }
+        return max(0, wakeNs - vsyncNs)
+    }
+
+    /// A Core Animation time, in seconds of Mac time, as nanoseconds; zero for
+    /// one that isn't a time (Metal's `presentedTime` is zero for a drawable
+    /// that never reached the screen), never a trap on a device's number.
+    public static func nanoseconds(seconds: Double) -> Int64 {
+        guard seconds.isFinite, seconds > 0, seconds < 1e9 else { return 0 }
+        return Int64(seconds * 1_000_000_000)
+    }
+
+    /// The screen's refresh interval from its display link: the link's
+    /// duration, else the gap to the vsync it targets.
+    static func refreshIntervalNs(duration: Double, timestamp: Double, target: Double) -> Int64 {
+        duration > 0 ? nanoseconds(seconds: duration) : nanoseconds(seconds: target - timestamp)
+    }
+
+    /// The frames the state passed over since the last record written.
+    private func takeSkipped() -> Int32 {
+        lock.lock()
+        defer { lock.unlock() }
+        let count = state.skipped - skippedRecorded
+        skippedRecorded = state.skipped
+        return Int32(clamping: max(0, count))
+    }
+
     // MARK: - Refresh (the sink's own cadence)
 
     @objc func refresh(_ link: CADisplayLink) {
@@ -457,6 +515,8 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
     }
 
     private func refreshInPool(_ link: CADisplayLink) {
+        // Spec 4 §13 as corrected 2026-12-15 — "how late after its vsync the sink's callback ran": read first.
+        let wake = MonotonicClock.now()
         lock.lock()
         let layer = self.layer
         let current = self.link
@@ -486,11 +546,18 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
             elapsedTicks = lastRefreshTimestamp > 0 ? (link.timestamp - lastRefreshTimestamp) * masterRate.perSecond : 1
             lastMasterTick = nil
         }
+        // Spec 4 §13 as corrected 2026-12-15 — "the vsyncs that passed with no callback since the one before".
+        let vsyncNs = DisplaySink.nanoseconds(seconds: link.timestamp)
+        let intervalNs = DisplaySink.refreshIntervalNs(duration: link.duration, timestamp: link.timestamp, target: link.targetTimestamp)
+        let missed = DisplaySink.missedVsyncs(timestampNs: vsyncNs, previousNs: DisplaySink.nanoseconds(seconds: lastRefreshTimestamp),
+                                              intervalNs: intervalNs)
         lastRefreshTimestamp = link.timestamp
         let action = state.refresh(newestPublished: newest?.tick, elapsedTicks: elapsedTicks, isComplete: isComplete)
         let lastTick = state.lastPresentedTick
+        let first = state.lastPresentWasFirst
         lock.unlock()
         let now = MonotonicClock.now()
+        let lateNs = DisplaySink.callbackLateness(wakeNs: wake.nanoseconds, vsyncNs: vsyncNs)
         switch action {
         case .skip:
             return
@@ -501,10 +568,13 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
             // The previous drawable stays on screen; count it (Spec 4 §13) once there is one.
             if lastTick >= 0 {
                 presents.write(PresentRecord(output: output, frame: lastTick, rePresented: true, latencyNs: 0, completion: nil,
-                                             dropsSinceStart: currentState.drops))
+                                             dropsSinceStart: currentState.drops,
+                                             refresh: DisplayRefresh(lateNs: lateNs, drawableWaitNs: 0, missedVsyncs: missed, skipped: takeSkipped())))
             }
             lastPresentNs.store(now.nanoseconds, ordering: .releasing)
         case .present(let tick):
+            // Spec 4 §13 as corrected 2026-12-15 — "how long the callback waited for a drawable".
+            let asked = MonotonicClock.now()
             guard let frame = ring.frame(forTick: tick), let drawable = layer.nextDrawable() else {
                 lock.lock()
                 state.dropped()
@@ -512,22 +582,37 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
                 log.warning("display sink \(output): no drawable this refresh; dropped")
                 return
             }
+            let drawableWaitNs = max(0, MonotonicClock.now().nanoseconds - asked.nanoseconds)
             guard let buffer = queue.makeCommandBuffer() else { return }
             guard backend.encodeDisplay(frame, into: drawable.texture, command: buffer, limited: limitedRange) else {
                 // Spec 4 §1 — "A missing frame is a repeat, never black": nothing was drawn into this drawable
                 // (the frame's stack texture is gone, Spec 4 §5), so it is not presented and the last one stays.
                 if lastTick >= 0 {
                     presents.write(PresentRecord(output: output, frame: lastTick, rePresented: true, latencyNs: 0, completion: nil,
-                                                 dropsSinceStart: currentState.drops))
+                                                 dropsSinceStart: currentState.drops,
+                                                 refresh: DisplayRefresh(lateNs: lateNs, drawableWaitNs: drawableWaitNs, missedVsyncs: missed,
+                                                                         skipped: takeSkipped())))
                 }
                 lastPresentNs.store(now.nanoseconds, ordering: .releasing)
                 return
             }
+            // Spec 4 §13 as corrected 2026-12-15 — "macOS reports, after the fact, when each drawable reached the
+            // screen", measured against the vsync it was presented for. Metal calls this on a thread of its own.
+            let reports = presents.screenReports
+            let output = self.output
+            let targetNs = DisplaySink.nanoseconds(seconds: link.targetTimestamp)
+            drawable.addPresentedHandler { shown in
+                let late = ScreenReport.vsyncsLate(presentedNs: DisplaySink.nanoseconds(seconds: shown.presentedTime), targetNs: targetNs,
+                                                   intervalNs: intervalNs)
+                reports.write(ScreenReport(output: output, frame: tick, vsyncsLate: late, first: first))
+            }
             buffer.present(drawable)
             buffer.commit()
             presents.write(PresentRecord(output: output, frame: frame.tick, rePresented: false,
-                                         latencyNs: DisplaySink.presentLatency(targetNs: Int64(link.targetTimestamp * 1_000_000_000), referenceNs: frame.referenceNs),
-                                         completion: .completed, dropsSinceStart: currentState.drops))
+                                         latencyNs: DisplaySink.presentLatency(targetNs: targetNs, referenceNs: frame.referenceNs),
+                                         completion: .completed, dropsSinceStart: currentState.drops,
+                                         refresh: DisplayRefresh(lateNs: lateNs, drawableWaitNs: drawableWaitNs, missedVsyncs: missed,
+                                                                 skipped: takeSkipped())))
             lastPresentNs.store(now.nanoseconds, ordering: .releasing)
         }
     }

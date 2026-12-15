@@ -45,9 +45,16 @@ public enum BlackBoxReader {
             run.add(record)
         case "present":
             let completion = (object["completion"] as? String).flatMap(SinkCompletion.init(rawValue:))
+            // Spec 4 §13 as corrected 2026-12-15 — a display's refresh, on lines written since; the counts left out are zero.
+            let refresh = object["lateNs"] == nil ? nil
+                : DisplayRefresh(lateNs: int64(object["lateNs"]), drawableWaitNs: int64(object["drawableWaitNs"]),
+                                 missedVsyncs: Int32(clamping: int64(object["missedVsyncs"])), skipped: Int32(clamping: int64(object["skipped"])))
             run.add(PresentRecord(output: Int(int64(object["output"])), frame: int64(object["frame"]),
                                   rePresented: object["rePresented"] as? Bool ?? false, latencyNs: int64(object["latencyNs"]),
-                                  completion: completion, dropsSinceStart: int64(object["dropsSinceStart"])))
+                                  completion: completion, dropsSinceStart: int64(object["dropsSinceStart"]), refresh: refresh))
+        case "screen":
+            run.add(ScreenReport(output: Int(int64(object["output"])), frame: int64(object["frame"]),
+                                 vsyncsLate: Int32(clamping: int64(object["vsyncsLate"])), first: object["first"] as? Bool ?? false))
         case "minute":
             // Spec 4 §13 — the breakdown keys are missing from files written before 2026-11-03 and read as zero.
             var byDevice: [String: Int] = [:]
@@ -94,8 +101,10 @@ public enum BlackBoxReader {
         }
         for output in (run.sdiOutputs.union(run.displayOutputs)).sorted() {
             let presents = run.presents.filter { $0.output == output }
-            let kind = run.sdiOutputs.contains(output) ? "SDI" : "display"
-            let dropped = presents.filter { $0.completion == .dropped }.count
+            let isDisplay = !run.sdiOutputs.contains(output)
+            let kind = isDisplay ? "display" : "SDI"
+            // A display's drop writes no record of its own; the records after it carry the sink's total.
+            let dropped = isDisplay ? run.heldOrLost(output: output).dropped : presents.filter { $0.completion == .dropped }.count
             let late = presents.filter { $0.completion == .displayedLate }.count
             // Spec 4 §13 — "present latency (tick to vsync or to scheduled slot)", over the frames that were presented, not re-presented.
             let latencies = presents.filter { !$0.rePresented && $0.completion != .dropped && $0.completion != .flushed }.map(\.latencyNs).sorted()
@@ -106,6 +115,7 @@ public enum BlackBoxReader {
                 latency = ", present latency p50 \(String(format: "%.2f", Double(p50) / 1e6)) ms, p99 \(String(format: "%.2f", Double(p99) / 1e6)) ms"
             }
             lines.append("output \(output) (\(kind)): presented \(presents.count), re-presented \(presents.filter(\.rePresented).count), dropped \(dropped), displayed late \(late)\(latency)")
+            if isDisplay, let refresh = refreshLine(output: output, run: run) { lines.append(refresh) }
         }
         if let last = run.minutes.last {
             let underruns = run.minutes.reduce(0) { $0 + $1.audioUnderruns }
@@ -159,11 +169,38 @@ public enum BlackBoxReader {
         return lines.joined(separator: "\n")
     }
 
+    /// Spec 4 §13 as corrected 2026-12-15 — a display's refresh in one line:
+    /// its frames passed over and macOS's late and never-shown drawables, the
+    /// vsyncs with no callback, and the callback's lateness and the drawable
+    /// wait as p99 and max. Nil for a run written before these records.
+    static func refreshLine(output: Int, run: SoakRun) -> String? {
+        let refreshes = run.presents.filter { $0.output == output }.compactMap(\.refresh)
+        let screens = run.screens.filter { $0.output == output }
+        guard !refreshes.isEmpty || !screens.isEmpty else { return nil }
+        let frames = run.heldOrLost(output: output)
+        let missed = refreshes.reduce(0) { $0 + Int($1.missedVsyncs) }
+        var line = "output \(output) (display) refresh: skipped \(frames.skipped), shown late \(frames.shownLate), never shown \(frames.neverShown), vsyncs with no callback \(missed)"
+        if !refreshes.isEmpty {
+            line += ", callback late \(p99AndMax(refreshes.map(\.lateNs)))"
+            // A re-present asks for no drawable: the wait is the presents'.
+            let waits = run.presents.filter { $0.output == output && !$0.rePresented }.compactMap(\.refresh).map(\.drawableWaitNs)
+            if !waits.isEmpty { line += ", drawable wait \(p99AndMax(waits))" }
+        }
+        return line
+    }
+
+    static func p99AndMax(_ values: [Int64]) -> String {
+        let sorted = values.sorted()
+        let p99 = sorted[min(sorted.count - 1, Int(0.99 * Double(sorted.count)))]
+        return "p99 \(String(format: "%.2f", Double(p99) / 1e6)) ms (max \(String(format: "%.2f", Double(sorted.last ?? 0) / 1e6)) ms)"
+    }
+
     public static func describe(_ failure: SoakFailure) -> String {
         let window = SoakThresholds.medianWindowMinutes
         switch failure {
         case .sdiDroppedOrLate(let output, let count): return "SDI output \(output): \(count) dropped or displayed late"
-        case .displayRePresents(let output, let count, let allowed): return "display output \(output): \(count) re-presents, \(allowed) allowed"
+        case .displayHeldOrLost(let output, let frames, let allowed):
+            return "display output \(output): \(frames.total) frames held or lost (re-presented \(frames.rePresented), dropped \(frames.dropped), skipped \(frames.skipped), shown late \(frames.shownLate), never shown \(frames.neverShown)), \(allowed) allowed"
         case .gpuP99OverBudget(let p99, let budget): return "GPU p99 \(String(format: "%.2f", Double(p99) / 1e6)) ms over the \(String(format: "%.2f", Double(budget) / 1e6)) ms budget"
         case .textLateAfterFirstMinute(let count): return "text late \(count) times after the first minute"
         case .audioUnderruns(let count): return "audio underruns \(count)"

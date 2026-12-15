@@ -28,18 +28,34 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(log.recent.filter { $0.message.contains("10 consecutive errors") }.count, 1, "logged once")
     }
 
-    /// "Frame not ready at tick: Repeat the previous channel texture; count videoRepeat for that channel."
+    /// "Frame not ready at tick: Repeat the previous channel texture; count videoRepeat for that channel." As
+    /// corrected 2026-12-15: "no frame after the one shown is decoded, though the one shown has run its duration".
     func test_frameNotReadyRepeatsAndCountsVideoRepeat() throws {
         let engine = try HeadlessEngine(library: EngineFixtures.library(), machine: EngineFixtures.spikeMachine(), media: EngineFixtures.media)
         engine.send("channel 1 write media \(EngineFixtures.dawn)")
         engine.tick()
         let source = try XCTUnwrap(engine.fakeSources?.liveSources.first)
-        source.framesMs = [0, 1000]   // nothing new for a second of ticks
-        engine.tick(count: 5)
+        source.framesMs = [0]   // only the first frame is decoded, and the next is due a 30th of a second in
+        engine.tick(count: 8)
         let records = engine.drainMetrics()
-        XCTAssertEqual(records.last?.videoRepeat, [1], "channel 1 repeated")
+        XCTAssertEqual(records.last?.videoRepeat, [1], "channel 1 repeated a late frame")
         XCTAssertGreaterThan(engine.renderLoop.totalRepeats, 0)
         XCTAssertEqual(engine.lastPlan?.channelPasses.count, 1, "the pass still runs; the previous frame is sampled again")
+    }
+
+    /// Spec 4 §6 as corrected 2026-12-15 — "A frame shown on more than one tick because the clip's rate is slower
+    /// than the tick's ... is the clip's own cadence and not counted": a 30 fps clip decoded ahead on a 60 Hz tick.
+    func test_aSlowerClipsCadenceCountsNoVideoRepeat() throws {
+        let engine = try HeadlessEngine(library: EngineFixtures.library(), machine: EngineFixtures.spikeMachine(), media: EngineFixtures.media)
+        engine.send("channel 1 write media \(EngineFixtures.dawn)")
+        engine.tick()
+        let source = try XCTUnwrap(engine.fakeSources?.liveSources.first)
+        source.framesMs = (0..<60).map { Double($0) * 1000 / 30 }   // two seconds of frames, decoded ahead
+        engine.tick(count: 30)
+        let records = engine.drainMetrics()
+        XCTAssertFalse(records.isEmpty)
+        XCTAssertTrue(records.allSatisfy { $0.videoRepeat.isEmpty }, "no tick counted the cadence as a repeat")
+        XCTAssertEqual(engine.renderLoop.totalRepeats, 0)
     }
 
     /// "Render thread misses a tick: Sinks present or re-schedule their last frame; count tickMissed."

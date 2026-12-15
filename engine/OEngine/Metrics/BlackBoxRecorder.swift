@@ -120,12 +120,14 @@ public final class BlackBoxRecorder: @unchecked Sendable {
         var records: [TickRecord] = []
         ticks.drain { records.append($0) }
         var presented: [PresentRecord] = []
+        var screens: [ScreenReport] = []
         let current = presents()
         var rings = current
         for ring in drainedRings where !current.contains(where: { $0 === ring }) { rings.append(ring) }
         drainedRings = current
         for ring in rings {
             ring.drain { presented.append($0) }
+            ring.screenReports.drain { screens.append($0) }
         }
         lock.lock()
         for record in records {
@@ -136,6 +138,10 @@ public final class BlackBoxRecorder: @unchecked Sendable {
         for record in presented {
             summary.add(record)
             lines.append(BlackBox.line(for: record))
+        }
+        // Spec 4 §13 as corrected 2026-12-15 — every screen report counts; only the changes are written.
+        for report in screens where summary.add(report) {
+            lines.append(BlackBox.line(for: report))
         }
         lock.unlock()
         for line in lines {
@@ -205,7 +211,8 @@ public final class BlackBoxRecorder: @unchecked Sendable {
         snapshot.cpuP99Ns = summary.cpuP99Nanoseconds
         snapshot.outputs = summary.outputs.map {
             MetricsSnapshot.OutputSnapshot(output: $0.output, presented: $0.presented, rePresented: $0.rePresented, dropped: $0.dropped,
-                                           displayedLate: $0.displayedLate, latencyP50Ns: $0.latencyP50Ns, latencyP99Ns: $0.latencyP99Ns)
+                                           displayedLate: $0.displayedLate, latencyP50Ns: $0.latencyP50Ns, latencyP99Ns: $0.latencyP99Ns,
+                                           skipped: $0.skipped, shownLate: $0.shownLate, neverShown: $0.neverShown)
         }
         snapshot.memory = minute.map(MetricsSnapshot.MemorySnapshot.init)
         snapshot.decoderSessions = sources.decoderSessions()

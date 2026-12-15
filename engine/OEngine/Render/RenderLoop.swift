@@ -82,6 +82,8 @@ public final class RenderLoop: @unchecked Sendable {
     /// (`ResourceTable.sweep`). Stored as the plan is taken, before it is read.
     public var lastTakenPlanFrame: Int64 { takenPlanFrame.load(ordering: .acquiring) }
     public var totalTicks: Int64 { ticksRun.load(ordering: .relaxed) }
+    /// Spec 4 §12 and §6 as corrected 2026-12-15 — `videoRepeat`s since start: late frames shown again, never a
+    /// clip's cadence.
     public var totalRepeats: Int64 { repeats.load(ordering: .relaxed) }
     public var gpuFailures: Int64 { gpuFailureCount.load(ordering: .relaxed) }
 

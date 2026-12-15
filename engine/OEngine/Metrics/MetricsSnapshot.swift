@@ -32,7 +32,8 @@ public struct AudioDeviceSnapshot: Codable, Equatable, Sendable {
 
 /// Spec 4 §13 — the live summary as one value: the tick totals and the GPU
 /// and CPU p99 over the last minute, each output's presentation counts with
-/// its present latency, the latest minute's memory figures, decoder
+/// its present latency (and, as corrected 2026-12-15, a display's skips and
+/// the frames macOS showed late or never), the latest minute's memory figures, decoder
 /// sessions, both cache hit rates, the font substitutions, the thermal and
 /// memory-pressure states (Spec 4 §12) and the watchdog counts. "Metrics
 /// contain numbers and ids, never text content or file names beyond hashes."
@@ -47,8 +48,14 @@ public struct MetricsSnapshot: Codable, Equatable, Sendable {
         public var displayedLate: Int64
         public var latencyP50Ns: Int64
         public var latencyP99Ns: Int64
+        /// Spec 4 §13 as corrected 2026-12-15 — "for a display, the frames it
+        /// skipped and the frames macOS showed late or never"; zero on a card.
+        public var skipped: Int64
+        public var shownLate: Int64
+        public var neverShown: Int64
 
-        public init(output: Int, presented: Int64, rePresented: Int64, dropped: Int64, displayedLate: Int64, latencyP50Ns: Int64, latencyP99Ns: Int64) {
+        public init(output: Int, presented: Int64, rePresented: Int64, dropped: Int64, displayedLate: Int64, latencyP50Ns: Int64, latencyP99Ns: Int64,
+                    skipped: Int64 = 0, shownLate: Int64 = 0, neverShown: Int64 = 0) {
             self.output = output
             self.presented = presented
             self.rePresented = rePresented
@@ -56,6 +63,9 @@ public struct MetricsSnapshot: Codable, Equatable, Sendable {
             self.displayedLate = displayedLate
             self.latencyP50Ns = latencyP50Ns
             self.latencyP99Ns = latencyP99Ns
+            self.skipped = skipped
+            self.shownLate = shownLate
+            self.neverShown = neverShown
         }
     }
 

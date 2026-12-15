@@ -34,17 +34,22 @@ final class VideoSourceTests: XCTestCase {
         XCTAssertEqual(index(source, at: 0).1, 0)
         // Half a second in at 30 fps is frame 15; let the decoder catch up as the queue drains.
         var seen: [Int] = []
+        var holds = 0
         var repeats = 0
         for tick in 0...60 {
             let ms = Double(tick) * 1000 / 60
             _ = waitUntil(2) { source.queueDepth > 0 || source.queue.isEnded }
             let (result, frame) = index(source, at: ms)
+            if result == .held { holds += 1 }
             if result == .repeated { repeats += 1 }
             if let frame { seen.append(frame) }
         }
         XCTAssertEqual(seen.last, 30, "one second in is frame 30")
         XCTAssertEqual(seen, seen.sorted(), "frames never go backwards")
-        XCTAssertGreaterThan(repeats, 20, "a 30 fps clip on a 60 Hz tick repeats about every other tick")
+        // Spec 4 §6 as corrected 2026-12-15 — the clip's cadence holds a frame about every other tick, uncounted.
+        XCTAssertGreaterThan(holds, 20, "a 30 fps clip on a 60 Hz tick holds about every other tick")
+        XCTAssertEqual(repeats, 0, "the decoder kept ahead, so no frame was late")
+        XCTAssertEqual(source.queue.repeats, 0)
         XCTAssertEqual(source.decodeErrors, 0)
     }
 

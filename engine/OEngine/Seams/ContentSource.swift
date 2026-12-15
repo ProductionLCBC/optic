@@ -54,7 +54,15 @@ extension ContentSource {
 public enum PickResult: Equatable, Sendable {
     /// A frame at or before the media time was taken.
     case frame
-    /// No new frame qualified; the previous one is repeated (`videoRepeat`).
+    /// Spec 4 §6 as corrected 2026-12-15 — no new frame qualified, and the
+    /// previous one shows again as the clip's own cadence: a slower clip, the
+    /// next frame decoded and waiting for its time, an ended or paused clip.
+    /// Not counted.
+    case held
+    /// Spec 4 §6 as corrected 2026-12-15 — "It counts that as a repeat only
+    /// when the frame is late: when no frame after the one shown is decoded,
+    /// though the one shown has run its duration by the media time." The
+    /// previous frame shows again and counts `videoRepeat` (§12).
     case repeated
     /// The source has nothing yet (a cold write, a missing file): the
     /// channel renders transparent.

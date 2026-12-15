@@ -129,7 +129,7 @@ final class SoakThresholdTests: XCTestCase {
 
         run = clean(minutes: 12)
         for frame in 0..<4 { run.add(PresentRecord(output: 1, frame: Int64(frame), rePresented: true, latencyNs: 0, completion: nil, dropsSinceStart: 0)) }
-        XCTAssertEqual(SoakThresholds.evaluate(run), [.displayRePresents(output: 1, count: 4, allowed: 2)])
+        XCTAssertEqual(SoakThresholds.evaluate(run), [.displayHeldOrLost(output: 1, frames: HeldOrLost(rePresented: 4), allowed: 2)])
 
         run = clean(minutes: 12)
         var slow = TickRecord()
@@ -165,6 +165,35 @@ final class SoakThresholdTests: XCTestCase {
         run = clean(minutes: 12)
         run.add(MinuteRecord(minute: 12, memoryBytes: 800_000_000, decoderSessions: 2, textCacheHitRate: 1, audioUnderruns: 0, watchdogEvents: 1, watchdogRecoveries: 1))
         XCTAssertEqual(SoakThresholds.evaluate(run), [.watchdogRecoveries(count: 1)])
+    }
+
+    /// Spec 4 §13 as corrected 2026-12-15 — "a display's frames held or lost,
+    /// taken together, at or below the expected drift rate": its re-presents
+    /// and drops, the frames it skipped, and the frames macOS showed late or
+    /// never. Adam's run of 2026-11-30 skipped 151 frames in 45 minutes with no
+    /// re-present, and the old line passed it.
+    func test_aDisplaysSkipsDropsAndScreenFramesAreJudgedWithItsRePresents() {
+        var run = clean(minutes: 12)
+        run.add(PresentRecord(output: 1, frame: 100, rePresented: false, latencyNs: 33_333_333, completion: .completed, dropsSinceStart: 0,
+                              refresh: DisplayRefresh(lateNs: 2_000_000, drawableWaitNs: 30_000, missedVsyncs: 0, skipped: 3)))
+        XCTAssertEqual(SoakThresholds.evaluate(run), [.displayHeldOrLost(output: 1, frames: HeldOrLost(skipped: 3), allowed: 2)],
+                       "skips alone fail the run")
+
+        run = clean(minutes: 12)
+        run.add(PresentRecord(output: 1, frame: 100, rePresented: true, latencyNs: 0, completion: nil, dropsSinceStart: 0))
+        run.add(ScreenReport(output: 1, frame: 90, vsyncsLate: 0, first: true))
+        run.add(ScreenReport(output: 1, frame: 120, vsyncsLate: -1, first: false))
+        XCTAssertEqual(SoakThresholds.evaluate(run), [], "one re-present and one frame never shown: two, as allowed")
+
+        run.add(ScreenReport(output: 1, frame: 150, vsyncsLate: 1, first: false))
+        XCTAssertEqual(SoakThresholds.evaluate(run), [.displayHeldOrLost(output: 1, frames: HeldOrLost(rePresented: 1, shownLate: 1, neverShown: 1),
+                                                                         allowed: 2)])
+
+        run = clean(minutes: 12)
+        run.add(PresentRecord(output: 1, frame: 100, rePresented: false, latencyNs: 33_333_333, completion: .completed, dropsSinceStart: 3))
+        XCTAssertEqual(SoakThresholds.evaluate(run), [.displayHeldOrLost(output: 1, frames: HeldOrLost(dropped: 3), allowed: 2)])
+        XCTAssertEqual(BlackBoxReader.describe(.displayHeldOrLost(output: 1, frames: HeldOrLost(rePresented: 1, dropped: 3, skipped: 2), allowed: 2)),
+                       "display output 1: 6 frames held or lost (re-presented 1, dropped 3, skipped 2, shown late 0, never shown 0), 2 allowed")
     }
 
     func test_memoryBaselineIsTheTenthMinute() {

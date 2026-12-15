@@ -595,7 +595,10 @@ public final class EngineProcess: @unchecked Sendable {
             let s = recorder.liveSummary
             lines.append("ticks \(s.ticks), plan reused \(s.planReused), text late \(s.textLate), aux skipped \(s.auxSkipped), video repeats \(s.videoRepeats), GPU failures \(s.gpuFailures), GPU p99 \(String(format: "%.2f", Double(s.p99GPUNanoseconds) / 1e6)) ms (\(String(format: "%.0f", s.p99Fraction * 100))% of the tick), CPU encode p99 \(String(format: "%.2f", Double(s.cpuP99Nanoseconds) / 1e6)) ms")
             for output in s.outputs {
-                lines.append("output \(output.output): presented \(output.presented), re-presented \(output.rePresented), dropped \(output.dropped), displayed late \(output.displayedLate), present latency p50 \(String(format: "%.2f", Double(output.latencyP50Ns) / 1e6)) ms, p99 \(String(format: "%.2f", Double(output.latencyP99Ns) / 1e6)) ms")
+                // Spec 4 §13 as corrected 2026-12-15 — a display's skips and the frames macOS showed late or never.
+                let screen = output.skipped + output.shownLate + output.neverShown > 0
+                    ? ", skipped \(output.skipped), shown late \(output.shownLate), never shown \(output.neverShown)" : ""
+                lines.append("output \(output.output): presented \(output.presented), re-presented \(output.rePresented), dropped \(output.dropped), displayed late \(output.displayedLate), present latency p50 \(String(format: "%.2f", Double(output.latencyP50Ns) / 1e6)) ms, p99 \(String(format: "%.2f", Double(output.latencyP99Ns) / 1e6)) ms\(screen)")
             }
         } else {
             lines.append("ticks \(engine.render.totalTicks), video repeats \(engine.render.totalRepeats), GPU failures \(engine.render.gpuFailures)")
@@ -605,7 +608,7 @@ public final class EngineProcess: @unchecked Sendable {
         for (number, held) in current {
             guard let sink = held as? DisplaySink else { continue }
             let state = sink.currentState
-            lines.append("display output \(number): \(state.phase), presented \(state.presented), re-presented \(state.rePresented), dropped \(state.drops)\(sink.usesEightBitFallback ? ", 8-bit fallback" : "")")
+            lines.append("display output \(number): \(state.phase), presented \(state.presented), re-presented \(state.rePresented), dropped \(state.drops), skipped \(state.skipped)\(sink.usesEightBitFallback ? ", 8-bit fallback" : "")")
         }
         for (number, held) in current {
             guard let sink = held as? DeckLinkSink else { continue }
