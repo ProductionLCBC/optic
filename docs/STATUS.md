@@ -36,7 +36,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, given after he tried the lock by hand in the try-out app built from the branch, with the brief's readings as built; Spec 10 §3, §11 and §12 corrected on the branch before the code (9db1ec4), the bench-run gate lifted on `main` (2081a74); `area/lock` merged into `main` with `--no-ff` (f83da7b), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
 | 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-12-05 with the brief's recommended answers (the two missed targets accepted, the divider's left to Area 22, whose block now says so), after his try of the Release build; the fix from that try first (f8588d7: the strip moves at once when a taller tab comes in); Spec 10 §6, §18 and Spec 11 §13 corrected on the branch before the code (8845a02); `area/ui-performance` merged into `main` with `--no-ff` (622e5a0), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | in progress | Started 2026-12-13 on `area/output-performance`; stopped for review 2026-12-15 at 21d8655 (Now). Resumed 2026-12-19 in its session on Adam's pick of fixes 1 to 5 (Decisions): Spec 4 corrected on the branch first (7060e8b), the real-time threads built (b232276), the rest under way. No run on the screens until he sets a window aside after Christmas; the soak Area 17 owes comes with that run. |
+| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | in progress | Started 2026-12-13 on `area/output-performance`; stopped for review 2026-12-15 at 21d8655. Resumed 2026-12-19 in its session on Adam's pick of fixes 1 to 5 (Decisions), all five built headless and stopped again the same day at 8d1e1a2 (Now), with one question for him, how the GPU's time is measured, to settle before the run on the screens. That run and the soak Area 17 owes wait for the window he sets aside after Christmas; the brief follows them. |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | merged | Adam's `approved` on 2026-12-06 with every recommended answer ("Rec all, approved"), after his look at the brief found the spacing sloppy and the spacing round answered it on the branch; Spec 10 §4 (the design reference, the spacing rule, the radio button, switch and overlay rows), §7, §15, §18 and Spec 11 §2, §9, §10, §13 corrected on the branch before the code (b1a0709, 73d8ecf, fec848a); `area/look` merged into `main` with `--no-ff` (4ee68d5), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-06 ("consider this overall approved"), given with one last change built first (G-72: the default's words alone, with no line), after his tries of the Release build at each round: the brief's (G-55 to G-61), round two (G-62 to G-66) and round three (G-67 to G-71); every Spec 11 correction went on the branch before its code (35aa591, 02aa1dd, 688b5ea, 1f3b5a3); `area/lanes` merged into `main` with `--no-ff` (cdbb662), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | merged | Adam's `approved` on 2026-12-06 ("Looks good, approved."), after his try of the branch with `main` (Area 23) merged into it on his word, with the brief's recommended answers: ⌘= beside ⌘+ for Larger Cues and Spec 10 §6's "+N" example quoting the app, on the branch first (8f8c036, ff6b958), the slider's 19.6 ms step accepted for now, the readings as built; every spec correction on the branch before its code (5c46eee, 1aecad5, 82f50b7, 8f8c036); `area/cue-tiles` merged into `main` with `--no-ff` (59c981a), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
@@ -50,11 +50,32 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Area 21, output performance and quality, resumed** (2026-12-19) in its own session on
-`area/output-performance`, on Adam's pick of fixes 1 to 5 from the stop's ranked list
-(Decisions): Spec 4 §2, §3, §7, §10, §13 and §16 corrected on the branch before the code
-(7060e8b), then the display sinks' and the display link's threads made real-time (b232276);
-neither is pushed or on `main` yet. What follows is the stop that led there.
+**Area 21, output performance and quality, the five fixes built and stopped again**
+(2026-12-19) on `area/output-performance` at 8d1e1a2, headless, on Adam's pick of fixes 1
+to 5 from the first stop's list, with one question for him (Decisions, first entry). Spec 4
+§2, §3, §7, §10, §13 and §16 were corrected on the branch before the code (7060e8b), and
+each fix came with its tests: the display sinks' and the display link's threads run
+real-time (b232276); a display shows, always, the frame two master ticks before the vsync
+it presents for (33.3 ms at 60 Hz), the frames ring marking each slot so that a frame the
+render thread has begun to rewrite reads as gone (175aafc); the black box records
+`videoNew`, the channels that showed a new video frame each tick (04fd9b2); a channel pass
+draws nothing where it would draw the same picture again, proven bit for bit over a
+scripted show with the skip on and off (2b8cfc1); a source drawn at less than two-thirds of
+its size is sampled with a grid of taps, three by three for his videos at 1080, with a new
+golden (e55d6ad); and the benchmark counts the passes it draws (8d1e1a2).
+`scripts/ci-local.sh` (3,263 tests) and the branch's full hosted run are green on e55d6ad.
+The benchmark on his two videos, Release, raised the question: the engine adds up the GPU
+times of a tick's three command buffers (channels, stacks, sinks), but the GPU starts the
+three together and each waits for the one before, so the same milliseconds count two and
+three times (a scratch probe: a pass taking 0.19 ms alone measured 1.84 ms queued behind a
+1.70 ms one). Measured that way the fixes read 9.6 to 15.0 ms at p99 and would fail the
+soak's 8.3 ms line. With each buffer timed from where the one before ended, the p99 per
+tick goes from 2.9 ms without the taps and the skip to 4.5 ms with them in steady playback,
+and from 3.3 to 6.8 ms through a dissolve between his two videos: the taps cost about 1.5
+ms for each 4K picture drawn, and the skip saves the channel pass on every other tick of a
+29.97 video. The 2026-12-15 figures below were overstated the same way. The readings made
+while building go in the brief. The branch is pushed; nothing is on `main`. What follows is
+the stop that led there.
 
 **Area 21, output performance and quality, stopped for review** (2026-12-15) on
 `area/output-performance` at 21d8655, with the numbers and a ranked list of causes and fixes
@@ -378,9 +399,33 @@ fix's on 2026-11-30.
 
 ### Decisions
 
+- **Area 21's GPU time** (its stop of 2026-12-19, Now), to settle before the run on the
+  screens, since the soak judges it. Spec 4 §13 records a tick's GPU time "from
+  command-buffer timestamps (channel, stack and sink buffers separately)", and the engine
+  adds the three spans, which overlap: the GPU starts the buffers together and each waits
+  for the textures of the one before. Recommended: a §13 correction, each buffer timed from
+  the later of its own start and the end of the tick's buffers before it, their sum the
+  tick's GPU time, so the black box, the `metrics` topic's p99 and the soak's 8.3 ms line
+  measure what the GPU spent; older black boxes keep the sums they were written with.
+  Alternative: keep the sum, and the soak fails the fixes on time counted twice. Measured
+  both ways (Release, his two videos, ms per tick at p99):
+
+  | Scene | Without the taps and the skip | With them | With them, summed as now |
+  | --- | --- | --- | --- |
+  | His video looping | 2.9 | 4.5 | 9.6 |
+  | The same with lyrics | 2.9 | 4.5 | 10.5 |
+  | Dissolves between his two videos | 3.3 | 6.8 | 15.0 |
+  | With the app attached | 5.1 | 6.6 | 12.7 |
+
+  Beside it, for the brief: the taps cost about 1.5 ms of GPU for each 4K picture drawn at
+  1080, two at once in a dissolve, within the budget on this iMac headless; the screen run
+  will show the margin with the display's own encode. Should it be too little, chroma could
+  take one tap (its plane is half the size, so it is barely drawn smaller), a §7 correction.
+
 - **Area 21's fixes** (its stop of 2026-12-15, Now): answered 2026-12-19, fixes 1 to 5,
-  being built in the Area 21 session; their spec sentences went on the branch first
-  (7060e8b). The list as it was put to him, ranked by the evidence:
+  all built on the branch the same day (b232276, 175aafc, 04fd9b2, 2b8cfc1, e55d6ad); their
+  spec sentences went on the branch first (7060e8b). The list as it was put to him, ranked
+  by the evidence:
   1. *Real-time priority for the display's thread and the master clock's.* Spec 4 §3's
      table has no row for either; each would get one, real-time like the render thread.
      Small. For the frames lost while the Mac is busy (the wake probe).
