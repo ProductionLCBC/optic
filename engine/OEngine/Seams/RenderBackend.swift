@@ -145,9 +145,12 @@ public struct EncodeReceipt: Equatable, Sendable {
     }
 }
 
-/// Spec 4 §13 — "GPU time from command-buffer timestamps (channel, stack and
-/// sink buffers separately)"; Spec 4 §12 — "Metal device lost or command
-/// buffer error" is reported here and recovered elsewhere.
+/// Spec 4 §13 as corrected 2026-12-19 — "GPU time from command-buffer
+/// timestamps (channel, stack and sink buffers separately, each from the
+/// later of its own start and the end of the tick's buffers before it; their
+/// sum is the tick's GPU time, which the budget and the soak judge"; Spec 4
+/// §12 — "Metal device lost or command buffer error" is reported here and
+/// recovered elsewhere.
 public struct GPUCompletion: Equatable, Sendable {
     public var channelNs: Int64
     public var stackNs: Int64

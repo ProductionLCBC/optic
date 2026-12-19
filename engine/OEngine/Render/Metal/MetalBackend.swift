@@ -346,11 +346,14 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
     public func completion(of receipt: EncodeReceipt) -> GPUCompletion? {
         guard let slot = receipts.slot(for: receipt.token) else { return nil }
         var failed = false
+        // Spec 4 §13 as corrected 2026-12-19 — in the order they were committed, each buffer from the later of its own
+        // start and the end of the ones before it, since each waits for the one before's textures.
+        var timeline = GPUTimeline()
         func timing(_ buffer: MTLCommandBuffer?) -> Int64? {
             guard let buffer else { return 0 }
             switch buffer.status {
             case .completed:
-                return Int64(max(0, buffer.gpuEndTime - buffer.gpuStartTime) * 1_000_000_000)
+                return timeline.own(GPUSpan(start: buffer.gpuStartTime, end: buffer.gpuEndTime))
             case .error:
                 failed = true
                 return 0
@@ -360,6 +363,12 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
         }
         guard let channel = timing(slot.channel), let stack = timing(slot.stack), let sink = timing(slot.sink) else { return nil }
         return GPUCompletion(channelNs: channel, stackNs: stack, sinkNs: sink, failed: failed)
+    }
+
+    /// Spec 4 §13 as corrected 2026-12-19 — each span's own time, in the order given (`GPUTimeline`).
+    static func gpuNanoseconds(_ spans: [GPUSpan?]) -> [Int64] {
+        var timeline = GPUTimeline()
+        return spans.map { timeline.own($0) }
     }
 
     /// Harness: block until the tick's work is done. Never on the render thread.
@@ -1113,6 +1122,32 @@ struct ReceiptSlot {
 
     init(token: Int64) {
         self.token = token
+    }
+}
+
+/// A command buffer's run on the GPU, in seconds of the GPU's clock (its `gpuStartTime` and `gpuEndTime`).
+struct GPUSpan: Equatable, Sendable {
+    var start: Double
+    var end: Double
+}
+
+/// Spec 4 §13 as corrected 2026-12-19 — "GPU time from command-buffer
+/// timestamps (channel, stack and sink buffers separately, each from the
+/// later of its own start and the end of the tick's buffers before it; their
+/// sum is the tick's GPU time, which the budget and the soak judge". The GPU
+/// starts a tick's buffers together and each waits for the textures of the
+/// one before, so their whole spans overlap. Fed the buffers in the order
+/// they were committed; a span that ends at or before its start, or none at
+/// all, counts nothing and holds back no one. A value with nothing to
+/// allocate, since the render thread and the sinks read completions.
+struct GPUTimeline {
+    private var lastEnd = -Double.infinity
+
+    mutating func own(_ span: GPUSpan?) -> Int64 {
+        guard let span, span.end > span.start else { return 0 }
+        let start = max(span.start, lastEnd)
+        lastEnd = max(lastEnd, span.end)
+        return Int64((max(0, span.end - start) * 1_000_000_000).rounded())
     }
 }
 

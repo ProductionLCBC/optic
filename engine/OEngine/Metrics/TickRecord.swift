@@ -34,6 +34,8 @@ public struct TickRecord: Equatable, Sendable {
 
     public init() {}
 
+    /// Spec 4 §13 as corrected 2026-12-19 — "their sum is the tick's GPU time, which the budget and the soak judge":
+    /// each buffer's time already leaves out what overlapped the buffers before it (`GPUTimeline`).
     public var gpuTotalNs: Int64 { gpuChannelNs + gpuStackNs + gpuSinkNs }
 
     /// The channel numbers whose frame was repeated this tick.
