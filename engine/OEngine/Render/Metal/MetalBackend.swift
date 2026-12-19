@@ -452,7 +452,9 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
         encoder.setRenderPipelineState(pipeline)
         var uniforms = ChannelUniforms()
         if let incoming {
-            uniforms.incomingRect = MetalBackend.rect(ControlLoop.contentRect(source: incoming.size, channel: pass.size))
+            let rect = ControlLoop.contentRect(source: incoming.size, channel: pass.size)
+            uniforms.incomingRect = MetalBackend.rect(rect)
+            uniforms.incomingTaps = MetalBackend.taps(incoming, drawnIn: rect, of: target)
             uniforms.incomingRange = ColorMath.rangeExpansion(range: incomingRange, bits: ColorMath.bits(for: incomingLayout))
             uniforms.codeScales.x = ColorMath.codeScale(for: incomingLayout)
             uniforms.incomingMatrix = ColorMath.ycbcrToRGB(pass.incoming.matrix)
@@ -461,7 +463,9 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
             encoder.setFragmentTexture(incoming.plane1 ?? incoming.plane0, index: 1)
         }
         if let outgoing, let binding = pass.outgoing {
-            uniforms.outgoingRect = MetalBackend.rect(ControlLoop.contentRect(source: outgoing.size, channel: pass.size))
+            let rect = ControlLoop.contentRect(source: outgoing.size, channel: pass.size)
+            uniforms.outgoingRect = MetalBackend.rect(rect)
+            uniforms.outgoingTaps = MetalBackend.taps(outgoing, drawnIn: rect, of: target)
             uniforms.outgoingRange = ColorMath.rangeExpansion(range: binding.range, bits: ColorMath.bits(for: outgoing.layout))
             uniforms.codeScales.y = ColorMath.codeScale(for: outgoing.layout)
             uniforms.outgoingMatrix = ColorMath.ycbcrToRGB(binding.matrix)
@@ -532,6 +536,43 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
 
     static func rect(_ uv: UVRect) -> SIMD4<Float> { SIMD4(uv.u, uv.v, uv.width, uv.height) }
 
+    /// Spec 4 §7 as corrected 2026-12-19 — "Where the fit draws a source at
+    /// less than two-thirds of its size, stage 1 takes ... a grid of bilinear
+    /// taps ..., as many across and down as the source is larger, rounded up
+    /// (three by three for a source 2.2 times larger), at most eight; nearer
+    /// 1:1 it takes one tap." The count along one axis, for a source `source`
+    /// pixels long drawn over `drawn` target pixels: one unless the source is
+    /// more than 1.5 times larger, and one for a size that isn't one.
+    static func tapCount(source: Int, drawn: Double) -> Int {
+        guard source > 0, drawn > 0, drawn.isFinite else { return 1 }
+        let scale = Double(source) / drawn
+        guard scale > 1.5 else { return 1 }
+        return min(8, Int(scale.rounded(.up)))
+    }
+
+    /// Spec 4 §7 as corrected 2026-12-19 — "... spread evenly over the source
+    /// pixels it covers". A channel pixel covers 1/drawn of the source along
+    /// each axis; its taps sit at the centers of that span's equal parts, so
+    /// they are 1/(drawn × count) apart in the source's 0...1 coordinates.
+    /// Across, down, spacing across, spacing down: the shader's `taps`. Each
+    /// axis takes its own count; the fit keeps the aspect, so the two agree
+    /// except in the blur's stage 1, which stretches the source to its scratch.
+    static func taps(sourceWidth: Int, sourceHeight: Int, drawnWidth: Double, drawnHeight: Double) -> SIMD4<Float> {
+        let across = tapCount(source: sourceWidth, drawn: drawnWidth)
+        let down = tapCount(source: sourceHeight, drawn: drawnHeight)
+        let spacingAcross = across > 1 ? Float(1 / (drawnWidth * Double(across))) : 0
+        let spacingDown = down > 1 ? Float(1 / (drawnHeight * Double(down))) : 0
+        return SIMD4(Float(across), Float(down), spacingAcross, spacingDown)
+    }
+
+    /// The taps for a bound source letterboxed into `rect` of `target`: the
+    /// texture's own size counts (a blurred source is its half-resolution
+    /// scratch, drawn larger than it is), against the target pixels it covers.
+    private static func taps(_ source: BoundSource, drawnIn rect: UVRect, of target: MTLTexture) -> SIMD4<Float> {
+        taps(sourceWidth: source.plane0?.width ?? source.size.width, sourceHeight: source.plane0?.height ?? source.size.height,
+             drawnWidth: Double(rect.width) * Double(target.width), drawnHeight: Double(rect.height) * Double(target.height))
+    }
+
     /// Spec 4 §7 — stage 1 into the half-resolution scratch, then the two blur passes.
     private func encodeBlur(source: BoundSource, binding: SourceBinding, radius: Float, scratch: BlurScratch.Pair, into buffer: MTLCommandBuffer) {
         let convert = ChannelVariant(incoming: source.layout, outgoing: nil, transition: .cut, grade: false)
@@ -554,6 +595,9 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
         }
         pass(scratch.a, convertPipeline) { encoder in
             var uniforms = ChannelUniforms()
+            // Spec 4 §7 as corrected 2026-12-19 — "The blur's half-resolution stage 1 takes its taps the same way":
+            // the whole source, stretched over the scratch.
+            uniforms.incomingTaps = MetalBackend.taps(source, drawnIn: UVRect(u: 0, v: 0, width: 1, height: 1), of: scratch.a)
             uniforms.incomingRange = ColorMath.rangeExpansion(range: binding.range, bits: ColorMath.bits(for: source.layout))
             uniforms.codeScales.x = ColorMath.codeScale(for: source.layout)
             uniforms.incomingMatrix = ColorMath.ycbcrToRGB(binding.matrix)

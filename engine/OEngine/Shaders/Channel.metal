@@ -34,6 +34,8 @@ struct ChannelUniforms {
     float4 color;             // fade-through color, opaque premultiplied linear
     float4 gradeA;            // saturation, brightness, contrast, opacity
     float4 tint;              // rgba
+    float4 incomingTaps;      // taps across, taps down, their spacing across and down in the source's 0...1 coordinates
+    float4 outgoingTaps;
     float3x3 incomingMatrix;  // Y'CbCr to R'G'B'
     float3x3 outgoingMatrix;
     float3x3 incomingPrimaries;
@@ -99,12 +101,36 @@ static inline float4 grade(float4 p, constant ChannelUniforms &u) {
     return float4(rgb, p.a * u.gradeA.w);
 }
 
+/// Spec 4 §7 as corrected 2026-12-19 — "Where the fit draws a source at less
+/// than two-thirds of its size, stage 1 takes for each channel pixel the mean,
+/// in linear light, of a grid of bilinear taps spread evenly over the source
+/// pixels it covers, as many across and down as the source is larger, rounded
+/// up (three by three for a source 2.2 times larger), at most eight; nearer
+/// 1:1 it takes one tap." `taps` holds the count across and down and the
+/// spacing between taps in the source's 0...1 coordinates; the grid is
+/// centered on `uv`. One tap by one is the single sample stage 1 always took.
+static inline float4 stage1Filtered(int layout, texture2d<float> plane0, texture2d<float> plane1, float2 uv, float4 taps,
+                                    float codeScale, float4 range, float3x3 matrix, float3x3 primaries) {
+    int across = clamp(int(taps.x), 1, 8);
+    int down = clamp(int(taps.y), 1, 8);
+    if (across == 1 && down == 1) return stage1(layout, plane0, plane1, uv, codeScale, range, matrix, primaries);
+    float2 spacing = taps.zw;
+    float2 origin = uv - float2(across - 1, down - 1) * 0.5 * spacing;
+    float4 sum = float4(0);
+    for (int y = 0; y < down; y++) {
+        for (int x = 0; x < across; x++) {
+            sum += stage1(layout, plane0, plane1, origin + float2(x, y) * spacing, codeScale, range, matrix, primaries);
+        }
+    }
+    return sum / float(across * down);
+}
+
 /// A source letterboxed into its rect; transparent outside it.
-static inline float4 sampleSource(int layout, texture2d<float> plane0, texture2d<float> plane1, float2 uv, float4 rect,
+static inline float4 sampleSource(int layout, texture2d<float> plane0, texture2d<float> plane1, float2 uv, float4 rect, float4 taps,
                                   float codeScale, float4 range, float3x3 matrix, float3x3 primaries) {
     float2 suv = (uv - rect.xy) / rect.zw;
     if (any(suv < 0) || any(suv > 1)) return float4(0);
-    return stage1(layout, plane0, plane1, suv, codeScale, range, matrix, primaries);
+    return stage1Filtered(layout, plane0, plane1, suv, taps, codeScale, range, matrix, primaries);
 }
 
 fragment float4 channelFragment(VertexOut in [[stage_in]],
@@ -115,7 +141,7 @@ fragment float4 channelFragment(VertexOut in [[stage_in]],
                                 constant ChannelUniforms &u [[buffer(0)]]) {
     float4 inc = float4(0);
     if (kIncomingLayout != kLayoutNone) {
-        inc = sampleSource(kIncomingLayout, incoming0, incoming1, in.uv, u.incomingRect, u.codeScales.x, u.incomingRange,
+        inc = sampleSource(kIncomingLayout, incoming0, incoming1, in.uv, u.incomingRect, u.incomingTaps, u.codeScales.x, u.incomingRange,
                            u.incomingMatrix, u.incomingPrimaries);
         if (kHasGrade && kIncomingLayout != kLayoutFinished) inc = grade(inc, u);
     }
@@ -123,7 +149,7 @@ fragment float4 channelFragment(VertexOut in [[stage_in]],
 
     float4 outg = float4(0);
     if (kOutgoingLayout != kLayoutNone) {
-        outg = sampleSource(kOutgoingLayout, outgoing0, outgoing1, in.uv, u.outgoingRect, u.codeScales.y, u.outgoingRange,
+        outg = sampleSource(kOutgoingLayout, outgoing0, outgoing1, in.uv, u.outgoingRect, u.outgoingTaps, u.codeScales.y, u.outgoingRange,
                             u.outgoingMatrix, u.outgoingPrimaries);
         if (kHasGrade && kOutgoingLayout != kLayoutFinished) outg = grade(outg, u);
     }

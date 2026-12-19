@@ -16,6 +16,8 @@ struct ChannelUniforms {
     var color: SIMD4<Float> = SIMD4(0, 0, 0, 1)
     var gradeA: SIMD4<Float> = SIMD4(1, 0, 1, 1)
     var tint: SIMD4<Float> = SIMD4(0, 0, 0, 0)
+    var incomingTaps: SIMD4<Float> = SIMD4(1, 1, 0, 0)   // across, down, spacing across, spacing down (Spec 4 §7, MetalBackend.taps)
+    var outgoingTaps: SIMD4<Float> = SIMD4(1, 1, 0, 0)
     var incomingMatrix: simd_float3x3 = matrix_identity_float3x3
     var outgoingMatrix: simd_float3x3 = matrix_identity_float3x3
     var incomingPrimaries: simd_float3x3 = matrix_identity_float3x3
