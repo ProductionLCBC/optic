@@ -36,7 +36,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, given after he tried the lock by hand in the try-out app built from the branch, with the brief's readings as built; Spec 10 §3, §11 and §12 corrected on the branch before the code (9db1ec4), the bench-run gate lifted on `main` (2081a74); `area/lock` merged into `main` with `--no-ff` (f83da7b), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
 | 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-12-05 with the brief's recommended answers (the two missed targets accepted, the divider's left to Area 22, whose block now says so), after his try of the Release build; the fix from that try first (f8588d7: the strip moves at once when a taller tab comes in); Spec 10 §6, §18 and Spec 11 §13 corrected on the branch before the code (8845a02); `area/ui-performance` merged into `main` with `--no-ff` (622e5a0), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | in progress | Started 2026-12-13 on `area/output-performance`; stopped for review 2026-12-15 at 21d8655. Resumed 2026-12-19 in its session on Adam's pick of fixes 1 to 5 (Decisions), all five built headless the same day, and on his answer at the stop that followed a tick's GPU time counted once (a299531, Now). The run on the screens and the soak Area 17 owes wait for the window he sets aside after Christmas; the brief follows them. |
+| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | in progress | Started 2026-12-13 on `area/output-performance`; stopped for review 2026-12-15 at 21d8655; resumed 2026-12-19 on Adam's pick of fixes 1 to 5, built with a tick's GPU time counted once (a299531). On his go the same day, the run on his screens (the branch showed every frame, `main` lost two) and the three-hour display-only soak, which failed its display and GPU lines: stopped again for his decision (Now, Decisions). |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | merged | Adam's `approved` on 2026-12-06 with every recommended answer ("Rec all, approved"), after his look at the brief found the spacing sloppy and the spacing round answered it on the branch; Spec 10 §4 (the design reference, the spacing rule, the radio button, switch and overlay rows), §7, §15, §18 and Spec 11 §2, §9, §10, §13 corrected on the branch before the code (b1a0709, 73d8ecf, fec848a); `area/look` merged into `main` with `--no-ff` (4ee68d5), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-06 ("consider this overall approved"), given with one last change built first (G-72: the default's words alone, with no line), after his tries of the Release build at each round: the brief's (G-55 to G-61), round two (G-62 to G-66) and round three (G-67 to G-71); every Spec 11 correction went on the branch before its code (35aa591, 02aa1dd, 688b5ea, 1f3b5a3); `area/lanes` merged into `main` with `--no-ff` (cdbb662), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | merged | Adam's `approved` on 2026-12-06 ("Looks good, approved."), after his try of the branch with `main` (Area 23) merged into it on his word, with the brief's recommended answers: ⌘= beside ⌘+ for Larger Cues and Spec 10 §6's "+N" example quoting the app, on the branch first (8f8c036, ff6b958), the slider's 19.6 ms step accepted for now, the readings as built; every spec correction on the branch before its code (5c46eee, 1aecad5, 82f50b7, 8f8c036); `area/cue-tiles` merged into `main` with `--no-ff` (59c981a), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
@@ -49,6 +49,30 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | v2 | Slide designer, timelines and clocks, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
+
+**Area 21, output performance and quality, stopped again: the soak failed** (2026-12-19)
+on `area/output-performance` at a299531, with a question for Adam (Decisions, first entry).
+On his go the same day ("You can do the display tests now"), the run on his screens: ten
+minutes of `main` and ten of the branch back to back on the V247Y E at 60 Hz, with his two
+4K videos, dissolves between them, his list 1 and a minute with every core loaded. The
+branch showed every frame, none twice, 33.3 ms behind every time, its callbacks never more
+than 0.2 ms late; `main` lost two frames in one skip mid-dissolve. The V247Y E has no 59.94
+Hz mode, so that run couldn't happen. Then, on his choice of three hours on both screens,
+the soak (13:33 to 16:33, `tests/soak/spike.json`, display only, no card): it held the late
+text, audio, memory and watchdog lines and failed two. The displays: the engine repeated
+and dropped nothing, but output 1 passed over 65 frames and output 2 over 52, each time
+with the frame before it held a refresh as macOS reported, so 131 and 104 frames held or
+lost against 36 allowed. Every one began the same way: the screen's callback waited a whole
+refresh for macOS to hand back a drawable and missed the next vsync. Output 1 passed over
+frames at the same rate in November's soaks of `main` (66 and 61 in three hours), which the
+display line has counted only since its correction of 2026-12-15; output 2's rose from 9 and
+11 to 52. ScreenConnect's ten-second screen captures, eight in the run, and a remote
+session from 16:23 cost frames at their start and end, about a fifth of the events. The
+GPU: p99 9.29 ms against 8.33; the ticks that draw the soak client's previews and its third
+stack, every other tick, take about 9 ms, and the stack passes and previews take about
+twice what they did in November's soaks. The soak's record and readers are in the
+worktree's `.build/area-output-scratch/soak-2026-12-19/`. The branch is pushed; nothing is
+on `main`. What follows is the stop before it.
 
 **Area 21, output performance and quality, the five fixes built and the GPU time
 corrected** (2026-12-19) on `area/output-performance` at a299531, headless, on Adam's pick
@@ -407,6 +431,15 @@ fix's on 2026-11-30.
 
 ### Decisions
 
+- **Area 21's soak** (its second stop of 2026-12-19, Now): failed its display and GPU
+  lines; asked what comes next. Recommended: `main` and the branch back to back on both
+  screens with the soak's own scenario, half an hour each, to learn whether output 2's lost
+  frames and the doubled GPU time come from the branch; then fix 6 (a display that never
+  waits for a drawable, `CAMetalDisplayLink`), its Spec 4 §10 correction first, since a
+  whole refresh's wait for a drawable began every lost frame; then the three-hour soak
+  again. Alternatives: fix 6 and the soak without the comparison; or the brief now, with
+  this soak as it stands.
+
 - **Area 21's GPU time** (its stop of 2026-12-19, Now): answered the same day, "Correct
   §13", built on the branch (c297e5c, a299531). As it was put to him, to settle before the
   run on the screens, since the soak judges it. Spec 4 §13 records a tick's GPU time "from
@@ -474,8 +507,9 @@ fix's on 2026-11-30.
 - **The soak Area 17 owes.** It touched the frame path (the encode pass, the sinks, the
   frame plan), so the definition of done wants a green soak; Adam delayed it to a graphics
   fix session he is planning and had the merge not wait for it (2026-11-29). Area 21's
-  block, added 2026-12-02, makes its first measuring run that soak. It runs only on his
-  word. Area 18 is off the frame path and owes none.
+  block, added 2026-12-02, makes its first measuring run that soak. It ran on his word on
+  2026-12-19, on Area 21's branch, which carries all of `main`, and failed its display and
+  GPU lines (Now). Area 18 is off the frame path and owes none.
 
 - **Where the mockups of Areas 22 to 26 are kept.** Their blocks put each mockup in the
   main checkout's `nimbalyst-local/mockups/`, which git doesn't track, while Spec 11 §14
@@ -1128,10 +1162,9 @@ Found while planning Area 24 (2026-12-06), not fixed there:
 
 **Area 21, output performance and quality** (branch `area/output-performance`), in its own
 Nimbalyst worktree session: the one v1 area not yet merged, engine only, in progress, its
-session building fixes 1 to 5 since Adam's pick of 2026-12-19 (Now, Decisions). It
-runs on the bench Mac in windows Adam sets aside, and nothing in it runs unattended; its
-first run on the screens, after Christmas, is the soak Area 17 owes. Its prompt, verbatim
-from `docs/build-order.md`:
+session stopped on the soak's result for Adam's decision (Now, Decisions). It runs on the
+bench Mac in windows Adam sets aside, and nothing in it runs unattended. Its prompt,
+verbatim from `docs/build-order.md`:
 
 ```
 Read docs/STATUS.md, then CLAUDE.md. Work on exactly one area from
