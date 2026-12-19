@@ -21,8 +21,8 @@ public final class TimerClock: MasterClock, @unchecked Sendable {
     public func start(rate: FrameRate, handler: @escaping @Sendable (TickTime) -> Void) {
         guard !running.exchange(true, ordering: .acquiringAndReleasing) else { return }
         let period = rate.nanosecondsPerFrame
-        let thread = Thread { [self] in
-            RealtimeThread.promote(periodNs: period)
+        // Spec 4 §3 — "Master clock: real-time (time-constraint policy)".
+        thread = RealtimeThread.spawn(name: "o.engine.clock.timer", periodNs: period) { [self] in
             var tick: Int64 = 0
             var next = MonotonicClock.now().nanoseconds + period
             while self.running.load(ordering: .relaxed) {
@@ -37,10 +37,6 @@ public final class TimerClock: MasterClock, @unchecked Sendable {
                 if now.nanoseconds > next + period { next = now.nanoseconds + period }
             }
         }
-        thread.name = "o.engine.clock.timer"
-        thread.qualityOfService = .userInteractive
-        self.thread = thread
-        thread.start()
     }
 
     public func stop() {
@@ -49,10 +45,28 @@ public final class TimerClock: MasterClock, @unchecked Sendable {
     }
 }
 
-/// Spec 4 §3 — "Render: real-time (time-constraint policy)".
+/// Spec 4 §3 — "Render: real-time (time-constraint policy)", and as corrected 2026-12-19, "Master clock" and
+/// "Display sink, one per display output": real-time (time-constraint policy) too.
 public enum RealtimeThread {
-    /// Ask the kernel for the time-constraint policy on the calling thread.
-    public static func promote(periodNs: Int64) {
+    /// Spec 4 §3 as corrected 2026-12-19 — a thread for the render thread, a master clock or a display sink: it asks
+    /// for the time-constraint policy as its first act, with `periodNs` (a tick, or a refresh of its screen), a
+    /// quarter of it to compute and half of it as the constraint, then runs `body`. Its name is set, and until the
+    /// policy takes (or if the kernel refuses it) it runs at user-interactive, as the control thread does.
+    @discardableResult
+    public static func spawn(name: String, periodNs: Int64, body: @escaping @Sendable () -> Void) -> Thread {
+        let thread = Thread {
+            promote(periodNs: periodNs)
+            body()
+        }
+        thread.name = name
+        thread.qualityOfService = .userInteractive
+        thread.start()
+        return thread
+    }
+
+    /// Ask the kernel for the time-constraint policy on the calling thread. False when it refuses.
+    @discardableResult
+    public static func promote(periodNs: Int64) -> Bool {
         var timebase = mach_timebase_info_data_t()
         mach_timebase_info(&timebase)
         let toAbs = Double(timebase.denom) / Double(timebase.numer)
@@ -62,11 +76,40 @@ public enum RealtimeThread {
             constraint: UInt32(Double(periodNs / 2) * toAbs),
             preemptible: 1)
         let count = mach_msg_type_number_t(MemoryLayout<thread_time_constraint_policy>.size / MemoryLayout<integer_t>.size)
-        withUnsafeMutablePointer(to: &policy) { pointer in
+        let port = pthread_mach_thread_np(pthread_self())
+        let result = withUnsafeMutablePointer(to: &policy) { pointer in
             pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { rebound in
-                _ = thread_policy_set(mach_thread_self(), thread_policy_flavor_t(THREAD_TIME_CONSTRAINT_POLICY), rebound, count)
+                thread_policy_set(port, thread_policy_flavor_t(THREAD_TIME_CONSTRAINT_POLICY), rebound, count)
             }
         }
+        return result == KERN_SUCCESS
+    }
+
+    /// The time-constraint policy a thread runs under, in nanoseconds.
+    public struct Policy: Equatable, Sendable {
+        public var periodNs: Int64
+        public var computationNs: Int64
+        public var constraintNs: Int64
+    }
+
+    /// The calling thread's time-constraint policy, or nil when it runs under none (the kernel answers with its
+    /// defaults then).
+    public static func currentPolicy() -> Policy? {
+        var timebase = mach_timebase_info_data_t()
+        mach_timebase_info(&timebase)
+        var policy = thread_time_constraint_policy()
+        var count = mach_msg_type_number_t(MemoryLayout<thread_time_constraint_policy>.size / MemoryLayout<integer_t>.size)
+        var getDefault: boolean_t = 0
+        let port = pthread_mach_thread_np(pthread_self())
+        let result = withUnsafeMutablePointer(to: &policy) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { rebound in
+                thread_policy_get(port, thread_policy_flavor_t(THREAD_TIME_CONSTRAINT_POLICY), rebound, &count, &getDefault)
+            }
+        }
+        guard result == KERN_SUCCESS, getDefault == 0 else { return nil }
+        func nanoseconds(_ abs: UInt32) -> Int64 { Int64(UInt64(abs) * UInt64(timebase.numer) / UInt64(timebase.denom)) }
+        return Policy(periodNs: nanoseconds(policy.period), computationNs: nanoseconds(policy.computation),
+                      constraintNs: nanoseconds(policy.constraint))
     }
 
     /// Sleep until a monotonic nanosecond time (mach_wait_until).
@@ -124,8 +167,8 @@ public final class TickScheduler: @unchecked Sendable {
         guard !clocks.isEmpty, !running.exchange(true, ordering: .acquiringAndReleasing) else { return }
         startClock(at: 0)
         let period = rate.nanosecondsPerFrame
-        let thread = Thread { [self] in
-            RealtimeThread.promote(periodNs: period)
+        // Spec 4 §3 — "Render: real-time (time-constraint policy)".
+        thread = RealtimeThread.spawn(name: "o.engine.render", periodNs: period) { [self] in
             var tick: Int64 = 0
             var lastReference = MonotonicClock.now()
             var lastReferenceAt = MonotonicClock.now()
@@ -155,10 +198,6 @@ public final class TickScheduler: @unchecked Sendable {
                 ticks.add(1, ordering: .relaxed)
             }
         }
-        thread.name = "o.engine.render"
-        thread.qualityOfService = .userInteractive
-        self.thread = thread
-        thread.start()
     }
 
     public func stop() {

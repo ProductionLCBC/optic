@@ -379,16 +379,16 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
         lock.unlock()
         linkAlive = token
         let boxed = DisplayLinkBox(link)
-        let thread = Thread {
+        // Spec 4 §3 as corrected 2026-12-19 — "Display sink, one per display output: real-time (time-constraint
+        // policy)", its period the screen's refresh.
+        let refreshNs = Int64((1_000_000_000 / (screen.maximumFramesPerSecond > 0 ? Double(screen.maximumFramesPerSecond) : 60)).rounded())
+        RealtimeThread.spawn(name: "o.engine.sink.display.\(output)", periodNs: refreshNs) {
             boxed.link.add(to: RunLoop.current, forMode: .common)
             while token.alive.load(ordering: .relaxed) {
                 RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.1))
             }
             boxed.link.invalidate()
         }
-        thread.name = "o.engine.sink.display.\(output)"
-        thread.qualityOfService = .userInteractive
-        thread.start()
         log.info("display sink \(output) on \(screenName) at \(Int(frame.width))x\(Int(frame.height)) scale \(scale)")
     }
 

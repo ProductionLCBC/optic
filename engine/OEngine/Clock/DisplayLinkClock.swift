@@ -46,17 +46,15 @@ public final class DisplayLinkClock: NSObject, MasterClock, @unchecked Sendable 
         }
         let link = boxed.link
         self.link = link
-        let thread = Thread { [self] in
-            link.add(to: RunLoop.current, forMode: .common)
+        // Spec 4 §3 as corrected 2026-12-19 — "Master clock: real-time (time-constraint policy)", its period the
+        // screen's refresh, since the link calls back on every one.
+        thread = RealtimeThread.spawn(name: "o.engine.clock.displaylink", periodNs: Int64((1_000_000_000 / refreshRate).rounded())) { [self] in
+            boxed.link.add(to: RunLoop.current, forMode: .common)
             while self.running.load(ordering: .relaxed) {
                 RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.1))
             }
-            link.invalidate()
+            boxed.link.invalidate()
         }
-        thread.name = "o.engine.clock.displaylink"
-        thread.qualityOfService = .userInteractive
-        self.thread = thread
-        thread.start()
     }
 
     @objc func fire(_ link: CADisplayLink) {
