@@ -104,52 +104,55 @@ final class RecoveryTests: XCTestCase {
     func test_displaySinkStatePausesAndResumes() {
         var state = DisplaySinkState()
         let allComplete: (Int64) -> Bool = { _ in true }
-        XCTAssertEqual(state.refresh(newestPublished: 2, elapsedTicks: 1, isComplete: allComplete), .skip, "stopped sinks do nothing")
+        XCTAssertEqual(state.refresh(newestPublished: 2, masterAtVsync: 3, isComplete: allComplete), .skip, "stopped sinks do nothing")
         state.phase = .running
-        XCTAssertEqual(state.refresh(newestPublished: 2, elapsedTicks: 1, isComplete: allComplete), .present(1), "one frame behind the newest")
-        XCTAssertEqual(state.refresh(newestPublished: 2, elapsedTicks: 0, isComplete: allComplete), .rePresent, "no master time passed: the same frame again")
+        XCTAssertEqual(state.refresh(newestPublished: 2, masterAtVsync: 3, isComplete: allComplete), .present(1),
+                       "two ticks before the vsync it presents for")
+        XCTAssertEqual(state.refresh(newestPublished: 2, masterAtVsync: 3, isComplete: allComplete), .rePresent,
+                       "no master time passed: the same frame again")
         state.screenChanged(available: false)
         XCTAssertEqual(state.phase, .paused)
-        XCTAssertEqual(state.refresh(newestPublished: 3, elapsedTicks: 1, isComplete: allComplete), .skip, "paused: the ring is kept, nothing is presented")
+        XCTAssertEqual(state.refresh(newestPublished: 3, masterAtVsync: 4, isComplete: allComplete), .skip, "paused: the ring is kept, nothing is presented")
         state.screenChanged(available: true)
         XCTAssertEqual(state.phase, .running)
-        XCTAssertEqual(state.refresh(newestPublished: 3, elapsedTicks: 1, isComplete: allComplete), .present(2))
+        XCTAssertEqual(state.refresh(newestPublished: 3, masterAtVsync: 4, isComplete: allComplete), .present(2))
         XCTAssertEqual(state.presented, 2)
         XCTAssertEqual(state.rePresented, 1)
     }
 
-    /// Spec 4 §10 — "takes the newest completed frame from the output's ring":
-    /// one frame behind the master, so the race between the sink's vsync and
-    /// the render thread on the same vsync never decides what shows; a frame
-    /// still on the GPU falls back to the one before it; nothing new due is a
-    /// re-present (Spec 4 §13) on a matched screen and a hold on a faster one.
-    func test_displaySinkRefreshIsOneFrameBehindAndDeterministic() {
+    /// Spec 4 §10 as corrected 2026-12-19 — "presents the frame two master
+    /// ticks before the vsync it presents for", so neither the race between
+    /// the sink's callback and the render thread on the same vsync nor the
+    /// moment it started decides what shows; "if the due frame is still on the
+    /// GPU the callback falls back to the newest completed frame before it";
+    /// nothing new due is a re-present (Spec 4 §13) on a matched screen and a
+    /// hold on a faster one.
+    func test_displaySinkRefreshIsTwoTicksBehindAndDeterministic() {
         var state = DisplaySinkState()
         state.phase = .running
-        // The render thread publishes tick k on vsync k; the GPU finishes a little later.
-        var inFlight: Int64 = -1
-        let complete: (Int64) -> Bool = { $0 != inFlight }
-        // Vsync 10, the master already ran: 10 is in flight, 9 is shown.
-        inFlight = 10
-        XCTAssertEqual(state.refresh(newestPublished: 10, elapsedTicks: 1, isComplete: complete), .present(9))
-        // Vsync 11, the sink's callback ran before the master's: newest is still 10, now complete; 10 is shown.
-        inFlight = -1
-        XCTAssertEqual(state.refresh(newestPublished: 10, elapsedTicks: 1, isComplete: complete), .present(10))
-        // Vsync 12, the master ran first and the GPU is slow: 12 in flight, 11 complete.
-        inFlight = 12
-        XCTAssertEqual(state.refresh(newestPublished: 12, elapsedTicks: 1, isComplete: complete), .present(11))
-        // Vsync 13: the frame due (12) is still on the GPU: the previous one stays, counted.
-        XCTAssertEqual(state.refresh(newestPublished: 13, elapsedTicks: 1, isComplete: complete), .rePresent)
+        // The render thread publishes tick k a little after vsync k, made for vsync k + 1; the GPU finishes later still.
+        var completeThrough: Int64 = 9
+        let complete: (Int64) -> Bool = { $0 <= completeThrough }
+        // The callback on vsync 10, presenting for 11, after the render thread: 10 is published and on the GPU; 8 is shown.
+        XCTAssertEqual(state.refresh(newestPublished: 10, masterAtVsync: 10, isComplete: complete), .present(8))
+        // Vsync 11, before the render thread: newest is still 10; where the master stands at 12 makes 9 due.
+        completeThrough = 10
+        XCTAssertEqual(state.refresh(newestPublished: 10, masterAtVsync: 11, isComplete: complete), .present(9))
+        // Vsync 12, after it; the GPU has fallen behind, and 11 is still on it.
+        XCTAssertEqual(state.refresh(newestPublished: 12, masterAtVsync: 12, isComplete: complete), .present(10))
+        // Vsync 13: the frame due (11) is still on the GPU, and the one before it was shown: it stays, counted.
+        XCTAssertEqual(state.refresh(newestPublished: 13, masterAtVsync: 13, isComplete: complete), .rePresent)
         XCTAssertEqual(state.rePresented, 1)
-        // Vsync 14: 12 finished; 13 is due and complete.
-        inFlight = 14
-        XCTAssertEqual(state.refresh(newestPublished: 14, elapsedTicks: 1, isComplete: complete), .present(13))
-        // The sink's thread was starved for three vsyncs: it catches up to one behind.
-        inFlight = -1
-        XCTAssertEqual(state.refresh(newestPublished: 20, elapsedTicks: 3, isComplete: complete), .present(19))
-        // Unlocked drift, the screen faster than the master: a vsync with no master time is a re-present.
-        XCTAssertEqual(state.refresh(newestPublished: 20, elapsedTicks: 0.4, isComplete: complete), .rePresent)
-        XCTAssertEqual(state.refresh(newestPublished: 21, elapsedTicks: 0.6, isComplete: complete), .present(20))
+        // Vsync 14: it caught up; 12 is due and complete, and 11 never showed.
+        completeThrough = 13
+        XCTAssertEqual(state.refresh(newestPublished: 14, masterAtVsync: 14, isComplete: complete), .present(12))
+        XCTAssertEqual(state.lastSkipped, 1)
+        // The sink's thread was starved for six vsyncs: it catches up to two behind.
+        completeThrough = 20
+        XCTAssertEqual(state.refresh(newestPublished: 20, masterAtVsync: 20, isComplete: complete), .present(18))
+        // Unlocked drift, the screen faster than the master: a vsync within the same master tick is a re-present.
+        XCTAssertEqual(state.refresh(newestPublished: 20, masterAtVsync: 20.4, isComplete: complete), .rePresent)
+        XCTAssertEqual(state.refresh(newestPublished: 21, masterAtVsync: 21.0, isComplete: complete), .present(19))
         XCTAssertEqual(state.presented, 6)
         XCTAssertEqual(state.rePresented, 2)
 
@@ -158,51 +161,48 @@ final class RecoveryTests: XCTestCase {
         slow.phase = .running
         slow.ticksPerFrame = 2
         slow.screenMatchesOutput = false
-        XCTAssertEqual(slow.refresh(newestPublished: 10, elapsedTicks: 1, isComplete: complete), .present(8))
-        XCTAssertEqual(slow.refresh(newestPublished: 10, elapsedTicks: 1, isComplete: complete), .hold)
-        XCTAssertEqual(slow.refresh(newestPublished: 12, elapsedTicks: 1, isComplete: complete), .present(10))
-        XCTAssertEqual(slow.refresh(newestPublished: 12, elapsedTicks: 1, isComplete: complete), .hold)
+        XCTAssertEqual(slow.refresh(newestPublished: 10, masterAtVsync: 10, isComplete: complete), .present(8))
+        XCTAssertEqual(slow.refresh(newestPublished: 10, masterAtVsync: 11, isComplete: complete), .hold)
+        XCTAssertEqual(slow.refresh(newestPublished: 12, masterAtVsync: 12, isComplete: complete), .present(10))
+        XCTAssertEqual(slow.refresh(newestPublished: 12, masterAtVsync: 13, isComplete: complete), .hold)
         XCTAssertEqual(slow.rePresented, 0)
     }
 
-    /// Spec 4 §10 — "steps that tick by the master time between refreshes";
-    /// Spec 4 §2 — on a display not the master, drift "shows up as one repeated
-    /// or skipped frame every few minutes". Ten minutes of a confidence screen
-    /// at 60 Hz beside a card master 100 ppm slower: stepped on the screen's own
-    /// time (as before 2026-11-30) the latch creeps into the race with the
-    /// render thread and shows frames twice by the hundred, as the runs of
-    /// 2026-11-30 did in stretches; stepped on the master's timeline it slips
-    /// once as the clocks cross.
+    /// Spec 4 §10 as corrected 2026-12-19 — "a master on another clock"
+    /// read on the master's own timeline; Spec 4 §2 — on a display not the
+    /// master, drift "shows up as one repeated or skipped frame every few
+    /// minutes". Ten minutes of a confidence screen at 60 Hz beside a card
+    /// master 100 ppm slower, then 100 ppm faster: the clocks cross every 2.8
+    /// minutes, and each crossing costs one repeat (the screen faster) or one
+    /// skip (the card faster), never a stretch of every other frame shown twice
+    /// as the runs of 2026-11-30 had.
     func test_aScreenBesideACardMasterSlipsOnceAsTheClocksCross() {
-        func run(onMasterTimeline: Bool) -> Int64 {
+        func run(ppm: Double) -> (rePresented: Int64, skipped: Int64) {
             var state = DisplaySinkState()
             state.phase = .running
             let vsyncNs = 1_000_000_000.0 / 60
-            let tickNs = vsyncNs * (1 + 100e-6)
+            let tickNs = vsyncNs * (1 + ppm * 1e-6)
             let firstTickNs = 3_000_000.0
+            // A card master: a tick's reference is the card's frame boundary it starts on (Spec 4 §2).
             func reference(_ tick: Int64) -> Double { firstTickNs + Double(tick) * tickNs }
-            var lastMasterTick: Double?
             for vsync in 1...36_000 {
                 let now = Double(vsync) * vsyncNs
                 // A tick's frame is published a millisecond after its reference.
                 let newest = Int64(((now - 1_000_000 - firstTickNs) / tickNs).rounded(.down))
-                let elapsed: Double
-                if onMasterTimeline {
-                    let masterTick = DisplaySink.masterTick(atNs: Int64(now), newestTick: newest, newestReferenceNs: Int64(reference(newest)),
-                                                            masterRate: FrameRate(num: 60))
-                    elapsed = lastMasterTick.map { masterTick - $0 } ?? 1
-                    lastMasterTick = masterTick
-                } else {
-                    elapsed = 1   // the screen's own time between vsyncs, at the master's nominal rate
-                }
+                // The callback presents for the next vsync.
+                let master = DisplaySink.masterTick(atNs: Int64(now + vsyncNs), newestTick: newest, newestReferenceNs: Int64(reference(newest)),
+                                                    masterRate: FrameRate(num: 60))
                 // Every second tick also draws the previews (30 a second), so frames finish 1.5 and 5.5 ms after their tick in turn.
-                _ = state.refresh(newestPublished: newest, elapsedTicks: elapsed) { reference($0) + ($0 % 2 == 0 ? 1_500_000 : 5_500_000) <= now }
+                _ = state.refresh(newestPublished: newest, masterAtVsync: master) { reference($0) + ($0 % 2 == 0 ? 1_500_000 : 5_500_000) <= now }
             }
-            return state.rePresented
+            return (state.rePresented, state.skipped)
         }
-        XCTAssertGreaterThan(run(onMasterTimeline: false), 100, "on the screen's own time the latch drifts into the race")
-        // 100 ppm at 60 Hz: the clocks cross every 2.8 minutes, three or four times in ten.
-        XCTAssertLessThanOrEqual(run(onMasterTimeline: true), 4)
+        let cardSlower = run(ppm: 100)
+        XCTAssertEqual(cardSlower.skipped, 0)
+        XCTAssertTrue((3...4).contains(cardSlower.rePresented), "\(cardSlower)")
+        let cardFaster = run(ppm: -100)
+        XCTAssertEqual(cardFaster.rePresented, 0)
+        XCTAssertTrue((3...4).contains(cardFaster.skipped), "\(cardFaster)")
     }
 
     /// Spec 4 §10 — a display frame is ready once its tick's channel and stack

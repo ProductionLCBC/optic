@@ -63,9 +63,19 @@ public struct CompletedFrame: Equatable, Sendable {
 /// render thread, which publishes by writing a slot and then the head index)
 /// and single consumer (the sink's presenter, which reads the newest slot).
 /// No lock, no allocation after construction.
+///
+/// Spec 4 §10 as corrected 2026-12-19 — a display "presents the frame two
+/// master ticks before the vsync it presents for", the oldest of the three:
+/// the slot the render thread writes next, about a tick after the sink reads
+/// it. So each slot carries a mark, the tick it is being or was last written
+/// for, set before the slot is written: a read checks the mark after copying
+/// the slot and takes a frame rewritten under it as gone (a repeat, Spec 4 §1),
+/// never a frame half of one tick and half of another, however late the
+/// sink's thread ran.
 public final class FrameRing: @unchecked Sendable {
     public static let depth = 3
     private let slots: UnsafeMutablePointer<CompletedFrame?>
+    private let marks: UnsafeMutablePointer<Atomic<Int64>>
     private let head = Atomic<Int64>(-1)
     /// The tick published before `head`, so a sink that schedules each frame
     /// in order can find the one after the last it took (Spec 4 §10).
@@ -75,24 +85,40 @@ public final class FrameRing: @unchecked Sendable {
     public init() {
         slots = UnsafeMutablePointer<CompletedFrame?>.allocate(capacity: FrameRing.depth)
         slots.initialize(repeating: nil, count: FrameRing.depth)
+        marks = UnsafeMutablePointer<Atomic<Int64>>.allocate(capacity: FrameRing.depth)
+        for index in 0..<FrameRing.depth {
+            (marks + index).initialize(to: Atomic<Int64>(-1))
+        }
     }
 
     deinit {
         slots.deinitialize(count: FrameRing.depth)
         slots.deallocate()
+        marks.deinitialize(count: FrameRing.depth)
+        marks.deallocate()
     }
 
-    /// Render thread: write the slot for this tick, then publish it.
+    /// Render thread: mark the slot for this tick, write it, then publish it.
     public func publish(_ frame: CompletedFrame) {
-        let index = Int(frame.tick % Int64(FrameRing.depth))
-        slots[index] = frame
+        mark(frame.tick)
+        write(frame)
+    }
+
+    /// The mark, before the slot is written: a read that copies any of the new
+    /// frame sees it (the fence orders the mark before the slot's writes).
+    func mark(_ tick: Int64) {
+        marks[Int(tick % Int64(FrameRing.depth))].store(tick, ordering: .relaxed)
+        atomicMemoryFence(ordering: .releasing)
+    }
+
+    func write(_ frame: CompletedFrame) {
+        slots[Int(frame.tick % Int64(FrameRing.depth))] = frame
         previous.store(head.load(ordering: .relaxed), ordering: .relaxed)
         head.store(frame.tick, ordering: .releasing)
         published.add(1, ordering: .relaxed)
     }
 
-    /// Sink side: the two newest published frames, older first. The third
-    /// slot is the one the render thread writes next, so it is never read.
+    /// Sink side: the two newest published frames, older first.
     public var newestTwo: (older: CompletedFrame?, newer: CompletedFrame?) {
         let newest = head.load(ordering: .acquiring)
         guard newest >= 0 else { return (nil, nil) }
@@ -104,16 +130,20 @@ public final class FrameRing: @unchecked Sendable {
 
     /// Sink side: the newest published frame, if any.
     public var newest: CompletedFrame? {
-        let tick = head.load(ordering: .acquiring)
-        guard tick >= 0 else { return nil }
-        return slots[Int(tick % Int64(FrameRing.depth))]
+        frame(forTick: head.load(ordering: .acquiring))
     }
 
-    /// The frame published for `tick`, if it is still in the ring.
+    /// The frame published for `tick`, if it is still in the ring and was not
+    /// rewritten while it was read. Ask only for a tick at or before the
+    /// newest one published: a tick still being published reads as torn.
     public func frame(forTick tick: Int64) -> CompletedFrame? {
         guard tick >= 0 else { return nil }
-        let frame = slots[Int(tick % Int64(FrameRing.depth))]
-        return frame?.tick == tick ? frame : nil
+        let index = Int(tick % Int64(FrameRing.depth))
+        guard marks[index].load(ordering: .acquiring) == tick else { return nil }
+        let frame = slots[index]
+        atomicMemoryFence(ordering: .acquiring)
+        guard marks[index].load(ordering: .relaxed) == tick, frame?.tick == tick else { return nil }
+        return frame
     }
 
     public var publishedCount: Int64 { published.load(ordering: .relaxed) }

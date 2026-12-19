@@ -89,26 +89,27 @@ final class OutputPlacementTests: XCTestCase {
         state.started(screenPresent: false)
         XCTAssertEqual(state.phase, .absent)
         XCTAssertEqual(state.standing, .absent)
-        XCTAssertEqual(state.refresh(newestPublished: 5, elapsedTicks: 1, isComplete: { _ in true }), .skip, "nothing is presented anywhere")
+        XCTAssertEqual(state.refresh(newestPublished: 5, masterAtVsync: 5, isComplete: { _ in true }), .skip, "nothing is presented anywhere")
         state.screenChanged(available: false)
         XCTAssertEqual(state.phase, .absent, "still not there")
         state.screenChanged(available: true)
         XCTAssertEqual(state.phase, .running)
         XCTAssertEqual(state.standing, .presenting)
-        XCTAssertEqual(state.refresh(newestPublished: 9, elapsedTicks: 1, isComplete: { _ in true }), .present(8), "one frame behind the newest, from its first refresh")
+        XCTAssertEqual(state.refresh(newestPublished: 9, masterAtVsync: 9, isComplete: { _ in true }), .present(7),
+                       "two ticks before the vsync it presents for, from its first refresh")
     }
 
     func test_aScreenThatGoesPausesAndOneThatReturnsResumesFromTheNewestFrame() {
         var state = DisplaySinkState()
         state.started(screenPresent: true)
         XCTAssertEqual(state.standing, .presenting)
-        XCTAssertEqual(state.refresh(newestPublished: 2, elapsedTicks: 1, isComplete: { _ in true }), .present(1))
+        XCTAssertEqual(state.refresh(newestPublished: 2, masterAtVsync: 2, isComplete: { _ in true }), .present(0))
         state.screenChanged(available: false)
         XCTAssertEqual(state.standing, .paused)
         state.screenChanged(available: true)
         XCTAssertEqual(state.standing, .presenting)
         // A long time away: what was due when it went is not what shows when it is back.
-        XCTAssertEqual(state.refresh(newestPublished: 600, elapsedTicks: 1, isComplete: { _ in true }), .present(599))
+        XCTAssertEqual(state.refresh(newestPublished: 600, masterAtVsync: 600, isComplete: { _ in true }), .present(598))
         XCTAssertEqual(state.presented, 2, "the counts carry on")
     }
 
@@ -120,7 +121,7 @@ final class OutputPlacementTests: XCTestCase {
         state.screenChanged(available: false)
         state.screenChanged(available: true)
         XCTAssertEqual(state.phase, .released)
-        XCTAssertEqual(state.refresh(newestPublished: 5, elapsedTicks: 1, isComplete: { _ in true }), .skip)
+        XCTAssertEqual(state.refresh(newestPublished: 5, masterAtVsync: 5, isComplete: { _ in true }), .skip)
 
         // `--released`: released before it starts, it never opens.
         var early = DisplaySinkState()
@@ -134,14 +135,14 @@ final class OutputPlacementTests: XCTestCase {
     func test_aReleasedSinkPutBackOpensOnItsScreenAgain() {
         var state = DisplaySinkState()
         state.started(screenPresent: true)
-        _ = state.refresh(newestPublished: 3, elapsedTicks: 1, isComplete: { _ in true })
+        _ = state.refresh(newestPublished: 3, masterAtVsync: 3, isComplete: { _ in true })
         state.released()
         state.retaken()
         XCTAssertEqual(state.phase, .absent)
         state.screenChanged(available: true)
         XCTAssertEqual(state.standing, .presenting)
-        XCTAssertEqual(state.refresh(newestPublished: 900, elapsedTicks: 1, isComplete: { _ in true }), .present(899),
-                       "from the newest frame, one behind, as a screen that comes back")
+        XCTAssertEqual(state.refresh(newestPublished: 900, masterAtVsync: 900, isComplete: { _ in true }), .present(898),
+                       "two ticks before the vsync it presents for, as a screen that comes back")
         // Only a released sink is put back: a running one stays as it is.
         var running = DisplaySinkState()
         running.started(screenPresent: true)

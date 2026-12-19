@@ -1,4 +1,5 @@
 import XCTest
+import OCore
 @testable import OEngine
 
 /// Spec 4 §16, "A display's refresh" (added 2026-12-15 for Area 21) — "With a
@@ -24,14 +25,14 @@ final class DisplayRefreshTests: XCTestCase {
 
     func test_aCatchUpCountsTheFramesItPassedOver() {
         var state = running()
-        XCTAssertEqual(state.refresh(newestPublished: 10, elapsedTicks: 1, isComplete: complete), .present(9))
+        XCTAssertEqual(state.refresh(newestPublished: 10, masterAtVsync: 10, isComplete: complete), .present(8))
         XCTAssertEqual(state.lastSkipped, 0, "the first present skips nothing")
         XCTAssertTrue(state.lastPresentWasFirst)
-        XCTAssertEqual(state.refresh(newestPublished: 11, elapsedTicks: 1, isComplete: complete), .present(10))
+        XCTAssertEqual(state.refresh(newestPublished: 11, masterAtVsync: 11, isComplete: complete), .present(9))
         XCTAssertEqual(state.lastSkipped, 0)
         XCTAssertFalse(state.lastPresentWasFirst)
-        // The sink's thread was held off for four vsyncs: it steps four ticks, and frames 11 to 13 never show.
-        XCTAssertEqual(state.refresh(newestPublished: 15, elapsedTicks: 4, isComplete: complete), .present(14))
+        // The sink's thread was held off for four vsyncs: the master moved four ticks, and frames 10 to 12 never show.
+        XCTAssertEqual(state.refresh(newestPublished: 15, masterAtVsync: 15, isComplete: complete), .present(13))
         XCTAssertEqual(state.lastSkipped, 3)
         XCTAssertEqual(state.skipped, 3)
         XCTAssertEqual(state.rePresented, 0, "a skip is not a re-present: the soak's old display line missed it")
@@ -39,21 +40,21 @@ final class DisplayRefreshTests: XCTestCase {
 
     func test_aSinkFarBehindJumpsAndCountsEveryFrameItJumped() {
         var state = running()
-        XCTAssertEqual(state.refresh(newestPublished: 11, elapsedTicks: 1, isComplete: complete), .present(10))
-        // Starved: the ring is nine frames on; the sink takes the frame one behind the newest.
-        XCTAssertEqual(state.refresh(newestPublished: 20, elapsedTicks: 1, isComplete: complete), .present(19))
-        XCTAssertEqual(state.lastSkipped, 8, "frames 11 to 18")
+        XCTAssertEqual(state.refresh(newestPublished: 11, masterAtVsync: 11, isComplete: complete), .present(9))
+        // Starved: the ring is nine frames on; the sink takes the frame two behind its vsync.
+        XCTAssertEqual(state.refresh(newestPublished: 20, masterAtVsync: 20, isComplete: complete), .present(18))
+        XCTAssertEqual(state.lastSkipped, 8, "frames 10 to 17")
         XCTAssertEqual(state.skipped, 8)
     }
 
     func test_noSkipIsCountedAtTheFirstPresentAfterAResume() {
         var state = running()
-        XCTAssertEqual(state.refresh(newestPublished: 10, elapsedTicks: 1, isComplete: complete), .present(9))
-        XCTAssertEqual(state.refresh(newestPublished: 11, elapsedTicks: 1, isComplete: complete), .present(10))
+        XCTAssertEqual(state.refresh(newestPublished: 10, masterAtVsync: 10, isComplete: complete), .present(8))
+        XCTAssertEqual(state.refresh(newestPublished: 11, masterAtVsync: 11, isComplete: complete), .present(9))
         state.screenChanged(available: false)
         state.screenChanged(available: true)
         // Thirty frames went by while the screen was away: the pause is logged, not counted as skips.
-        XCTAssertEqual(state.refresh(newestPublished: 40, elapsedTicks: 1, isComplete: complete), .present(39))
+        XCTAssertEqual(state.refresh(newestPublished: 40, masterAtVsync: 40, isComplete: complete), .present(38))
         XCTAssertEqual(state.lastSkipped, 0)
         XCTAssertTrue(state.lastPresentWasFirst, "the screen reports' baseline starts again")
         XCTAssertEqual(state.skipped, 0)
@@ -63,37 +64,177 @@ final class DisplayRefreshTests: XCTestCase {
         // A 30 fps output on a 60 Hz master and a 60 Hz screen: every other refresh holds, by design.
         var state = running(ticksPerFrame: 2)
         state.screenMatchesOutput = false
-        XCTAssertEqual(state.refresh(newestPublished: 20, elapsedTicks: 1, isComplete: complete), .present(18))
-        XCTAssertEqual(state.refresh(newestPublished: 20, elapsedTicks: 1, isComplete: complete), .hold)
-        XCTAssertEqual(state.refresh(newestPublished: 22, elapsedTicks: 1, isComplete: complete), .present(20))
+        XCTAssertEqual(state.refresh(newestPublished: 20, masterAtVsync: 20, isComplete: complete), .present(18))
+        XCTAssertEqual(state.refresh(newestPublished: 20, masterAtVsync: 21, isComplete: complete), .hold)
+        XCTAssertEqual(state.refresh(newestPublished: 22, masterAtVsync: 22, isComplete: complete), .present(20))
         XCTAssertEqual(state.lastSkipped, 0, "the cadence skips nothing")
-        XCTAssertEqual(state.refresh(newestPublished: 28, elapsedTicks: 6, isComplete: complete), .present(26))
+        XCTAssertEqual(state.refresh(newestPublished: 28, masterAtVsync: 28, isComplete: complete), .present(26))
         XCTAssertEqual(state.lastSkipped, 2, "frames 22 and 24 of the output, not four ticks")
         XCTAssertEqual(state.skipped, 2)
     }
 
     func test_aFrameLeftOnTheGPUAndPassedOverCountsAsSkipped() {
         var state = running()
-        XCTAssertEqual(state.refresh(newestPublished: 10, elapsedTicks: 1, isComplete: complete), .present(9))
-        // Frame 11 is still on the GPU: the refresh falls back to frame 10, then the next one moves on to 12.
-        XCTAssertEqual(state.refresh(newestPublished: 12, elapsedTicks: 2, isComplete: { $0 != 11 }), .present(10))
+        XCTAssertEqual(state.refresh(newestPublished: 10, masterAtVsync: 10, isComplete: complete), .present(8))
+        // Frame 10 is still on the GPU at the next vsync but one: the refresh falls back to 9, then the next moves on to 11.
+        XCTAssertEqual(state.refresh(newestPublished: 12, masterAtVsync: 12, isComplete: { $0 != 10 }), .present(9))
         XCTAssertEqual(state.lastSkipped, 0)
-        XCTAssertEqual(state.refresh(newestPublished: 13, elapsedTicks: 1, isComplete: complete), .present(12))
-        XCTAssertEqual(state.lastSkipped, 1, "frame 11 never showed")
+        XCTAssertEqual(state.refresh(newestPublished: 13, masterAtVsync: 13, isComplete: complete), .present(11))
+        XCTAssertEqual(state.lastSkipped, 1, "frame 10 never showed")
     }
 
     func test_aSlipAsTwoClocksCrossIsOneRePresentOrOneSkip() {
         var state = running()
-        XCTAssertEqual(state.refresh(newestPublished: 10, elapsedTicks: 1, isComplete: complete), .present(9))
-        // The screen ran a little fast: a refresh fell within the same master tick, so frame 9 shows twice.
-        XCTAssertEqual(state.refresh(newestPublished: 10, elapsedTicks: 0.4, isComplete: complete), .rePresent)
-        XCTAssertEqual(state.refresh(newestPublished: 11, elapsedTicks: 1, isComplete: complete), .present(10))
+        XCTAssertEqual(state.refresh(newestPublished: 10, masterAtVsync: 10, isComplete: complete), .present(8))
+        // The screen ran a little fast: a refresh fell within the same master tick, so frame 8 shows twice.
+        XCTAssertEqual(state.refresh(newestPublished: 10, masterAtVsync: 10.4, isComplete: complete), .rePresent)
+        XCTAssertEqual(state.refresh(newestPublished: 11, masterAtVsync: 11.4, isComplete: complete), .present(9))
         XCTAssertEqual(state.skipped, 0)
         XCTAssertEqual(state.rePresented, 1)
-        // Then a little slow: two master ticks in one refresh, so frame 11 never shows.
-        XCTAssertEqual(state.refresh(newestPublished: 13, elapsedTicks: 1.6, isComplete: complete), .present(12))
+        // Then a little slow: two master ticks in one refresh, so frame 10 never shows.
+        XCTAssertEqual(state.refresh(newestPublished: 13, masterAtVsync: 13.0, isComplete: complete), .present(11))
         XCTAssertEqual(state.skipped, 1)
         XCTAssertEqual(state.rePresented, 1)
+    }
+
+    // MARK: - Spec 4 §10 as corrected 2026-12-19: two ticks behind the vsync it presents for
+
+    /// The race that decided 16.7 or 33.3 ms: the render thread publishes tick k a millisecond after vsync k, and the
+    /// sink's callback on the same vsync reads the ring before or after it. On the master's timeline both read the
+    /// same position at the vsync the refresh presents for, so both show the same frame, two ticks behind.
+    func test_aDisplayShowsTheFrameTwoTicksBehindWhicheverSideOfTheRaceItsFirstRefreshFalls() {
+        let tickNs: Int64 = 16_666_667
+        // The display link master: tick k's reference is the vsync after the one it is made on.
+        func reference(_ tick: Int64) -> Int64 { 1_000_000_000 + (tick + 1) * tickNs }
+        func master(newest: Int64, presentingFor vsync: Int64) -> Double {
+            DisplaySink.masterTick(atNs: 1_000_000_000 + vsync * tickNs, newestTick: newest, newestReferenceNs: reference(newest),
+                                   masterRate: FrameRate(num: 60))
+        }
+        var masterFirst = running()
+        var sinkFirst = running()
+        // The callback on vsync 10 presents for vsync 11; tick 10 is published (master first) or not yet (sink first).
+        XCTAssertEqual(master(newest: 10, presentingFor: 11), 10, accuracy: 1e-6)
+        XCTAssertEqual(master(newest: 9, presentingFor: 11), 10, accuracy: 1e-6)
+        XCTAssertEqual(masterFirst.refresh(newestPublished: 10, masterAtVsync: master(newest: 10, presentingFor: 11), isComplete: complete), .present(8))
+        XCTAssertEqual(sinkFirst.refresh(newestPublished: 9, masterAtVsync: master(newest: 9, presentingFor: 11), isComplete: complete), .present(8))
+        // And on from there, whichever way each vsync's race goes.
+        for vsync: Int64 in 11...40 {
+            let newestA: Int64 = vsync % 3 == 0 ? vsync - 1 : vsync
+            let newestB: Int64 = vsync % 2 == 0 ? vsync - 1 : vsync
+            XCTAssertEqual(masterFirst.refresh(newestPublished: newestA, masterAtVsync: master(newest: newestA, presentingFor: vsync + 1), isComplete: complete),
+                           .present(vsync - 2))
+            XCTAssertEqual(sinkFirst.refresh(newestPublished: newestB, masterAtVsync: master(newest: newestB, presentingFor: vsync + 1), isComplete: complete),
+                           .present(vsync - 2))
+        }
+        XCTAssertEqual(masterFirst.rePresented + masterFirst.skipped + sinkFirst.rePresented + sinkFirst.skipped, 0)
+        // Present latency (Spec 4 §13): the vsync presented for less the frame's reference, 33.3 ms.
+        XCTAssertEqual(DisplaySink.presentLatency(targetNs: 1_000_000_000 + 41 * tickNs, referenceNs: reference(38)), 2 * tickNs)
+    }
+
+    /// A vsync timestamp's jitter, here up to a quarter of a tick either way, never moves the frame shown.
+    func test_twoTicksBehindHoldsThroughVsyncJitter() {
+        var state = running()
+        let jitter: [Double] = [0.2, -0.24, 0.25, -0.1, 0.0, 0.18, -0.25, 0.07]
+        for (index, offset) in jitter.enumerated() {
+            let vsync = Int64(20 + index)
+            XCTAssertEqual(state.refresh(newestPublished: vsync, masterAtVsync: Double(vsync) + offset, isComplete: complete), .present(vsync - 2))
+        }
+        XCTAssertEqual(state.rePresented, 0)
+        XCTAssertEqual(state.skipped, 0)
+    }
+
+    /// A screen twice as fast as the tick shows each frame for two refreshes, the second a hold by design: the
+    /// allowance is half its refresh, so a vsync's jitter on the half tick between frames never shows a frame early.
+    func test_onAScreenTwiceAsFastEachFrameShowsForTwoRefreshes() {
+        var state = running()
+        state.screenMatchesOutput = false
+        let jitter: [Double] = [0.1, -0.1, 0.08, -0.09, 0.0, 0.1, -0.1, 0.05]
+        var actions: [DisplaySinkState.Action] = []
+        for (index, offset) in jitter.enumerated() {
+            let master = 20 + Double(index) * 0.5 + offset
+            actions.append(state.refresh(newestPublished: Int64(master.rounded(.down)), masterAtVsync: master, allowance: 0.25, isComplete: complete))
+        }
+        XCTAssertEqual(actions, [.present(18), .hold, .present(19), .hold, .present(20), .hold, .present(21), .hold])
+        XCTAssertEqual(state.rePresented, 0)
+        XCTAssertEqual(state.skipped, 0)
+    }
+
+    /// The master's timeline ahead of what the render thread has published (it fell behind): the newest frame shows.
+    /// A callback so late that the frame due has left the ring: the oldest frame still in it shows. A master position
+    /// that isn't a number (a device's timestamp) shows the newest, never a trap.
+    func test_whatTheRingHoldsBoundsTheFrameShown() {
+        var ahead = running()
+        XCTAssertEqual(ahead.refresh(newestPublished: 10, masterAtVsync: 15, isComplete: complete), .present(10))
+        var late = running()
+        XCTAssertEqual(late.refresh(newestPublished: 12, masterAtVsync: 10, isComplete: complete), .present(10))
+        var nonsense = running()
+        XCTAssertEqual(nonsense.refresh(newestPublished: 12, masterAtVsync: .nan, isComplete: complete), .present(12))
+        XCTAssertEqual(nonsense.refresh(newestPublished: 13, masterAtVsync: -.infinity, isComplete: complete), .rePresent,
+                       "the oldest frame in the ring, 11, is older than the one shown")
+        var before = running()
+        XCTAssertEqual(before.refresh(newestPublished: 0, masterAtVsync: 0, isComplete: complete), .rePresent,
+                       "before the first frame is due: nothing shown yet, nothing counted")
+        XCTAssertEqual(before.rePresented, 0)
+    }
+
+    /// "Allowing half a refresh of the screen, at most half a tick": in ticks, from the screen's refresh interval.
+    func test_theAllowanceIsHalfARefreshAtMostHalfATick() {
+        let sixty = FrameRate(num: 60)
+        XCTAssertEqual(DisplaySink.allowance(intervalNs: 16_666_667, masterRate: sixty), 0.5, accuracy: 1e-6)
+        XCTAssertEqual(DisplaySink.allowance(intervalNs: 8_333_333, masterRate: sixty), 0.25, accuracy: 1e-6, "a 120 Hz screen")
+        XCTAssertEqual(DisplaySink.allowance(intervalNs: 16_683_350, masterRate: sixty), 0.5, "a 59.94 Hz screen: half a tick at most")
+        XCTAssertEqual(DisplaySink.allowance(intervalNs: 16_683_350, masterRate: FrameRate(num: 30)), 0.25, accuracy: 1e-3,
+                       "a 30 Hz master's tick is two refreshes")
+        XCTAssertEqual(DisplaySink.allowance(intervalNs: 0, masterRate: sixty), 0.5, "no interval: half a tick")
+    }
+
+    // MARK: - Spec 4 §10 as corrected 2026-12-19: the oldest frame in the ring is the slot written next
+
+    /// Every field of a tick's frame made from its tick, so a frame read half from one tick and half from another shows.
+    private static func frame(_ tick: Int64) -> CompletedFrame {
+        CompletedFrame(tick: tick, stack: TextureHandle(rawValue: Int32(tick % 1_000)), second: .stack(TextureHandle(rawValue: Int32(tick % 999))),
+                       mix: Float(tick % 512), destination: Int(tick % 997), receipt: EncodeReceipt(tick: tick, token: tick * 3),
+                       referenceNs: tick * 7 + 1)
+    }
+
+    func test_aSlotTheRenderThreadHasBegunToRewriteReadsAsGone() {
+        let ring = FrameRing()
+        for tick: Int64 in 10...12 { ring.publish(Self.frame(tick)) }
+        XCTAssertEqual(ring.frame(forTick: 10), Self.frame(10), "two before the newest, still whole")
+        ring.mark(13)   // the render thread has begun writing tick 13 into 10's slot
+        XCTAssertNil(ring.frame(forTick: 10), "never half of one tick and half of another")
+        XCTAssertEqual(ring.frame(forTick: 11), Self.frame(11), "the other slots are untouched")
+        XCTAssertEqual(ring.newest, Self.frame(12))
+        ring.write(Self.frame(13))
+        XCTAssertEqual(ring.newest, Self.frame(13))
+        XCTAssertNil(ring.frame(forTick: 10))
+    }
+
+    /// The render thread publishing as fast as it can while a sink reads the three frames in the ring, the oldest
+    /// of them the slot written next: every frame read is whole.
+    func test_aFrameReadAsItsSlotIsRewrittenIsNeverTorn() {
+        let ring = FrameRing()
+        ring.publish(Self.frame(0))
+        let last: Int64 = 400_000
+        let writer = Thread {
+            for tick in 1...last { ring.publish(DisplayRefreshTests.frame(tick)) }
+        }
+        writer.start()
+        var whole = 0
+        var gone = 0
+        var torn = 0
+        while (ring.newest?.tick ?? 0) < last {
+            guard let newest = ring.newest?.tick else { continue }
+            for behind: Int64 in 0...2 {
+                guard let read = ring.frame(forTick: max(0, newest - behind)) else {
+                    gone += 1
+                    continue
+                }
+                if read == Self.frame(read.tick) { whole += 1 } else { torn += 1 }
+            }
+        }
+        XCTAssertEqual(torn, 0, "whole \(whole), gone \(gone)")
+        XCTAssertGreaterThan(whole, 0, "gone \(gone)")
     }
 
     // MARK: - Spec 4 §13: the refresh's timing
