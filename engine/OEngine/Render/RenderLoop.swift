@@ -222,6 +222,9 @@ public final class RenderLoop: @unchecked Sendable {
         if result == .repeated {
             record.markRepeat(channel: channel)
             repeats.add(1, ordering: .relaxed)
+        } else if result == .frame, instance.isVideo {
+            // Spec 4 §13 as corrected 2026-12-19 — "`videoNew` per channel (a newly decoded frame picked that tick)".
+            record.markNew(channel: channel)
         }
         record.setQueueDepth(instance.queueDepth, instance: instanceIndex)
         instanceIndex += 1

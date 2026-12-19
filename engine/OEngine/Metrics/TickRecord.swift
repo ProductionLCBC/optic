@@ -6,9 +6,12 @@ import Foundation
 /// GPU time from command-buffer timestamps (channel, stack and sink buffers
 /// separately), number of channel and stack passes, aux passes skipped,
 /// decoder queue depth per instance, `videoRepeat` per channel (a late frame,
-/// §6), `textLate` count, plan reused flag." A fixed-size value the render
-/// thread writes into the ring without allocating: channels that repeated a
-/// late frame are a bitmask (bit 0 is channel 1) and queue depths are packed
+/// §6), `videoNew` per channel (a newly decoded frame picked that tick, so a
+/// clip's cadence and the tick a write's first frame showed read from the
+/// record; added 2026-12-19 ...), `textLate` count, plan reused flag." A
+/// fixed-size value the render thread writes into the ring without
+/// allocating: channels that repeated a late frame, and channels that picked
+/// a new one, are bitmasks (bit 0 is channel 1) and queue depths are packed
 /// four bits per instance.
 public struct TickRecord: Equatable, Sendable {
     public var frame: Int64 = 0
@@ -25,6 +28,7 @@ public struct TickRecord: Equatable, Sendable {
     public var gpuFailed: Bool = false
     public var textLate: Int32 = 0
     public var videoRepeatChannels: UInt64 = 0
+    public var videoNewChannels: UInt64 = 0
     public var queueDepths: UInt64 = 0
     public var instanceCount: UInt8 = 0
 
@@ -40,6 +44,16 @@ public struct TickRecord: Equatable, Sendable {
     public mutating func markRepeat(channel: Int) {
         guard channel >= 1 else { return }
         videoRepeatChannels |= 1 << UInt64(min(63, channel - 1))
+    }
+
+    /// The channel numbers that picked a newly decoded frame this tick.
+    public var videoNew: [Int] {
+        (0..<64).filter { videoNewChannels & (1 << UInt64($0)) != 0 }.map { $0 + 1 }
+    }
+
+    public mutating func markNew(channel: Int) {
+        guard channel >= 1 else { return }
+        videoNewChannels |= 1 << UInt64(min(63, channel - 1))
     }
 
     /// The decoder queue depth of each live instance, in handle order.

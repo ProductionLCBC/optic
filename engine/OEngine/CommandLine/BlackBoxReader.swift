@@ -41,6 +41,8 @@ public enum BlackBoxReader {
             record.planReused = object["planReused"] as? Bool ?? false
             record.gpuFailed = object["gpuFailed"] as? Bool ?? false
             for channel in object["videoRepeat"] as? [Int] ?? [] { record.markRepeat(channel: channel) }
+            // Spec 4 §13 as corrected 2026-12-19 — on lines written since, and only on ticks that picked a new frame.
+            for channel in object["videoNew"] as? [Int] ?? [] { record.markNew(channel: channel) }
             for (index, depth) in (object["queueDepths"] as? [Int] ?? []).enumerated() { record.setQueueDepth(depth, instance: index) }
             run.add(record)
         case "present":

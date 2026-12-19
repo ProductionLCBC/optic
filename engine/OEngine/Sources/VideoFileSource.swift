@@ -144,6 +144,9 @@ public final class VideoFileSource: ContentSource, @unchecked Sendable {
         queue.pick(mediaTimeMs: mediaTimeMs, into: &frame)
     }
 
+    /// Spec 4 §13 as corrected 2026-12-19 — its frames are decoded as it plays: `videoNew`.
+    public var isVideo: Bool { true }
+
     public func release() {
         releasedFlag.store(true, ordering: .releasing)
         running.store(false, ordering: .releasing)

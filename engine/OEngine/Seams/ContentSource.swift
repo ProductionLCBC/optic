@@ -35,6 +35,12 @@ public protocol ContentSource: AnyObject, Sendable {
     /// holds, for the minute record; zero for a source without a pool.
     var poolBytes: Int { get }
 
+    /// Spec 4 §13 as corrected 2026-12-19 — a source whose frames are decoded
+    /// as it plays (a video file), so a pick that takes a frame is "a newly
+    /// decoded frame picked that tick", `videoNew`. False for a still, whose
+    /// one picture is taken again on every tick.
+    var isVideo: Bool { get }
+
     /// Control side — the source will not be sampled again; its decoder and
     /// pool go back on the decode thread. Never on the render thread.
     func release()
@@ -47,6 +53,7 @@ public protocol ContentSource: AnyObject, Sendable {
 
 extension ContentSource {
     public var poolBytes: Int { 0 }
+    public var isVideo: Bool { false }
     public func setLoop(_ loop: Bool) {}
 }
 

@@ -47,6 +47,9 @@ public final class FakeSource: ContentSource, @unchecked Sendable {
 
     public var queueDepth: Int { isReady ? 3 : 0 }
 
+    /// Spec 4 §13 as corrected 2026-12-19 — a video's frames are decoded as it plays (`videoNew`); a still's are not.
+    public var isVideo: Bool { request.entry.kind == .video }
+
     func advance() {
         lock.lock()
         if ticksUntilReady > 0 { ticksUntilReady -= 1 }
