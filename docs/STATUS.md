@@ -36,7 +36,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, given after he tried the lock by hand in the try-out app built from the branch, with the brief's readings as built; Spec 10 §3, §11 and §12 corrected on the branch before the code (9db1ec4), the bench-run gate lifted on `main` (2081a74); `area/lock` merged into `main` with `--no-ff` (f83da7b), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
 | 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-12-05 with the brief's recommended answers (the two missed targets accepted, the divider's left to Area 22, whose block now says so), after his try of the Release build; the fix from that try first (f8588d7: the strip moves at once when a taller tab comes in); Spec 10 §6, §18 and Spec 11 §13 corrected on the branch before the code (8845a02); `area/ui-performance` merged into `main` with `--no-ff` (622e5a0), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | in progress | Started 2026-12-13 on `area/output-performance`. Stopped for review on 2026-12-15 at 21d8655 (Now): the measurement and a headless benchmark are built, `scripts/ci-local.sh` and the branch's full hosted run green; Adam picks the fixes from the ranked list (Decisions). No run on the screens until he sets a window aside after Christmas; the soak Area 17 owes comes with that run. |
+| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | in progress | Started 2026-12-13 on `area/output-performance`; stopped for review 2026-12-15 at 21d8655 (Now). Resumed 2026-12-19 in its session on Adam's pick of fixes 1 to 5 (Decisions): Spec 4 corrected on the branch first (7060e8b), the real-time threads built (b232276), the rest under way. No run on the screens until he sets a window aside after Christmas; the soak Area 17 owes comes with that run. |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | merged | Adam's `approved` on 2026-12-06 with every recommended answer ("Rec all, approved"), after his look at the brief found the spacing sloppy and the spacing round answered it on the branch; Spec 10 §4 (the design reference, the spacing rule, the radio button, switch and overlay rows), §7, §15, §18 and Spec 11 §2, §9, §10, §13 corrected on the branch before the code (b1a0709, 73d8ecf, fec848a); `area/look` merged into `main` with `--no-ff` (4ee68d5), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-06 ("consider this overall approved"), given with one last change built first (G-72: the default's words alone, with no line), after his tries of the Release build at each round: the brief's (G-55 to G-61), round two (G-62 to G-66) and round three (G-67 to G-71); every Spec 11 correction went on the branch before its code (35aa591, 02aa1dd, 688b5ea, 1f3b5a3); `area/lanes` merged into `main` with `--no-ff` (cdbb662), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | merged | Adam's `approved` on 2026-12-06 ("Looks good, approved."), after his try of the branch with `main` (Area 23) merged into it on his word, with the brief's recommended answers: ⌘= beside ⌘+ for Larger Cues and Spec 10 §6's "+N" example quoting the app, on the branch first (8f8c036, ff6b958), the slider's 19.6 ms step accepted for now, the readings as built; every spec correction on the branch before its code (5c46eee, 1aecad5, 82f50b7, 8f8c036); `area/cue-tiles` merged into `main` with `--no-ff` (59c981a), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
@@ -49,6 +49,12 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | v2 | Slide designer, timelines and clocks, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
+
+**Area 21, output performance and quality, resumed** (2026-12-19) in its own session on
+`area/output-performance`, on Adam's pick of fixes 1 to 5 from the stop's ranked list
+(Decisions): Spec 4 §2, §3, §7, §10, §13 and §16 corrected on the branch before the code
+(7060e8b), then the display sinks' and the display link's threads made real-time (b232276);
+neither is pushed or on `main` yet. What follows is the stop that led there.
 
 **Area 21, output performance and quality, stopped for review** (2026-12-15) on
 `area/output-performance` at 21d8655, with the numbers and a ranked list of causes and fixes
@@ -76,6 +82,18 @@ tap, which shimmers; and whether the display runs one frame behind the master or
 decided by a race at its first refresh. `scripts/ci-local.sh` (3,238 tests) and the
 branch's full hosted run are green on 21d8655. The scratch (black box readers, the wake
 probe, benchmark logs) is in the worktree's `.build/area-output-scratch/`.
+
+**A docs session, 2026-12-19: the GitHub page cleaned up** (3cca765, pushed on Adam's
+word). He asked for the page to read as someone landing on it would want, with no internal
+spec language, in his own style and with none of the label-and-fragment writing. The README
+is rewritten in plain sentences: what Project O is and who builds it, where it stands, how it
+works (the engine and the app apart, one set of commands, tracking cues, channels and
+stacks, never black), what works today, what's next without area numbers, how to build it,
+the layout, and the license as it was. It shows the show window, an offscreen render of the
+test library (`docs/images/show-window.png`), until he sends a real screenshot. On GitHub
+the About line is rewritten plainly, the nine topics he chose on 2026-12-07 are back (they
+had gone from the repository since), and the empty Projects tab is off. `/wrap-up` step 7
+now keeps the README in plain words. No spec or code changed.
 
 **The show grid's cue size in whole numbers a row, merged** (4587eb2, 2026-12-13) on
 Adam's `approved` ("Looks good, approved.") after his try of the branch's Release build, as
@@ -360,8 +378,9 @@ fix's on 2026-11-30.
 
 ### Decisions
 
-- **Area 21's fixes** (its stop of 2026-12-15, Now): Adam picks which go in. Each puts its
-  spec sentence on the branch before its tests and code. Ranked by the evidence:
+- **Area 21's fixes** (its stop of 2026-12-15, Now): answered 2026-12-19, fixes 1 to 5,
+  being built in the Area 21 session; their spec sentences went on the branch first
+  (7060e8b). The list as it was put to him, ranked by the evidence:
   1. *Real-time priority for the display's thread and the master clock's.* Spec 4 §3's
      table has no row for either; each would get one, real-time like the render thread.
      Small. For the frames lost while the Mac is busy (the wake probe).
@@ -652,12 +671,18 @@ fix's on 2026-11-30.
   open issues and pull requests or comment on the public repository. Renew it before that
   date (Settings, Moderation options, Interaction limits: collaborators only, six months),
   or anyone with a GitHub account can open them.
-- **The README and the repository page** (since 2026-12-07, e532b2e). The README's Status
-  line, "What works today" and "Where it is going" follow `docs/build-order.md`, brought
-  level by `/wrap-up` step 7 whenever an area's status changes; the rest of it changes only
-  in a docs session. The description and topics were set with `gh repo edit`. The social
-  preview, the picture shown when the link is shared, is GitHub's generated card: a picture
-  of our own can be uploaded only in the repository's web settings.
+- **The README and the repository page** (since 2026-12-07, rewritten 2026-12-19,
+  3cca765). The README is written for people landing on the page, in Adam's plain style:
+  no area numbers, spec sections or process words. Where it stands, "What works today" and
+  "What's next" follow `docs/build-order.md`, brought level by `/wrap-up` step 7 whenever an
+  area's status changes; the rest of it changes only in a docs session. Its picture is an
+  offscreen render with a black preview, to be swapped for his screenshot when he sends one
+  (public-domain or his own content only). The description, topics and Projects tab are set
+  with `gh repo edit`; the topics went missing once between 2026-12-07 and 2026-12-19, so
+  check them with `gh api repos/ProductionLCBC/project-o --jq .topics`. Only the web
+  settings can hide the sidebar's empty Releases, Packages and Deployments (the gear beside
+  About) or upload a social preview, the picture shown when the link is shared; it is
+  GitHub's generated card for now.
 - **Licence:** LCBC to choose before contributions open; set up a contributor agreement
   first.
 - **The DeckLink loop on the bench Mac** (since 2026-11-22): a DeckLink SDI 4K
@@ -1048,8 +1073,8 @@ Found while planning Area 24 (2026-12-06), not fixed there:
 ## Next
 
 **Area 21, output performance and quality** (branch `area/output-performance`), in its own
-Nimbalyst worktree session: the one v1 area not yet merged, engine only, in progress and
-stopped for review since 2026-12-15 (Now), its fixes waiting for Adam's pick (Decisions). It
+Nimbalyst worktree session: the one v1 area not yet merged, engine only, in progress, its
+session building fixes 1 to 5 since Adam's pick of 2026-12-19 (Now, Decisions). It
 runs on the bench Mac in windows Adam sets aside, and nothing in it runs unattended; its
 first run on the screens, after Christmas, is the soak Area 17 owes. Its prompt, verbatim
 from `docs/build-order.md`:
