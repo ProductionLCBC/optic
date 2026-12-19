@@ -4,6 +4,7 @@
 import Foundation
 import Metal
 import simd
+import Synchronization
 
 extension MetalBackend {
     /// Spec 4 §10 — the display sink's encode pass into its drawable, on the
@@ -148,6 +149,8 @@ extension MetalBackend {
     /// a command buffer error does not invalidate them.
     public func rebuild() {
         pipelines.reset()
+        // Spec 4 §2 as corrected 2026-12-19 — a failed tick may have left any channel's picture half drawn: keep none.
+        drawGeneration.add(1, ordering: .relaxed)
         rebuildCount += 1
         log.severe("GPU work failed; pipelines rebuilt (\(rebuildCount))")
     }

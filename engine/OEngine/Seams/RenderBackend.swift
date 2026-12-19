@@ -27,6 +27,13 @@ public protocol RenderBackend: AnyObject, Sendable {
     /// only; must not allocate from engine code, lock, or wait.
     func encode(_ tick: TickTime, plan: FramePlan, picks: PickedFrames, options: EncodeOptions) -> EncodeReceipt
 
+    /// Spec 4 §2 as corrected 2026-12-19 — "A channel pass that is due draws
+    /// nothing when its texture already holds the picture it would draw": how
+    /// many of the last `encode`'s channel passes drew nothing for that, so the
+    /// tick's record counts the passes drawn (Spec 4 §13). Render thread only,
+    /// read after `encode`.
+    var unchangedChannelPasses: Int32 { get }
+
     /// Spec 4 §13 — the GPU timings of an earlier tick, once its command
     /// buffers completed; nil while they are in flight. Polled, never waited
     /// for (Spec 4 §3: the render thread never waits on anyone).
@@ -55,6 +62,7 @@ public protocol RenderBackend: AnyObject, Sendable {
 }
 
 extension RenderBackend {
+    public var unchangedChannelPasses: Int32 { 0 }
     public func prepare(_ plan: FramePlan) {}
     public func rebuild() {}
     public func readback(_ handle: TextureHandle) -> CapturedFrame? { nil }

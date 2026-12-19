@@ -3,7 +3,9 @@
 import Foundation
 import IOSurface
 import Metal
+import OCore
 import simd
+import Synchronization
 
 public enum MetalBackendError: Error, Equatable {
     case noDevice
@@ -41,6 +43,17 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
     public private(set) var missingPipelineCount = 0
     public private(set) var snapshotCount = 0
     public internal(set) var rebuildCount = 0
+    /// Spec 4 §2 as corrected 2026-12-19 — "A channel pass that is due draws
+    /// nothing when its texture already holds the picture it would draw". On
+    /// unless a test turns it off to prove the pictures are the same without it;
+    /// set before rendering, read on the render thread.
+    public var skipsUnchangedChannels = true
+    /// The channel passes the last `encode` drew nothing for. Render thread.
+    public private(set) var unchangedChannelPasses: Int32 = 0
+    /// What each live channel's texture was last drawn with, by channel. The render thread's own, allocated here.
+    private let draws = ChannelDraws(capacity: 128)
+    /// Bumped by a rebuild (Spec 4 §12), which keeps no picture a failed tick may have left.
+    let drawGeneration = Atomic<Int64>(0)
 
     /// Whether a Metal device exists on this machine.
     public static var isAvailable: Bool { MTLCreateSystemDefaultDevice() != nil }
@@ -276,13 +289,19 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
         let token = nextToken
         nextToken += 1
         var slot = ReceiptSlot(token: token)
+        unchangedChannelPasses = 0
 
         // Spec 4 §4 step 5 — under pressure the aux-only passes (a stack rendering for its preview alone, and the
         // channels only it samples) are skipped with the aux passes.
         if !plan.channelPasses.isEmpty, let buffer = queue.makeCommandBuffer() {
             buffer.label = "channels \(tick.tick)"
             for (index, pass) in plan.channelPasses.enumerated() where index * 2 + 1 < picks.capacity && !(options.skipAux && pass.auxOnly) {
-                encodeChannel(pass, picks: picks, index: index, into: buffer, options: options)
+                // Spec 4 §2 as corrected 2026-12-19 — its texture already holds the picture it would draw.
+                if skipsUnchangedChannels && keepsPicture(pass, picks: picks, index: index, options: options) {
+                    unchangedChannelPasses += 1
+                    continue
+                }
+                encodeChannel(pass, picks: picks, index: index, into: buffer, options: options, token: token)
             }
             buffer.commit()
             slot.channel = buffer
@@ -387,7 +406,12 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
         }
     }
 
-    private func encodeChannel(_ pass: ChannelPass, picks: PickedFrames, index: Int, into buffer: MTLCommandBuffer, options: EncodeOptions) {
+    /// `token` is the live tick's, whose draw the channel's record remembers; nil off the render thread (the
+    /// thumbnail job's render), which never touches the record.
+    private func encodeChannel(_ pass: ChannelPass, picks: PickedFrames, index: Int, into buffer: MTLCommandBuffer, options: EncodeOptions,
+                               token: Int64? = nil) {
+        // Whatever this draw leaves, the record of the last one no longer describes the texture; a finished draw records itself.
+        if token != nil { draws.forget(channel: pass.channel) }
         guard let target = texture(pass.target) else { return }
         // Spec 4 §7 — an interrupted or restarted transition keeps the picture as it was: copy it first.
         if pass.snapshotOutgoing, let outgoing = pass.outgoing, case .texture(let handle) = outgoing.source, let snapshot = texture(handle),
@@ -461,6 +485,49 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
             blit.generateMipmaps(for: target)
             blit.endEncoding()
         }
+        if let token, let key = drawKey(pass, picks: picks, index: index, options: options) {
+            draws.remember(channel: pass.channel, ChannelDraw(key: key, token: token, verified: false,
+                                                              generation: drawGeneration.load(ordering: .relaxed)))
+        }
+    }
+
+    /// Spec 4 §2 as corrected 2026-12-19 — what a channel pass's picture is
+    /// made of when it can be kept: "a video showing the same decoded frame of
+    /// the same instance as when the pass last drew it, into the same texture,
+    /// under the same grade and at the same size, with no transition running".
+    /// The decoded frame is the picked planes and their time; the texture its
+    /// handle and allocation serial; the pressure that drops the blur and the
+    /// mips (Spec 4 §12), and whether mips are asked for, change the picture
+    /// too. Nil for a pass that draws anything else.
+    private func drawKey(_ pass: ChannelPass, picks: PickedFrames, index: Int, options: EncodeOptions) -> ChannelDrawKey? {
+        guard pass.transition == nil, pass.outgoing == nil, !pass.snapshotOutgoing,
+              case .instance(let instance, _) = pass.incoming.source, index * 2 < picks.capacity else { return nil }
+        let picked = picks[index * 2]
+        guard let plane0 = picked.plane0 else { return nil }
+        return ChannelDrawKey(target: pass.target, targetSerial: resources.serial(pass.target), instance: instance,
+                              plane0: ObjectIdentifier(plane0), plane1: picked.plane1.map(ObjectIdentifier.init),
+                              presentationMs: picked.presentationMs, pickedLayout: picked.layout, layout: pass.incoming.layout,
+                              matrix: pass.incoming.matrix, range: pass.incoming.range, size: pass.size, grade: pass.grade,
+                              generateMips: pass.generateMips, dropExtras: options.dropExtras)
+    }
+
+    /// Spec 4 §2 as corrected 2026-12-19 — the pass may draw nothing: the
+    /// source showed again the frame it showed before (held, or a late frame
+    /// repeated, Spec 4 §6), the pass is the one that last drew this channel's
+    /// texture, and the GPU finished that draw without an error (an error, or a
+    /// rebuild after one, leaves a picture to draw again, Spec 4 §12).
+    private func keepsPicture(_ pass: ChannelPass, picks: PickedFrames, index: Int, options: EncodeOptions) -> Bool {
+        guard index * 2 < picks.capacity else { return false }
+        let result = picks.result(at: index * 2)
+        guard result == .held || result == .repeated, let key = drawKey(pass, picks: picks, index: index, options: options),
+              var draw = draws.draw(channel: pass.channel), draw.key == key,
+              draw.generation == drawGeneration.load(ordering: .relaxed) else { return false }
+        if !draw.verified {
+            guard let receipt = receipts.slot(for: draw.token), receipt.channel?.status == .completed else { return false }
+            draw.verified = true
+            draws.remember(channel: pass.channel, draw)
+        }
+        return true
     }
 
     static func rect(_ uv: UVRect) -> SIMD4<Float> { SIMD4(uv.u, uv.v, uv.width, uv.height) }
@@ -928,6 +995,68 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
         bytes.withUnsafeBytes { raw in
             texture.replace(region: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0, withBytes: raw.baseAddress!, bytesPerRow: bytesPerRow)
         }
+    }
+}
+
+/// Spec 4 §2 as corrected 2026-12-19 — what a channel's texture was last
+/// drawn with (`MetalBackend.drawKey`). Plain values: comparing two allocates
+/// nothing.
+struct ChannelDrawKey: Equatable {
+    var target: TextureHandle
+    var targetSerial: UInt64
+    var instance: InstanceHandle
+    var plane0: ObjectIdentifier
+    var plane1: ObjectIdentifier?
+    var presentationMs: Double
+    var pickedLayout: SourceLayout
+    var layout: SourceLayout
+    var matrix: ColorMatrix
+    var range: ColorRange
+    var size: PixelSize
+    var grade: GradeParameters
+    var generateMips: Bool
+    var dropExtras: Bool
+}
+
+/// A channel's last draw: its key, the tick's encode token, whether the GPU
+/// was seen to finish it, and the rebuild generation it was drawn in.
+struct ChannelDraw {
+    var key: ChannelDrawKey
+    var token: Int64
+    var verified: Bool
+    var generation: Int64
+}
+
+/// The render thread's record of each channel's last draw, by channel number
+/// (1 to the capacity; a channel beyond it is always drawn). Allocated once.
+final class ChannelDraws: @unchecked Sendable {
+    let capacity: Int
+    private let slots: UnsafeMutablePointer<ChannelDraw?>
+
+    init(capacity: Int) {
+        self.capacity = max(1, capacity)
+        slots = UnsafeMutablePointer<ChannelDraw?>.allocate(capacity: self.capacity)
+        slots.initialize(repeating: nil, count: self.capacity)
+    }
+
+    deinit {
+        slots.deinitialize(count: capacity)
+        slots.deallocate()
+    }
+
+    func draw(channel: Int) -> ChannelDraw? {
+        guard channel >= 1, channel <= capacity else { return nil }
+        return slots[channel - 1]
+    }
+
+    func remember(channel: Int, _ draw: ChannelDraw) {
+        guard channel >= 1, channel <= capacity else { return }
+        slots[channel - 1] = draw
+    }
+
+    func forget(channel: Int) {
+        guard channel >= 1, channel <= capacity else { return }
+        slots[channel - 1] = nil
     }
 }
 

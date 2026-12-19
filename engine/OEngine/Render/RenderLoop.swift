@@ -194,7 +194,8 @@ public final class RenderLoop: @unchecked Sendable {
         for pass in plan.stackPasses {
             if options.skipAux && pass.auxOnly { skipped += 1 } else { stacksRun += 1 }
         }
-        record.channelPasses = channelsRun
+        // Spec 4 §2 as corrected 2026-12-19 — a due pass whose texture already held its picture drew nothing.
+        record.channelPasses = max(0, channelsRun - backend.unchangedChannelPasses)
         record.stackPasses = stacksRun
         record.auxPasses = Int32(options.skipAux ? 0 : plan.auxPasses.count)
         record.auxSkipped = skipped
