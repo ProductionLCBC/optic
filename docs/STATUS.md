@@ -36,7 +36,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, given after he tried the lock by hand in the try-out app built from the branch, with the brief's readings as built; Spec 10 §3, §11 and §12 corrected on the branch before the code (9db1ec4), the bench-run gate lifted on `main` (2081a74); `area/lock` merged into `main` with `--no-ff` (f83da7b), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
 | 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-12-05 with the brief's recommended answers (the two missed targets accepted, the divider's left to Area 22, whose block now says so), after his try of the Release build; the fix from that try first (f8588d7: the strip moves at once when a taller tab comes in); Spec 10 §6, §18 and Spec 11 §13 corrected on the branch before the code (8845a02); `area/ui-performance` merged into `main` with `--no-ff` (622e5a0), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | in progress | Started 2026-12-13 on `area/output-performance`; stopped for review 2026-12-15 at 21d8655. Resumed 2026-12-19 in its session on Adam's pick of fixes 1 to 5 (Decisions), all five built headless and stopped again the same day at 8d1e1a2 (Now), with one question for him, how the GPU's time is measured, to settle before the run on the screens. That run and the soak Area 17 owes wait for the window he sets aside after Christmas; the brief follows them. |
+| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | in progress | Started 2026-12-13 on `area/output-performance`; stopped for review 2026-12-15 at 21d8655. Resumed 2026-12-19 in its session on Adam's pick of fixes 1 to 5 (Decisions), all five built headless the same day, and on his answer at the stop that followed a tick's GPU time counted once (a299531, Now). The run on the screens and the soak Area 17 owes wait for the window he sets aside after Christmas; the brief follows them. |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | merged | Adam's `approved` on 2026-12-06 with every recommended answer ("Rec all, approved"), after his look at the brief found the spacing sloppy and the spacing round answered it on the branch; Spec 10 §4 (the design reference, the spacing rule, the radio button, switch and overlay rows), §7, §15, §18 and Spec 11 §2, §9, §10, §13 corrected on the branch before the code (b1a0709, 73d8ecf, fec848a); `area/look` merged into `main` with `--no-ff` (4ee68d5), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-06 ("consider this overall approved"), given with one last change built first (G-72: the default's words alone, with no line), after his tries of the Release build at each round: the brief's (G-55 to G-61), round two (G-62 to G-66) and round three (G-67 to G-71); every Spec 11 correction went on the branch before its code (35aa591, 02aa1dd, 688b5ea, 1f3b5a3); `area/lanes` merged into `main` with `--no-ff` (cdbb662), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | merged | Adam's `approved` on 2026-12-06 ("Looks good, approved."), after his try of the branch with `main` (Area 23) merged into it on his word, with the brief's recommended answers: ⌘= beside ⌘+ for Larger Cues and Spec 10 §6's "+N" example quoting the app, on the branch first (8f8c036, ff6b958), the slider's 19.6 ms step accepted for now, the readings as built; every spec correction on the branch before its code (5c46eee, 1aecad5, 82f50b7, 8f8c036); `area/cue-tiles` merged into `main` with `--no-ff` (59c981a), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
@@ -50,9 +50,17 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Area 21, output performance and quality, the five fixes built and stopped again**
-(2026-12-19) on `area/output-performance` at 8d1e1a2, headless, on Adam's pick of fixes 1
-to 5 from the first stop's list, with one question for him (Decisions, first entry). Spec 4
+**Area 21, output performance and quality, the five fixes built and the GPU time
+corrected** (2026-12-19) on `area/output-performance` at a299531, headless, on Adam's pick
+of fixes 1 to 5 from the first stop's list and his answer at the second stop the same day
+(Decisions, first entry): Spec 4 §13 corrected (c297e5c), then a tick's GPU time counting
+each moment once (a299531), proven by a light stack pass queued behind a heavy channel pass
+measuring less than it, where it had measured more. `scripts/ci-local.sh` (3,269 tests) and
+the branch's full hosted run are green on a299531, and the benchmark run on that code gives
+the figures below (p99 4.5 ms per tick in steady playback, 6.8 through dissolves, the
+highest tick 7.9). Waiting for the window he sets aside after Christmas: the run on the
+V247Y E, at 60 Hz and then at 59.94 with output 1 at 59.94, and the soak; the brief follows
+them. The rest of this paragraph is the second stop as it was put to him. Spec 4
 §2, §3, §7, §10, §13 and §16 were corrected on the branch before the code (7060e8b), and
 each fix came with its tests: the display sinks' and the display link's threads run
 real-time (b232276); a display shows, always, the frame two master ticks before the vsync
@@ -399,8 +407,9 @@ fix's on 2026-11-30.
 
 ### Decisions
 
-- **Area 21's GPU time** (its stop of 2026-12-19, Now), to settle before the run on the
-  screens, since the soak judges it. Spec 4 §13 records a tick's GPU time "from
+- **Area 21's GPU time** (its stop of 2026-12-19, Now): answered the same day, "Correct
+  §13", built on the branch (c297e5c, a299531). As it was put to him, to settle before the
+  run on the screens, since the soak judges it. Spec 4 §13 records a tick's GPU time "from
   command-buffer timestamps (channel, stack and sink buffers separately)", and the engine
   adds the three spans, which overlap: the GPU starts the buffers together and each waits
   for the textures of the one before. Recommended: a §13 correction, each buffer timed from
