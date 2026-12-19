@@ -100,10 +100,12 @@ when the brief is written, `shipped` only after Adam's `approved` and the merge.
 `shipped` on your own judgement.
 
 When an area's status changed, bring `README.md` level with `docs/build-order.md` (Adam,
-2026-12-07): the date and wording of its **Status** line, and the "Where it is going"
-table and list, naming areas by number with no counts. When an area ships, add what it
-made possible to "What works today" in plain words, a line or two at most. Nothing else in
-`README.md` changes in a wrap-up.
+2026-12-07): the paragraph saying where it stands and "What's next". The README is the
+GitHub page, read by people who have never seen the specs (Adam, 2026-12-19): plain,
+natural sentences in his voice, the way a person would write them, with no bold label and
+a fragment after it, and no area numbers, spec sections, G-numbers or process words
+(brief, branch, stop, pilot round). When an area ships, add what it made possible to "What
+works today" as one plain bullet. Nothing else in `README.md` changes in a wrap-up.
 
 ### 8. Commit on `main`
 

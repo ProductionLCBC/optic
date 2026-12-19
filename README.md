@@ -1,82 +1,93 @@
 # Project O
 
-A Metal-native macOS presenter with DeckLink SDI output, built by LCBC Church for a multi-campus church. Working name until the brand team names it.
+Project O is a presentation app for live church services, built for macOS. It handles lyrics, video and graphics and sends them to displays and DeckLink SDI outputs. A service runs from a playlist of cues.
 
-**Status, 2026-12-13:** in development; it has not run a service yet. Every v1 area of `docs/build-order.md` has shipped: the playback engine, the operator app's show mode and edit mode, the Settings window and the operator lock. The work now is a round of changes from hands-on tries of the app, before a pilot at one campus. `docs/STATUS.md` is the current one-page view.
+We're building it at LCBC Church to run services at our campuses. Project O is a working name for now.
+
+It's still in development. It hasn't been used in a service yet and there's no download. The first real test will be a Sunday at one of our campuses.
+
+![The show window](docs/images/show-window.png)
+
+The show window with the test library. The preview and thumbnails are black here because no engine was attached when this was rendered.
+
+## How it works
+
+The app is split in two. The playback engine runs as its own process and drives the outputs, and the operator app connects to it. If the app crashes, the outputs keep running and the engine reopens the app.
+
+Everything goes through one set of commands. Keyboard shortcuts, cues, macros, OSC, the network API and the buttons in the app all send the same commands, and each one is logged along with where it came from. Most operators will never need to see them, but they're there for anyone who wants to type them.
+
+Cues track the way they do on a lighting console. A cue only changes what it's told to change and everything else stays as it was, so a background video keeps playing while the lyrics change over it.
+
+Content goes to numbered channels, like background, lyrics or a clock. Each output has its own stack that decides which channels it shows and in what order, so the same cue can look different in the room, on the stage display and on the broadcast feed. Each channel is rendered once on the GPU and then composited for each output.
+
+Every output gets a frame on every refresh. If a new frame is late, the previous one is shown again, so an output never drops to black.
 
 ## What works today
 
-- **The engine.** `OEngine` runs as its own process and owns the screens. It composites in linear light on Metal and outputs 10-bit to displays and to DeckLink SDI cards, interlaced formats included. Video is decoded by VideoToolbox. Audio is routed to numbered outputs with gain, on the audio device's clock. Every output gets a frame every refresh: a missing frame is a repeat, never black. Every tick is measured, and soak runs of up to three hours check it on a test bench.
-- **One command vocabulary.** Keys, cues, macros, OSC, the API and every control in the app send the same commands. Each prints in one canonical text form and is logged with its source. A searchable command browser builds any of them, and any edit of the library or the machine, from a small form, for cues, macros and key bindings.
-- **Cues, lists and playlists.** Write, clear and hold; Go and Time triggers; sections, each with its own color and its start marked in the grid; linked items; a live pointer and Next. Channel attributes track from cue to cue, as on a lighting console. Macros are command lists.
-- **Presets and text.** Stacks of boxes with text styles, variables for the time, the date, timers and popups, and captions over OSC.
-- **The media pool.** Media is identified by content hash, imported by copy and given poster frames. An item can have a thumbnail frame of its own, and its in and out points are set in an inspector that shows the frame at the playhead. At its end it loops, holds its last frame or clears, a clear taking a transition of its own and starting before the out-point so the picture fades out as the media ends. Missing media shows as missing instead of breaking the show.
-- **Saving.** Every change is saved as it happens. The command log records each command's source, and snapshots are taken at launch and every ten minutes. Edits can be undone and redone, and after a crash the engine comes back with the last state.
-- **The operator app.** Show mode has the cue grid, the strip, the preview and multiviewer, the tabs and keyboard control. Edit mode has the cue grid with tracking lanes, the inspector, editors for stacks, channels, presets, grades, transitions and macros, and a text editor for a list's words with a cue at each break. Then there are the Settings window and an operator lock whose passcode lives in the Keychain.
-- **The API.** The app talks to the engine over a local socket. Other tools use a WebSocket API on the LAN, with a token and Bonjour, or OSC.
+- Output to displays and Blackmagic DeckLink SDI cards in 10-bit, including interlaced formats, with a preview and multiviewer in the app.
+- Hardware video decoding, with audio routed to numbered outputs with gain control.
+- Go and timed cues, Next and Last, and song sections with their own colors.
+- A shared song library. Playlists can link to a song or keep their own local copy of it.
+- Presets that control how text looks on each output, and a lyric editor where each break in the text becomes a cue.
+- Live text for the time, date, countdown timers and popups. Captions can be sent in over OSC.
+- Imported media is copied into the app's media pool and identified by a hash of its contents. You can set in and out points, pick a thumbnail frame, and choose what happens when a clip ends. It can loop, hold the last frame, or clear with a fade that's timed to finish as the clip does.
+- Missing media is flagged in the app instead of breaking the show.
+- Show mode has the cue grid, the live channels, the preview and keyboard control. Edit mode adds tracking lanes, an inspector, and editors for stacks, channels, presets, color grades, transitions and macros.
+- A settings window, and an operator lock with its passcode stored in the Keychain.
+- A command log that shows every command as it runs, and a command browser that builds any command from a form for use in macros and key bindings.
+- There's no save button. Changes are saved as they happen, with snapshots at launch and every ten minutes, and edits can be undone. After a crash the engine picks up where it left off.
+- OSC control, and a WebSocket API on the local network that requires a token.
 
-## Where it is going
+## What's next
 
-| Stage | Areas | State |
-| --- | --- | --- |
-| v1: run a Sunday at one campus from a linked playlist | 1–19 | shipped |
-| Before the pilot: changes from hands-on tries | 20–29 | 20 and 22 to 29 shipped; 21 in progress |
-| v1.5: after the pilot | — | specs to write |
-| v2 | — | deferred |
+Right now we're working on smoother playback and better picture quality on the outputs, along with fixes from hands-on use. That all needs to be done before the first Sunday.
 
-- **Before the pilot:** UI performance (shipped); output performance and quality; a written design reference with every view moved onto it (shipped); tracking lanes per channel (shipped); cue tiles showing what each cue changes (shipped); sections with their own identity and colors (shipped); a seek step and an in/out inspector (shipped); end actions with an offset (shipped); a command log beside the command bar (shipped); every command in the command browser (shipped).
-- **v1.5:** runtime undo, library mode and local copies, NDI output, live inputs, audio transitions, a pre-flight report, optimize on import, macro guards and a scheduler, lookahead polish, distribution between campuses, and export and import.
-- **v2:** a slide designer, timelines and clocks (LTC, MTC, Art-Net), custom transitions, CCLI reporting.
+After the first Sunday, the plan is to add NDI output, live camera and capture inputs, sharing the library between campuses, undo for live actions, a pre-flight check before each service, a scheduler, and export and import.
 
-## Read first
+Further out are a slide designer, timelines and timecode (LTC, MTC, Art-Net), custom transitions and CCLI reporting.
 
-- `docs/STATUS.md`: where the work stands, on one page.
-- `docs/build-order.md`: every area in order, with its status.
-- `ARCHITECTURE.md`: the model on one page.
-- `CLAUDE.md`: how work happens here (the loop, the hard rules, what runs unattended).
-- `docs/specs/`: one page per area, the authority on detail; `docs/ux-spec.md` is the UX and system design spec they refine.
-- `CHANGELOG.md`: one line per working session, newest first.
+## Building it
 
-## Build
-
-Requires a Mac on macOS 15 or later with Xcode 16 or later (Metal shaders need the full Xcode, not only the command-line tools), git, and optionally the GitHub CLI.
+You'll need a Mac running macOS 15 or later with Xcode 16 or later. The Metal shaders need the full Xcode, not just the command-line tools.
 
 ```sh
 scripts/bootstrap.sh    # checks the toolchain, builds, runs the tests
-swift build             # the core, the engine and the app's code
-swift test              # every test
+swift build
+swift test
 ```
 
-The app is an Xcode shell around the package's targets, with the engine embedded in it:
+To build the app with the engine bundled inside it:
 
 ```sh
 xcodebuild -project app/ProjectO.xcodeproj -scheme "Project O" -configuration Release -derivedDataPath .build/xcode build
 ```
 
-Builds are signed ad hoc (`docs/decisions/0007-no-developer-program-yet.md`); there is no download yet.
+Builds are signed ad hoc for now. SDI output needs Blackmagic's DeckLink SDK, which isn't included in the repo (see `vendor/README.md` for how to get it). Everything else builds and runs without it.
 
-`OCore` is pure Swift and also builds and tests on Linux, which CI uses to prove that no Apple framework has crept into the core.
-
-## Layout
+## Repository layout
 
 ```
-app/        the operator app (AppKit and SwiftUI): show mode, edit mode, settings; a client of the engine's API
-engine/     OEngine: the playback engine as its own process (Metal, VideoToolbox, Core Audio, DeckLink)
-core/       OCore: objects, commands, channel state and the projection; pure Swift, no Apple frameworks
-formats/    the file boundary for the library and machine folders, and a JSON Schema for each document
-tools/      Python tooling that will talk to the engine as an API client
-scripts/    bootstrap, CI on a Mac, soak and golden-image runs
-docs/       STATUS.md, build-order.md, specs/ (the authority), decisions/ (ADRs), mockups/, ux-spec.md
-tests/      unit and view tests, golden images, soak scenarios, the fixture library
-vendor/     where the DeckLink SDK goes (not included)
+app/        the operator app
+engine/     the playback engine (Metal, VideoToolbox, Core Audio, DeckLink)
+core/       the show model and commands, in plain Swift with no Apple frameworks
+formats/    the file formats for the library and machine settings, with JSON Schemas
+tools/      Python tools that will talk to the engine through its API
+scripts/    setup, local CI and long-running test scripts
+docs/       design specs, decisions, mockups and project status
+tests/      tests, reference images, test media and public-domain hymns
+vendor/     where the DeckLink SDK goes
 ```
 
-## Contributions
+CI also builds and tests the core on Linux to make sure no Apple frameworks creep into it.
 
-The project is early and not accepting contributions. Issues and pull requests are limited to collaborators.
+`ARCHITECTURE.md` gives an overview of the design, and `docs/specs/` goes into detail on each part. `docs/STATUS.md` tracks where things are, and `CLAUDE.md` has the working rules for the project.
+
+## Contributing
+
+We're not taking contributions yet. Issues and pull requests are limited to collaborators for now.
 
 ## License
 
 Copyright (c) 2026 LCBC Church. All rights reserved. The source is public to read; no license to use, copy, modify or distribute it is granted yet, beyond viewing and forking on GitHub under GitHub's Terms of Service. An open-source license will be chosen before contributions open.
 
-The Blackmagic DeckLink SDK is not included and stays under Blackmagic Design's own terms; `vendor/README.md` says how to get it. Without it the engine still builds, with SDI output unavailable.
+The DeckLink SDK isn't part of this repository and is covered by Blackmagic Design's own terms.
