@@ -19,8 +19,9 @@ import OFormats
 /// goes to the log and, as JSON, to the file `O_BENCH_OUT` names. `O_BENCH_MEDIA` and `O_BENCH_MEDIA_B` name videos
 /// by absolute path, read in place through a machine override (Spec 1 §7); without them two synthetic 3840×2160 clips
 /// at 30 fps with sound stand in, whose flat bars decode far more cheaply than a real picture. `O_BENCH_ONLY` runs the
-/// scenes whose name contains it. Without `O_BENCH` each scene runs about a second on small synthetic clips, a smoke
-/// test that the bench still works; no time is asserted.
+/// scenes whose name contains it, and `O_BENCH_DRAW_ALL=1` draws every channel pass, unchanged or not. Without
+/// `O_BENCH` each scene runs about a second on small synthetic clips, a smoke test that the bench still works; no time
+/// is asserted.
 final class EngineBenchmarkTests: XCTestCase {
     static var environment: [String: String] { ProcessInfo.processInfo.environment }
     static var isFull: Bool { environment["O_BENCH"] == "1" }
@@ -147,6 +148,8 @@ final class EngineBenchmarkTests: XCTestCase {
         init(media: BenchMedia) throws {
             self.media = media
             let metal = try MetalHarness.backend()
+            // `O_BENCH_DRAW_ALL=1` draws every channel pass, as before Spec 4 §2's correction of 2026-12-19, to weigh it.
+            metal.skipsUnchangedChannels = EngineBenchmarkTests.environment["O_BENCH_DRAW_ALL"] != "1"
             var library = try EngineFixtures.library()
             var machine = try EngineFixtures.fixtureMachine()
             // Adam's machine (2026-12-13): one display, 1920×1080 at 60/1, on the main stack.
@@ -353,6 +356,10 @@ final class EngineBenchmarkTests: XCTestCase {
         var textLate = 0
         var planReused = 0
         var gpuFailed = 0
+        /// Spec 4 §2 as corrected 2026-12-19 — the channel passes drawn, those kept unchanged not counted (Spec 4 §13).
+        var channelPasses = 0
+        /// Spec 4 §13 as corrected 2026-12-19 — ticks on which a channel showed a new video frame (`videoNew`).
+        var newVideoTicks = 0
 
         mutating func take(samples: [Sample], records: [TickRecord]) {
             func ms(_ ns: UInt64) -> Double { Double(ns) / 1e6 }
@@ -380,17 +387,20 @@ final class EngineBenchmarkTests: XCTestCase {
                 textLate += Int(record.textLate)
                 if record.planReused { planReused += 1 }
                 if record.gpuFailed { gpuFailed += 1 }
+                channelPasses += Int(record.channelPasses)
+                if record.videoNewChannels != 0 { newVideoTicks += 1 }
             }
         }
 
         static let header = ["scene", "ticks", "tick ms p50/p99/max", "control", "render encode", "GPU channel", "GPU stack", "GPU sink+aux",
-                             "GPU total", "over a tick", "started late", "late frames", "aux skipped", "text late"].joined(separator: "\t")
+                             "GPU total", "over a tick", "started late", "late frames", "aux skipped", "text late", "channel passes",
+                             "ticks with a new video frame"].joined(separator: "\t")
 
         var line: String {
             let late = lateFrames.keys.sorted().map { "ch\($0) \(lateFrames[$0] ?? 0)" }.joined(separator: ", ")
             return [name, String(ticks), tick.text, control.text, encode.text, gpuChannel.text, gpuStack.text, gpuSink.text, gpuTotal.text,
                     String(overTick), String(startedLate), late.isEmpty ? "0" : late, "\(auxSkipped) of \(auxPasses + auxSkipped)",
-                    String(textLate)].joined(separator: "\t")
+                    String(textLate), String(channelPasses), String(newVideoTicks)].joined(separator: "\t")
         }
 
         var depthLine: String {
@@ -408,6 +418,7 @@ final class EngineBenchmarkTests: XCTestCase {
                 "auxPasses": .number(Double(auxPasses)), "auxSkipped": .number(Double(auxSkipped)),
                 "ticksSkippingAux": .number(Double(ticksSkippingAux)), "textLate": .number(Double(textLate)),
                 "planReused": .number(Double(planReused)), "gpuFailed": .number(Double(gpuFailed)),
+                "channelPasses": .number(Double(channelPasses)), "newVideoTicks": .number(Double(newVideoTicks)),
             ])
         }
     }
