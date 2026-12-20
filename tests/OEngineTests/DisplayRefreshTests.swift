@@ -250,6 +250,65 @@ final class DisplayRefreshTests: XCTestCase {
         XCTAssertEqual(DisplaySink.callbackLateness(wakeNs: 999_000_000, vsyncNs: 1_000_000_000), 0, "never negative")
     }
 
+    /// Spec 4 §10 and §13 as corrected 2026-12-20 — the link calls a refresh before the vsync its drawable is shown
+    /// at, with that vsync's time: the callback's lateness is read from the vsync a refresh before, and a refresh
+    /// macOS had no drawable for is a gap of two refreshes between the vsyncs two calls' drawables are shown at.
+    func test_aLinksCallIsTimedFromTheVsyncItsDrawableIsShownAt() {
+        let vsync: Int64 = 16_666_667
+        let shownAt: Int64 = 1_016_666_667
+        // The first call: nothing before it to count from; called 1.5 ms after the vsync a refresh before.
+        XCTAssertEqual(DisplaySink.linkCall(wakeNs: 1_001_500_000, presentationNs: shownAt, previousPresentationNs: 0, intervalNs: vsync),
+                       DisplaySink.LinkCall(lateNs: 1_500_000, missedVsyncs: 0))
+        // On every refresh: no vsync passed without a call.
+        XCTAssertEqual(DisplaySink.linkCall(wakeNs: 1_017_000_000, presentationNs: shownAt + vsync, previousPresentationNs: shownAt, intervalNs: vsync),
+                       DisplaySink.LinkCall(lateNs: 333_333, missedVsyncs: 0))
+        // macOS had no drawable for one refresh: the link didn't call for it, and the next call counts it.
+        XCTAssertEqual(DisplaySink.linkCall(wakeNs: 1_034_000_000, presentationNs: shownAt + 3 * vsync, previousPresentationNs: shownAt + vsync,
+                                            intervalNs: vsync).missedVsyncs, 1)
+        // Called ahead of the vsync before (the link's lead): never negative.
+        XCTAssertEqual(DisplaySink.linkCall(wakeNs: 999_000_000, presentationNs: shownAt, previousPresentationNs: 0, intervalNs: vsync).lateNs, 0)
+        // Jitter in the vsync times is not a missed vsync.
+        XCTAssertEqual(DisplaySink.linkCall(wakeNs: 1_017_000_000, presentationNs: shownAt + vsync + 900_000, previousPresentationNs: shownAt,
+                                            intervalNs: vsync).missedVsyncs, 0)
+        // A time that isn't one (a device's number) counts nothing and is late by nothing.
+        XCTAssertEqual(DisplaySink.linkCall(wakeNs: 1_017_000_000, presentationNs: 0, previousPresentationNs: shownAt, intervalNs: vsync),
+                       DisplaySink.LinkCall(lateNs: 0, missedVsyncs: 0))
+    }
+
+    /// Spec 4 §10 as corrected 2026-12-20, checked where drawables are taken, since a display link needs a screen
+    /// and a test opens none: nothing in the engine asks a layer for a drawable, which waits for one, and the display
+    /// sink's drawables come from a `CAMetalDisplayLink` with a frame latency of one.
+    func test_noDisplayWaitsForADrawable() throws {
+        let root = EngineFixtures.repoRoot.appendingPathComponent("engine/OEngine")
+        var asks: [String] = []
+        var links: [String] = []
+        let walker = try XCTUnwrap(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
+        for case let url as URL in walker where url.pathExtension == "swift" {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            for line in text.split(separator: "\n") {
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if trimmed.hasPrefix("//") { continue }
+                if trimmed.contains("nextDrawable(") { asks.append(url.lastPathComponent + ": " + trimmed) }
+                if trimmed.contains("CAMetalDisplayLink(metalLayer:") || trimmed.contains("preferredFrameLatency = 1") {
+                    links.append(url.lastPathComponent)
+                }
+            }
+        }
+        XCTAssertEqual(asks, [], "a drawable asked of a layer")
+        XCTAssertEqual(links, ["DisplaySink.swift", "DisplaySink.swift"], "the sink's link, with a frame latency of one")
+    }
+
+    /// The screen's refresh, from its current mode's rate (59.94 Hz when it runs at 59.94), else the fastest macOS
+    /// reports for it, else 60 Hz: the link hands no interval of its own.
+    func test_aScreensRefreshComesFromItsModeThenItsFastestRate() {
+        XCTAssertEqual(DisplaySink.refreshRate(modeRate: 60_000.0 / 1_001.0, maximumFramesPerSecond: 60), 60_000.0 / 1_001.0, accuracy: 1e-9)
+        XCTAssertEqual(DisplaySink.refreshRate(modeRate: 0, maximumFramesPerSecond: 120), 120, "a built-in screen reports no mode rate")
+        XCTAssertEqual(DisplaySink.refreshRate(modeRate: .nan, maximumFramesPerSecond: 0), 60, "nothing reported: 60 Hz")
+        XCTAssertEqual(DisplaySink.intervalNs(rate: 60_000.0 / 1_001.0), 16_683_333)
+        XCTAssertEqual(DisplaySink.intervalNs(rate: 60), 16_666_667)
+        XCTAssertEqual(DisplaySink.intervalNs(rate: 0), 16_666_667, "never a division by zero")
+    }
+
     func test_aDisplaysRecordCarriesItsRefreshAndReadsBack() {
         let refresh = DisplayRefresh(lateNs: 1_500_000, drawableWaitNs: 52_000, missedVsyncs: 0, skipped: 3)
         let record = PresentRecord(output: 1, frame: 120, rePresented: false, latencyNs: 33_333_333, completion: .completed, dropsSinceStart: 0,

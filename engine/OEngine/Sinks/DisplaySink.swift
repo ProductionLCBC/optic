@@ -177,11 +177,16 @@ public struct DisplaySinkState: Equatable, Sendable {
 /// bgra8Unorm_srgb as a fallback the sink reports), color space
 /// sRGB/Rec.709, extended dynamic range off, displaySyncEnabled on,
 /// presentsWithTransaction off, maximumDrawableCount 3. ... The sink's
-/// CADisplayLink callback, not the render thread, presents the frame two
-/// master ticks before the vsync it presents for ... It requests a drawable,
-/// encodes the trivial encode pass into it and presents; if no drawable is
-/// available within the callback it skips and counts a drop." (Corrected
-/// 2026-12-19; `DisplaySinkState.refresh` quotes the rule.)
+/// `CAMetalDisplayLink`, not the render thread, presents the frame two master
+/// ticks before the vsync it presents for: the link hands the sink each
+/// refresh's drawable a refresh before the vsync that drawable is shown at
+/// (its frame latency one), with that vsync's time ... It encodes the trivial
+/// encode pass into the drawable the link handed it and presents it for that
+/// vsync. It never waits for a drawable: when macOS has none to give for a
+/// refresh, the link doesn't call for it, the frame before stays on the
+/// screen a refresh longer, and the next call counts the vsync that passed
+/// without one and the frames passed over (section 13)." (Corrected
+/// 2026-12-19 and 2026-12-20; `DisplaySinkState.refresh` quotes the rule.)
 ///
 /// Spec 10 §2 — the sink exists whether or not its screen does. `place(on:)`
 /// gives it the screen whose id its output names, at launch and at every
@@ -190,8 +195,8 @@ public struct DisplaySinkState: Equatable, Sendable {
 /// falls back to another screen." The window is an `OutputPanel`.
 ///
 /// AppKit is main-actor bound, so the window and the display link are made on
-/// the main actor; the refresh callback then runs on the sink's own thread.
-public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
+/// the main actor; the link then calls the sink on the sink's own thread.
+public final class DisplaySink: NSObject, OutputSink, CAMetalDisplayLinkDelegate, @unchecked Sendable {
     public let output: Int
     /// Spec 1 §3 — the display's uuid the output's `device` names
     /// (`display:<uuid>`), in capitals; nil when it names no display.
@@ -211,12 +216,15 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
     private var state = DisplaySinkState()
     private var masterRate = FrameRate(num: 60)
     private var screenRefreshRate: Double = 60
-    private var lastRefreshTimestamp: CFTimeInterval = 0
+    /// The screen's refresh interval: the link hands none of its own.
+    private var refreshIntervalNs: Int64 = 16_666_667
+    /// The vsync the link's previous drawable was shown at, in nanoseconds of Mac time; zero before the first call.
+    private var lastPresentationNs: Int64 = 0
     /// Spec 4 §13 as corrected 2026-12-15 — the state's skipped frames as of
     /// the last record written, so a drop's, which writes none, goes on the next.
     private var skippedRecorded: Int64 = 0
     private var layer: CAMetalLayer?
-    private var link: CADisplayLink?
+    private var link: CAMetalDisplayLink?
 
     // The main actor's own: the screen the sink was given, and what is open on it.
     private var placed: NSScreen?
@@ -379,20 +387,28 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
         panel.orderFrontRegardless()
         window = panel
 
-        let link = screen.displayLink(target: self, selector: #selector(DisplaySink.refresh(_:)))
+        let rate = DisplaySink.refreshRate(modeRate: display.flatMap { CGDisplayCopyDisplayMode($0)?.refreshRate } ?? 0,
+                                           maximumFramesPerSecond: screen.maximumFramesPerSecond)
+        let refreshNs = DisplaySink.intervalNs(rate: rate)
+        // Spec 4 §10 as corrected 2026-12-20 — "the link hands the sink each refresh's drawable a refresh before the
+        // vsync that drawable is shown at (its frame latency one), with that vsync's time", at the screen's own rate.
+        let link = CAMetalDisplayLink(metalLayer: metal)
+        link.preferredFrameLatency = 1
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: Float(rate), maximum: Float(rate), preferred: Float(rate))
+        link.delegate = self
         let token = LinkToken()
         lock.lock()
         layer = metal
         self.link = link
-        screenRefreshRate = screen.maximumFramesPerSecond > 0 ? Double(screen.maximumFramesPerSecond) : 60
-        lastRefreshTimestamp = 0
+        screenRefreshRate = rate
+        refreshIntervalNs = refreshNs
+        lastPresentationNs = 0
         matchScreenToOutput()
         lock.unlock()
         linkAlive = token
-        let boxed = DisplayLinkBox(link)
+        let boxed = MetalDisplayLinkBox(link)
         // Spec 4 §3 as corrected 2026-12-19 — "Display sink, one per display output: real-time (time-constraint
         // policy)", its period the screen's refresh.
-        let refreshNs = Int64((1_000_000_000 / (screen.maximumFramesPerSecond > 0 ? Double(screen.maximumFramesPerSecond) : 60)).rounded())
         RealtimeThread.spawn(name: "o.engine.sink.display.\(output)", periodNs: refreshNs) {
             boxed.link.add(to: RunLoop.current, forMode: .common)
             while token.alive.load(ordering: .relaxed) {
@@ -512,10 +528,40 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
         return Int64(seconds * 1_000_000_000)
     }
 
-    /// The screen's refresh interval from its display link: the link's
-    /// duration, else the gap to the vsync it targets.
-    static func refreshIntervalNs(duration: Double, timestamp: Double, target: Double) -> Int64 {
-        duration > 0 ? nanoseconds(seconds: duration) : nanoseconds(seconds: target - timestamp)
+    /// Spec 4 §13 as corrected 2026-12-20 — one call of the sink's link: "how
+    /// late after its vsync the sink's callback ran (the vsync a refresh
+    /// before the one its drawable is shown at, since its link calls a refresh
+    /// ahead)" and "the vsyncs that passed with no callback since the one
+    /// before".
+    public struct LinkCall: Equatable, Sendable {
+        public var lateNs: Int64
+        public var missedVsyncs: Int32
+    }
+
+    /// Spec 4 §13 as corrected 2026-12-20 — a call's timing, from the vsync
+    /// its drawable is shown at and the one the previous call's was: the call
+    /// is late after the vsync a refresh before its own, and a refresh macOS
+    /// had no drawable for is a gap of two refreshes between the two.
+    public static func linkCall(wakeNs: Int64, presentationNs: Int64, previousPresentationNs: Int64, intervalNs: Int64) -> LinkCall {
+        let calledFor = presentationNs > max(0, intervalNs) ? presentationNs - max(0, intervalNs) : 0
+        return LinkCall(lateNs: callbackLateness(wakeNs: wakeNs, vsyncNs: calledFor),
+                        missedVsyncs: missedVsyncs(timestampNs: presentationNs, previousNs: previousPresentationNs, intervalNs: intervalNs))
+    }
+
+    /// The screen's refresh rate: its current mode's (59.94 Hz when it runs
+    /// at 59.94), else the fastest macOS reports for it (a built-in screen's
+    /// mode reports none), else 60 Hz. The sink's link hands no interval of
+    /// its own, so its timing (Spec 4 §13) reads the screen's.
+    public static func refreshRate(modeRate: Double, maximumFramesPerSecond: Int) -> Double {
+        if modeRate.isFinite, modeRate >= 1 { return modeRate }
+        return maximumFramesPerSecond > 0 ? Double(maximumFramesPerSecond) : 60
+    }
+
+    /// A refresh rate's interval in nanoseconds; 60 Hz's for a rate that
+    /// isn't one, never a trap on a device's number.
+    public static func intervalNs(rate: Double) -> Int64 {
+        let hertz = rate.isFinite && rate >= 1 ? rate : 60
+        return Int64((1_000_000_000 / hertz).rounded())
     }
 
     /// The frames the state passed over since the last record written.
@@ -529,20 +575,22 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
 
     // MARK: - Refresh (the sink's own cadence)
 
-    @objc func refresh(_ link: CADisplayLink) {
+    /// Spec 4 §10 as corrected 2026-12-20 — the link hands the sink a
+    /// refresh's drawable a refresh before the vsync it is shown at, with that
+    /// vsync's time, on the sink's own thread.
+    public func metalDisplayLink(_ link: CAMetalDisplayLink, needsUpdate update: CAMetalDisplayLink.Update) {
         // The drawable and the command buffer are autoreleased: a pool per refresh.
-        autoreleasepool { refreshInPool(link) }
+        autoreleasepool { refreshInPool(link, update: update) }
     }
 
-    private func refreshInPool(_ link: CADisplayLink) {
+    private func refreshInPool(_ link: CAMetalDisplayLink, update: CAMetalDisplayLink.Update) {
         // Spec 4 §13 as corrected 2026-12-15 — "how late after its vsync the sink's callback ran": read first.
         let wake = MonotonicClock.now()
         lock.lock()
-        let layer = self.layer
         let current = self.link
         lock.unlock()
         // A link the sink has moved on from (its screen went, or changed) presents nothing more.
-        guard let layer, let queue, current === link else { return }
+        guard let queue, current === link else { return }
         let ring = self.ring
         let backend = self.backend
         let isComplete: (Int64) -> Bool = { tick in
@@ -551,13 +599,15 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
             return backend.picturesReady(of: frame.receipt)
         }
         lock.lock()
-        // Spec 4 §13 as corrected 2026-12-15 — "the vsyncs that passed with no callback since the one before".
-        let vsyncNs = DisplaySink.nanoseconds(seconds: link.timestamp)
-        let targetNs = DisplaySink.nanoseconds(seconds: link.targetTimestamp)
-        let intervalNs = DisplaySink.refreshIntervalNs(duration: link.duration, timestamp: link.timestamp, target: link.targetTimestamp)
-        let missed = DisplaySink.missedVsyncs(timestampNs: vsyncNs, previousNs: DisplaySink.nanoseconds(seconds: lastRefreshTimestamp),
-                                              intervalNs: intervalNs)
-        lastRefreshTimestamp = link.timestamp
+        // Spec 4 §13 as corrected 2026-12-20 — the call's lateness and "the vsyncs that passed with no callback since
+        // the one before", from the vsync the link's drawable is shown at (`targetNs`, the vsync this refresh
+        // presents for) and the one the previous call's was.
+        let targetNs = DisplaySink.nanoseconds(seconds: update.targetPresentationTimestamp)
+        let intervalNs = refreshIntervalNs
+        let call = DisplaySink.linkCall(wakeNs: wake.nanoseconds, presentationNs: targetNs, previousPresentationNs: lastPresentationNs,
+                                        intervalNs: intervalNs)
+        let missed = call.missedVsyncs
+        if targetNs > 0 { lastPresentationNs = targetNs }
         // Spec 4 §10 as corrected 2026-12-19 — "at each refresh it reads where the master's ticks stand at that vsync,
         // from the newest frame in the output's ring and its tick's reference time (Mac time, section 2)": the vsync
         // this refresh presents for, so the callback and the render thread racing on the vsync before it read the
@@ -578,7 +628,7 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
         let first = state.lastPresentWasFirst
         lock.unlock()
         let now = MonotonicClock.now()
-        let lateNs = DisplaySink.callbackLateness(wakeNs: wake.nanoseconds, vsyncNs: vsyncNs)
+        let lateNs = call.lateNs
         switch action {
         case .skip:
             return
@@ -586,7 +636,8 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
             // Nothing new was due (a slower output on a faster screen): alive, not counted.
             lastPresentNs.store(now.nanoseconds, ordering: .releasing)
         case .rePresent:
-            // The previous drawable stays on screen; count it (Spec 4 §13) once there is one.
+            // The previous drawable stays on screen, and the one the link handed back goes unused; count it
+            // (Spec 4 §13) once there is one.
             if lastTick >= 0 {
                 presents.write(PresentRecord(output: output, frame: lastTick, rePresented: true, latencyNs: 0, completion: nil,
                                              dropsSinceStart: currentState.drops,
@@ -594,16 +645,18 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
             }
             lastPresentNs.store(now.nanoseconds, ordering: .releasing)
         case .present(let tick):
-            // Spec 4 §13 as corrected 2026-12-15 — "how long the callback waited for a drawable".
-            let asked = MonotonicClock.now()
-            guard let frame = ring.frame(forTick: tick), let drawable = layer.nextDrawable() else {
+            guard let frame = ring.frame(forTick: tick) else {
+                // The frame due left the ring between the state's read and this one: the last frame stays.
                 lock.lock()
                 state.dropped()
                 lock.unlock()
-                log.warning("display sink \(output): no drawable this refresh; dropped")
+                log.warning("display sink \(output): frame \(tick) left the ring this refresh; dropped")
                 return
             }
-            let drawableWaitNs = max(0, MonotonicClock.now().nanoseconds - asked.nanoseconds)
+            // Spec 4 §10 as corrected 2026-12-20 — "It encodes the trivial encode pass into the drawable the link
+            // handed it and presents it for that vsync. It never waits for a drawable": §13's wait is zero.
+            let drawable = update.drawable
+            let drawableWaitNs: Int64 = 0
             guard let buffer = queue.makeCommandBuffer() else { return }
             guard backend.encodeDisplay(frame, into: drawable.texture, command: buffer, limited: limitedRange) else {
                 // Spec 4 §1 — "A missing frame is a repeat, never black": nothing was drawn into this drawable
@@ -635,5 +688,16 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
                                                                  skipped: takeSkipped())))
             lastPresentNs.store(now.nanoseconds, ordering: .releasing)
         }
+    }
+}
+
+/// Spec 4 §10 as corrected 2026-12-20 — the sink's `CAMetalDisplayLink`, made
+/// on the main actor with the sink's layer and handed to the sink's thread,
+/// whose run loop alone drives it.
+private final class MetalDisplayLinkBox: @unchecked Sendable {
+    let link: CAMetalDisplayLink
+
+    init(_ link: CAMetalDisplayLink) {
+        self.link = link
     }
 }

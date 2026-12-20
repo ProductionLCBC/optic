@@ -115,16 +115,21 @@ public struct PresentRecord: Equatable, Sendable {
     }
 }
 
-/// Spec 4 §13 as corrected 2026-12-15 — "A display's record also carries how
-/// late after its vsync the sink's callback ran, how long the callback waited
-/// for a drawable, the vsyncs that passed with no callback since the one
-/// before, and the frames of the output it skipped (section 10)."
+/// Spec 4 §13 as corrected 2026-12-15 and 2026-12-20 — "A display's record
+/// also carries how late after its vsync the sink's callback ran (the vsync a
+/// refresh before the one its drawable is shown at, since its link calls a
+/// refresh ahead; corrected 2026-12-20), how long the callback waited for a
+/// drawable (zero since that correction, its link handing it one, section
+/// 10), the vsyncs that passed with no callback since the one before, and the
+/// frames of the output it skipped (section 10)."
 public struct DisplayRefresh: Equatable, Sendable {
-    /// The callback's start less the vsync it was called for (the link's timestamp).
+    /// The callback's start less the vsync a refresh before the one its drawable is shown at.
     public var lateNs: Int64
-    /// Time in `nextDrawable`; zero on a re-present, which asks for none.
+    /// Zero since 2026-12-20, the link handing the sink its drawable; a record written before then carries the time
+    /// the callback spent in `nextDrawable`.
     public var drawableWaitNs: Int64
-    /// Vsyncs since the previous callback, less one: zero when it ran on every vsync.
+    /// Refreshes between the vsyncs this call's drawable and the previous call's are shown at, less one: zero when
+    /// the link called on every refresh.
     public var missedVsyncs: Int32
     /// Frames of the output due between the last frame presented and this one that never showed (Spec 4 §10).
     public var skipped: Int32
