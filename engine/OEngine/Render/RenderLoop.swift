@@ -65,6 +65,8 @@ public final class RenderLoop: @unchecked Sendable {
     private let lastDepths = Atomic<UInt64>(0)
     private let lastDepthCount = Atomic<Int>(0)
     private let skippingAux = Atomic<Bool>(false)
+    /// The last tick's receipt token, so the pressure other threads read lasts only while its work runs (`isSkippingAux`).
+    private let lastToken = Atomic<Int64>(0)
     /// Spec 10 §2 — each preview and picture the render thread drew, for the Mach channel's sender, which names the
     /// surface once the GPU has finished it. Written only while someone listens.
     public let auxNotices = AuxNoticeRing()
@@ -112,9 +114,21 @@ public final class RenderLoop: @unchecked Sendable {
         gpuFailureFlag.exchange(false, ordering: .acquiringAndReleasing)
     }
 
-    /// Spec 4 §4 step 5 — whether the last tick skipped its aux passes, for
-    /// the threads whose work is aux work too (the thumbnail job, Spec 4 §10).
-    public var isSkippingAux: Bool { skippingAux.load(ordering: .relaxed) }
+    /// Spec 4 §4 step 5 as corrected 2026-12-21 — whether the last tick skipped
+    /// its aux passes, "the previous tick's GPU work" not "done when this tick
+    /// started", and the GPU is still running that tick's own work: for the
+    /// threads whose work is aux work too (the thumbnail job, Spec 4 §10; the
+    /// media worker; the API's previews), which wait or skip while it holds.
+    /// Once the GPU has done the last tick's work, what the next tick will
+    /// find, it reads clear with no tick since, so a job waiting on it can't
+    /// wait forever when the ticks stop (a harness between its ticks, an engine
+    /// stopping). The completion is polled, as the sinks and the Mach channel's
+    /// sender poll theirs, never waited for.
+    public var isSkippingAux: Bool {
+        guard skippingAux.load(ordering: .acquiring) else { return false }
+        let receipt = EncodeReceipt(tick: 0, token: lastToken.load(ordering: .acquiring))
+        return backend.completion(of: receipt) == nil
+    }
 
     /// Spec 4 §4 — one tick, in the spec's order.
     public func tick(_ time: TickTime) {
@@ -176,8 +190,9 @@ public final class RenderLoop: @unchecked Sendable {
         //    used a second time would draw its previews into the surfaces it has already named, under the reader, so a
         //    reused plan skips its aux passes; the next plan draws into the next surface.
         let options = EncodeOptions(skipAux: pressure.skipAux || record.planReused, dropExtras: pressure.droppingExtras)
-        skippingAux.store(pressure.skipAux, ordering: .relaxed)
         let receipt = backend.encode(time, plan: plan, picks: picks, options: options)
+        lastToken.store(receipt.token, ordering: .releasing)
+        skippingAux.store(pressure.skipAux, ordering: .releasing)
         // Spec 10 §2 — "After each preview frame completes, a message names the stack and the surface that holds the
         // newest frame": the render thread says what it drew and with which GPU work; the sender does the waiting.
         if !options.skipAux, auxListening.load(ordering: .relaxed) {

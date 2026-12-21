@@ -81,6 +81,24 @@ final class TickPacingTests: XCTestCase {
         XCTAssertEqual(backend.encoded.last?.auxPasses, 2)
     }
 
+    /// Spec 4 §4 step 5 as corrected 2026-12-21 — the threads whose work is aux
+    /// work too (the thumbnail job, the media worker, the API's previews) wait
+    /// while the render thread skips its aux passes, and only while the GPU is
+    /// still behind: once it has done the last tick's work the state reads
+    /// clear with no tick since, so a job waiting on it can't wait forever when
+    /// the ticks stop (a harness between its ticks, an engine stopping).
+    func test_thePressureOtherThreadsReadEndsWhenTheGPUCatchesUpWithNoTickSince() throws {
+        engine.tick()
+        XCTAssertFalse(engine.renderLoop.isSkippingAux)
+        backend.pendingTicks = 1                // each tick's work still running when the next starts
+        engine.tick(count: 3)
+        XCTAssertTrue(engine.renderLoop.isSkippingAux, "the last tick started with the GPU behind and its work still runs")
+        backend.pendingTicks = 0                // the GPU has done every tick, and no tick comes
+        XCTAssertFalse(engine.renderLoop.isSkippingAux, "the GPU has caught up, so nothing waits on it")
+        engine.tick()
+        XCTAssertFalse(engine.renderLoop.isSkippingAux)
+    }
+
     /// Spec 4 §2 as corrected 2026-12-21 — "The GPU's busy time is recorded and
     /// not judged": the GPU slows its own clock when it isn't busy, so a busy
     /// time over half the tick, with each tick's work done before the next

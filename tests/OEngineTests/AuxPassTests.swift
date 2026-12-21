@@ -260,11 +260,11 @@ final class PreviewPlanTests: XCTestCase {
         XCTAssertTrue(plan.channelPasses.isEmpty, "no due stack samples channel 1 this tick")
         XCTAssertTrue(plan.auxPasses.isEmpty)
         XCTAssertEqual(backend.encoded.map(\.stackPasses), [[1, 2], [1]])
-        // Under pressure the aux-only work is skipped and counted (Spec 4 §4 step 5, §13).
-        backend.simulatedGPUMilliseconds = 12
-        engine.tick()   // frame 2: measured over budget
-        engine.tick()   // frame 3: the render thread sees it; not a preview tick
-        engine.tick()   // frame 4: a preview tick under pressure
+        // With the GPU behind the aux-only work is skipped and counted (Spec 4 §4 step 5 as corrected 2026-12-21, §13).
+        backend.pendingTicks = 1    // each tick's work still running when the next starts
+        engine.tick()   // frame 2: finds frame 1 running
+        engine.tick()   // frame 3: finds frame 2 running; not a preview tick
+        engine.tick()   // frame 4: a preview tick, frame 3 running
         let encoded = try XCTUnwrap(backend.encoded.last)
         XCTAssertEqual(encoded.stackPasses, [1], "the aux-only stack pass was not encoded")
         XCTAssertEqual(encoded.channelPasses, 0, "nor the channel pass only it needed")
