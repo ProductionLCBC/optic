@@ -40,6 +40,9 @@ public enum BlackBoxReader {
             record.textLate = Int32(clamping: int64(object["textLate"]))
             record.planReused = object["planReused"] as? Bool ?? false
             record.gpuFailed = object["gpuFailed"] as? Bool ?? false
+            // Spec 4 §13 as corrected 2026-12-21 — "records written before read as none behind".
+            record.gpuBehind = UInt8(clamping: int64(object["gpuBehind"]))
+            record.gpuDoneNs = int64(object["gpuDoneNs"])
             for channel in object["videoRepeat"] as? [Int] ?? [] { record.markRepeat(channel: channel) }
             // Spec 4 §13 as corrected 2026-12-19 — on lines written since, and only on ticks that picked a new frame.
             for channel in object["videoNew"] as? [Int] ?? [] { record.markNew(channel: channel) }
@@ -98,7 +101,13 @@ public enum BlackBoxReader {
             let p99 = gpu[min(gpu.count - 1, Int(0.99 * Double(gpu.count)))]
             let cpu = run.ticks.map(\.cpuEncodeNs).sorted()
             let cpuP99 = cpu[min(cpu.count - 1, Int(0.99 * Double(cpu.count)))]
-            lines.append("GPU p99 \(String(format: "%.2f", Double(p99) / 1e6)) ms (budget \(String(format: "%.2f", Double(run.tickNanoseconds / 2) / 1e6)) ms); CPU encode p99 \(String(format: "%.2f", Double(cpuP99) / 1e6)) ms")
+            // Spec 4 §2 as corrected 2026-12-21 — the busy time "is recorded and not judged"; the soak judges whether the
+            // GPU kept up: the ticks that started with it a tick behind, and two (§13).
+            let done = run.ticks.map(\.gpuDoneNs).filter { $0 > 0 }.sorted()
+            let doneP99 = done.isEmpty ? 0 : done[min(done.count - 1, Int(0.99 * Double(done.count)))]
+            let oneBehind = run.ticks.filter { $0.gpuBehind == 1 }.count
+            let twoBehind = run.ticks.filter { $0.gpuBehind >= 2 }.count
+            lines.append("GPU busy p99 \(String(format: "%.2f", Double(p99) / 1e6)) ms (read, not judged); done after its tick's start p99 \(String(format: "%.2f", Double(doneP99) / 1e6)) ms; ticks started with the GPU a tick behind \(oneBehind), two behind \(twoBehind); CPU encode p99 \(String(format: "%.2f", Double(cpuP99) / 1e6)) ms")
             lines.append("plan reused \(run.ticks.filter(\.planReused).count), video repeats \(run.ticks.reduce(0) { $0 + $1.videoRepeat.count }), text late \(run.ticks.reduce(0) { $0 + Int($1.textLate) }), aux skipped \(run.ticks.reduce(0) { $0 + Int($1.auxSkipped) }), GPU failures \(run.ticks.filter(\.gpuFailed).count)")
         }
         for output in (run.sdiOutputs.union(run.displayOutputs)).sorted() {
@@ -203,7 +212,7 @@ public enum BlackBoxReader {
         case .sdiDroppedOrLate(let output, let count): return "SDI output \(output): \(count) dropped or displayed late"
         case .displayHeldOrLost(let output, let frames, let allowed):
             return "display output \(output): \(frames.total) frames held or lost (re-presented \(frames.rePresented), dropped \(frames.dropped), skipped \(frames.skipped), shown late \(frames.shownLate), never shown \(frames.neverShown)), \(allowed) allowed"
-        case .gpuP99OverBudget(let p99, let budget): return "GPU p99 \(String(format: "%.2f", Double(p99) / 1e6)) ms over the \(String(format: "%.2f", Double(budget) / 1e6)) ms budget"
+        case .gpuTwoTicksBehind(let ticks): return "\(ticks) ticks started with the GPU still running the tick two before them"
         case .textLateAfterFirstMinute(let count): return "text late \(count) times after the first minute"
         case .audioUnderruns(let count): return "audio underruns \(count)"
         case .memoryNotFlat(let baseline, let peak): return "memory (resident size) grew from \(mb(baseline)) MB to \(mb(peak)) MB after minute 10"

@@ -67,6 +67,10 @@ public final class BlackBox: @unchecked Sendable {
             ("videoRepeat", "[" + record.videoRepeat.map(String.init).joined(separator: ",") + "]"),
         ]
         if record.gpuFailed { fields.append(("gpuFailed", "true")) }
+        // Spec 4 §13 as corrected 2026-12-21 — how far behind the GPU was, only when it was, and when it had done the
+        // tick before, only when it had, so "records written before read as none behind".
+        if record.gpuBehind > 0 { fields.append(("gpuBehind", String(record.gpuBehind))) }
+        if record.gpuDoneNs > 0 { fields.append(("gpuDoneNs", String(record.gpuDoneNs))) }
         // Spec 4 §13 as corrected 2026-12-19 — `videoNew`, only on a tick that picked a new frame, so a tick with no
         // video playing stays as it was.
         if record.videoNewChannels != 0 {

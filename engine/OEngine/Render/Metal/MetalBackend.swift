@@ -349,10 +349,14 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
         // Spec 4 §13 as corrected 2026-12-19 — in the order they were committed, each buffer from the later of its own
         // start and the end of the ones before it, since each waits for the one before's textures.
         var timeline = GPUTimeline()
+        // Spec 4 §13 as corrected 2026-12-21 — when the GPU had done the tick: its last buffer's end, in Mac time
+        // (Metal's host time is the mach absolute time `MonotonicClock` reads).
+        var endSeconds: CFTimeInterval = 0
         func timing(_ buffer: MTLCommandBuffer?) -> Int64? {
             guard let buffer else { return 0 }
             switch buffer.status {
             case .completed:
+                endSeconds = max(endSeconds, buffer.gpuEndTime)
                 return timeline.own(GPUSpan(start: buffer.gpuStartTime, end: buffer.gpuEndTime))
             case .error:
                 failed = true
@@ -362,7 +366,8 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
             }
         }
         guard let channel = timing(slot.channel), let stack = timing(slot.stack), let sink = timing(slot.sink) else { return nil }
-        return GPUCompletion(channelNs: channel, stackNs: stack, sinkNs: sink, failed: failed)
+        return GPUCompletion(channelNs: channel, stackNs: stack, sinkNs: sink, failed: failed,
+                             endNs: endSeconds > 0 ? Int64((endSeconds * 1e9).rounded()) : 0)
     }
 
     /// Spec 4 §13 as corrected 2026-12-19 — each span's own time, in the order given (`GPUTimeline`).

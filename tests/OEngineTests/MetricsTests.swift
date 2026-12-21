@@ -132,11 +132,11 @@ final class SoakThresholdTests: XCTestCase {
         XCTAssertEqual(SoakThresholds.evaluate(run), [.displayHeldOrLost(output: 1, frames: HeldOrLost(rePresented: 4), allowed: 2)])
 
         run = clean(minutes: 12)
-        var slow = TickRecord()
-        slow.frame = 99_999
-        slow.gpuStackNs = 9_000_000
-        for _ in 0..<500 { run.add(slow) }
-        XCTAssertEqual(SoakThresholds.evaluate(run), [.gpuP99OverBudget(p99Ns: 9_000_000, budgetNs: 8_333_333)])
+        var behind = TickRecord()
+        behind.frame = 99_999
+        behind.gpuBehind = 2
+        run.add(behind)
+        XCTAssertEqual(SoakThresholds.evaluate(run), [.gpuTwoTicksBehind(ticks: 1)])
 
         run = clean(minutes: 12)
         var late = TickRecord()
@@ -165,6 +165,53 @@ final class SoakThresholdTests: XCTestCase {
         run = clean(minutes: 12)
         run.add(MinuteRecord(minute: 12, memoryBytes: 800_000_000, decoderSessions: 2, textCacheHitRate: 1, audioUnderruns: 0, watchdogEvents: 1, watchdogRecoveries: 1))
         XCTAssertEqual(SoakThresholds.evaluate(run), [.watchdogRecoveries(count: 1)])
+    }
+
+    /// Spec 4 §2 and §13 as corrected 2026-12-21 — "no tick whose GPU work was
+    /// still running when the tick two after it started"; the busy time "is
+    /// recorded and not judged": the GPU slows its own clock when it isn't
+    /// busy, and three to six 5K previews a tick all read about 12 ms on the
+    /// bench's iMac.
+    func test_theSoakJudgesWhetherTheGPUKeptUpNotItsBusyTime() {
+        var run = clean(minutes: 12)
+        var busy = TickRecord()
+        busy.frame = 99_999
+        busy.gpuStackNs = 12_000_000    // over half the tick: read, not judged
+        busy.gpuBehind = 1              // the tick before still running: aux work shed, no frame lost
+        for _ in 0..<500 { run.add(busy) }
+        XCTAssertEqual(SoakThresholds.evaluate(run), [])
+        var late = TickRecord()
+        late.frame = 100_000
+        late.gpuBehind = 2
+        run.add(late)
+        run.add(late)
+        XCTAssertEqual(SoakThresholds.evaluate(run), [.gpuTwoTicksBehind(ticks: 2)])
+    }
+
+    /// Spec 4 §13 as corrected 2026-12-21 — the record says "how far behind the
+    /// GPU was when the tick started ... and, when the GPU had done the tick
+    /// before, how long after that tick's start it had"; "records written
+    /// before read as none behind".
+    func test_theRecordCarriesHowFarBehindTheGPUWasAndWhenItHadDoneTheTickBefore() {
+        var record = TickRecord()
+        record.frame = 7
+        record.gpuBehind = 1
+        record.gpuDoneNs = 14_500_000
+        let line = BlackBox.line(for: record)
+        XCTAssertTrue(line.contains("\"gpuBehind\":1"), line)
+        XCTAssertTrue(line.contains("\"gpuDoneNs\":14500000"), line)
+        var run = SoakRun(tickNanoseconds: 16_666_667, sdiOutputs: [], displayOutputs: [])
+        BlackBoxReader.add(line: line, to: &run)
+        XCTAssertEqual(run.ticks.last?.gpuBehind, 1)
+        XCTAssertEqual(run.ticks.last?.gpuDoneNs, 14_500_000)
+        var caughtUp = TickRecord()
+        caughtUp.frame = 8
+        XCTAssertFalse(BlackBox.line(for: caughtUp).contains("gpuBehind"), "none behind stays off the line")
+        let old = "{\"auxSkipped\":0,\"channelPasses\":1,\"cpuEncodeNs\":90000,\"frame\":9,\"gpuChannelNs\":180000,\"gpuSinkNs\":0,\"gpuStackNs\":1200000,\"kind\":\"tick\",\"masterTimeNs\":5,\"planReused\":false,\"queueDepths\":[],\"stackPasses\":2,\"textLate\":0,\"videoRepeat\":[]}"
+        BlackBoxReader.add(line: old, to: &run)
+        XCTAssertEqual(run.ticks.last?.frame, 9)
+        XCTAssertEqual(run.ticks.last?.gpuBehind, 0, "a record written before reads as none behind")
+        XCTAssertEqual(run.ticks.last?.gpuDoneNs, 0)
     }
 
     /// Spec 4 §13 as corrected 2026-12-15 — "a display's frames held or lost,

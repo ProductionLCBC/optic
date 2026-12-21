@@ -15,8 +15,9 @@
 # Builds the engine in release, writes the synthetic spike media if it is not
 # there yet, then runs `oengine soak`: the engine on the machine's outputs with
 # the scenario sent over OSC, and the Spec 4 §13 thresholds judged at the end
-# from the black box (zero dropped or late SDI frames, display re-presents at
-# or below the drift rate, GPU p99 under half the tick, zero text-late after the
+# from the black box (zero dropped or late SDI frames, a display's frames held
+# or lost at or below the drift rate, no tick whose GPU work was still running
+# when the tick two after it started, zero text-late after the
 # first minute, zero audio underruns, zero watchdog recoveries, memory flat
 # within 5% after minute ten). Exit 1 on any failure. The default run is the
 # three hours of Spec 4 §15; --minutes 1 is the smoke run.

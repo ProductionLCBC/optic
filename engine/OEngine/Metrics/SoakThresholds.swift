@@ -11,8 +11,9 @@ public enum SoakFailure: Equatable, Sendable {
     /// together, at or below the expected drift rate for unlocked vsync (about
     /// one per five minutes per display)", with the frames by kind.
     case displayHeldOrLost(output: Int, frames: HeldOrLost, allowed: Int)
-    /// "p99 GPU time under 50% of the tick"
-    case gpuP99OverBudget(p99Ns: Int64, budgetNs: Int64)
+    /// As corrected 2026-12-21 — "no tick whose GPU work was still running when
+    /// the tick two after it started": the ticks that started so.
+    case gpuTwoTicksBehind(ticks: Int)
     /// "zero `textLate` after the first minute"
     case textLateAfterFirstMinute(count: Int)
     /// "zero audio underruns"
@@ -123,13 +124,10 @@ public enum SoakThresholds {
             if frames.total > allowed { failures.append(.displayHeldOrLost(output: output, frames: frames, allowed: allowed)) }
         }
 
-        // GPU p99 under half the tick.
-        if !run.ticks.isEmpty {
-            let sorted = run.ticks.map(\.gpuTotalNs).sorted()
-            let p99 = sorted[min(sorted.count - 1, Int(0.99 * Double(sorted.count)))]
-            let budget = run.tickNanoseconds / 2
-            if p99 >= budget { failures.append(.gpuP99OverBudget(p99Ns: p99, budgetNs: budget)) }
-        }
+        // §13 as corrected 2026-12-21 — "no tick whose GPU work was still running when the tick two after it started":
+        // that tick started with the GPU two ticks behind. The busy time "is recorded and not judged" (§2).
+        let behind = run.ticks.reduce(0) { $0 + ($1.gpuBehind >= 2 ? 1 : 0) }
+        if behind > 0 { failures.append(.gpuTwoTicksBehind(ticks: behind)) }
 
         // textLate after the first minute.
         let start = run.ticks.first?.masterTimeNs ?? 0

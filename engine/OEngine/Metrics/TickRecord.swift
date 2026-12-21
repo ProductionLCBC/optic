@@ -4,7 +4,9 @@ import Foundation
 
 /// Spec 4 §13 — "Per tick: frame number, master clock time, CPU encode time,
 /// GPU time from command-buffer timestamps (channel, stack and sink buffers
-/// separately), number of channel and stack passes, aux passes skipped,
+/// separately ...), how far behind the GPU was when the tick started ... and,
+/// when the GPU had done the tick before, how long after that tick's start it
+/// had (both added 2026-12-21 ...), number of channel and stack passes, aux passes skipped,
 /// decoder queue depth per instance, `videoRepeat` per channel (a late frame,
 /// §6), `videoNew` per channel (a newly decoded frame picked that tick, so a
 /// clip's cadence and the tick a write's first frame showed read from the
@@ -20,6 +22,12 @@ public struct TickRecord: Equatable, Sendable {
     public var gpuChannelNs: Int64 = 0
     public var gpuStackNs: Int64 = 0
     public var gpuSinkNs: Int64 = 0
+    /// Spec 4 §13 as corrected 2026-12-21 — "how far behind the GPU was when the tick started (none, the tick before
+    /// still running, or two ticks or more; the budget and the soak judge it, section 2)": 0, 1 or 2.
+    public var gpuBehind: UInt8 = 0
+    /// Spec 4 §13 as corrected 2026-12-21 — "when the GPU had done the tick before, how long after that tick's start
+    /// it had"; 0 while it hadn't.
+    public var gpuDoneNs: Int64 = 0
     public var channelPasses: Int32 = 0
     public var stackPasses: Int32 = 0
     public var auxPasses: Int32 = 0
@@ -34,8 +42,9 @@ public struct TickRecord: Equatable, Sendable {
 
     public init() {}
 
-    /// Spec 4 §13 as corrected 2026-12-19 — "their sum is the tick's GPU time, which the budget and the soak judge":
-    /// each buffer's time already leaves out what overlapped the buffers before it (`GPUTimeline`).
+    /// Spec 4 §13 as corrected 2026-12-19 and 2026-12-21 — "their sum is the tick's GPU time, recorded for reading,
+    /// which neither the budget nor the soak judges": each buffer's time already leaves out what overlapped the
+    /// buffers before it (`GPUTimeline`).
     public var gpuTotalNs: Int64 { gpuChannelNs + gpuStackNs + gpuSinkNs }
 
     /// The channel numbers whose frame was repeated this tick.

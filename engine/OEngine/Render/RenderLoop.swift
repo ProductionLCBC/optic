@@ -4,18 +4,23 @@ import Foundation
 import OCore
 import Synchronization
 
-/// Spec 4 §4 step 5 and §12 — the render thread's reading of the previous
-/// tick's GPU time: skip aux passes when it left no headroom; after three
-/// consecutive overruns, drop blur passes and mip generation until clear.
+/// Spec 4 §4 step 5 and §12 as corrected 2026-12-21 — the render thread's
+/// reading of whether the GPU had done the tick before when this one started:
+/// "Encode aux passes only if the previous tick's GPU work was done when this
+/// tick started"; "if three ticks in a row start so, drop blur passes and mip
+/// generation until one starts with the GPU done". Never the busy time, which
+/// "is recorded and not judged" (§2): the GPU slows its own clock when it
+/// isn't busy.
 public struct PressureState: Equatable, Sendable {
     public var consecutiveOverruns = 0
-    public var lastGPUNs: Int64 = 0
+    /// How far behind the GPU was when the last tick started: 0, 1, or 2 for two ticks or more.
+    public var behindTicks = 0
     public var skipAux = false
     public var droppingExtras = false
 
-    public mutating func observe(_ completion: GPUCompletion, budgetNs: Int64) {
-        lastGPUNs = completion.totalNs
-        if completion.totalNs > budgetNs {
+    public mutating func observe(behindTicks behind: Int) {
+        behindTicks = behind
+        if behind > 0 {
             consecutiveOverruns += 1
             skipAux = true
             if consecutiveOverruns >= 3 { droppingExtras = true }
@@ -45,6 +50,10 @@ public final class RenderLoop: @unchecked Sendable {
     public private(set) var lastPlan: FramePlan?
     public private(set) var pressure = PressureState()
     private var previousReceipt: EncodeReceipt?
+    /// The tick before the previous one, for "two ticks or more" behind (Spec 4 §13 as corrected 2026-12-21).
+    private var earlierReceipt: EncodeReceipt?
+    /// When the render thread woke for the previous tick, its start (Spec 4 §13 as corrected 2026-12-21).
+    private var previousWakeNs: Int64 = 0
     private var lastCompletion = GPUCompletion(channelNs: 0, stackNs: 0, sinkNs: 0)
     private let consumedTick = Atomic<Int64>(-1)
     private let takenPlanFrame = Atomic<Int64>(-1)
@@ -129,16 +138,26 @@ public final class RenderLoop: @unchecked Sendable {
             plan = FramePlan(frame: time.tick)
         }
 
-        // The previous tick's GPU time decides this tick's aux passes (step 5).
-        if let receipt = previousReceipt, let completion = backend.completion(of: receipt) {
-            lastCompletion = completion
-            pressure.observe(completion, budgetNs: pacing.gpuBudgetNanoseconds)
-            if completion.failed {
-                // Spec 4 §12 — detected here, recovered on the control thread.
-                gpuFailureFlag.store(true, ordering: .releasing)
-                gpuFailureCount.add(1, ordering: .relaxed)
+        // Step 5 as corrected 2026-12-21 — whether the GPU had done the previous tick when this one started decides
+        // this tick's aux passes, never its busy time (§2). Two or more behind: the tick before that still running too.
+        var behind = 0
+        if let receipt = previousReceipt {
+            if let completion = backend.completion(of: receipt) {
+                lastCompletion = completion
+                // §13 — "when the GPU had done the tick before, how long after that tick's start it had".
+                if completion.endNs > 0 { record.gpuDoneNs = max(0, completion.endNs - previousWakeNs) }
+                if completion.failed {
+                    // Spec 4 §12 — detected here, recovered on the control thread.
+                    gpuFailureFlag.store(true, ordering: .releasing)
+                    gpuFailureCount.add(1, ordering: .relaxed)
+                }
+            } else {
+                behind = 1
+                if let earlier = earlierReceipt, backend.completion(of: earlier) == nil { behind = 2 }
             }
         }
+        pressure.observe(behindTicks: behind)
+        record.gpuBehind = UInt8(behind)
 
         // 2. Pick the decoded frame for this tick from each instance's queue.
         var instanceIndex = 0
@@ -209,7 +228,9 @@ public final class RenderLoop: @unchecked Sendable {
         lastDepths.store(record.queueDepths, ordering: .releasing)
         lastDepthCount.store(Int(record.instanceCount), ordering: .relaxed)
 
+        earlierReceipt = previousReceipt
         previousReceipt = receipt
+        previousWakeNs = time.wake.nanoseconds
         lastPlan = plan
         consumedTick.store(time.tick, ordering: .releasing)
         consumedAt.store(time.wake.nanoseconds, ordering: .releasing)

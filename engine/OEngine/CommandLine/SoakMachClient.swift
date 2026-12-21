@@ -5,8 +5,9 @@ import OCore
 import OMach
 
 /// Spec 10 §18, Area 19, the soak — "The soak scenario gains a client holding
-/// the Mach channel, so the previews and the channel pictures count in its
-/// GPU p99 (Spec 4 §13)." Spec 4 §2 — "While the operator app holds its Mach
+/// the Mach channel, so the previews and the channel pictures count in the GPU
+/// work it judges (Spec 4 §13; its GPU p99 until 2026-12-21)." Spec 4 §2 —
+/// "While the operator app holds its Mach
 /// channel, the strip's channel pictures are a consumer at the preview rate
 /// too": with nobody holding the channel the pictures aren't made, and a soak
 /// without the client would measure less work than a service does.

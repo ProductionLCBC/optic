@@ -101,19 +101,20 @@ final class ApiPreviewTests: XCTestCase {
         XCTAssertEqual(app.next().events("preview").count, 1)
     }
 
-    /// Area 19 reading — while the GPU is over budget the previews are being
-    /// skipped (Spec 4 §4 step 5), and nothing is sent of a stack.
+    /// Area 19 reading — while the GPU is behind the previews are being
+    /// skipped (Spec 4 §4 step 5 as corrected 2026-12-21), and nothing is sent
+    /// of a stack.
     func test_nothingIsSentWhileThePreviewsAreSkippedUnderPressure() throws {
         try make()
         let backend = try XCTUnwrap(api.engine.recording)
         let remote = api.lan()
         remote.send("subscribe", ["topics": .array([.string("preview")]), "stacks": .array([.number(1)])])
         api.tick()
-        backend.simulatedGPUMilliseconds = 20
+        backend.pendingTicks = 1                // each tick's work still running when the next starts
         api.tick(90)
         XCTAssertTrue(api.engine.renderLoop.isSkippingAux)
-        XCTAssertLessThanOrEqual(remote.next().events("preview").count, 1, "at most the one from before the overrun was seen")
-        backend.simulatedGPUMilliseconds = 3
+        XCTAssertLessThanOrEqual(remote.next().events("preview").count, 1, "at most the one from before the GPU fell behind")
+        backend.pendingTicks = 0
         api.tick(90)
         XCTAssertGreaterThanOrEqual(remote.next().events("preview").count, 2, "and they come back")
     }

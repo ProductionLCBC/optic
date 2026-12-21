@@ -114,8 +114,4 @@ public struct Pacing: Equatable, Sendable {
     public var millisecondsPerTick: Double {
         1000 / masterRate.perSecond
     }
-
-    /// Spec 4 §2 — "Budget. At 60 Hz the tick is 16.7 ms. Targets: ... GPU
-    /// time under 8 ms (half the tick)".
-    public var gpuBudgetNanoseconds: Int64 { tickNanoseconds / 2 }
 }

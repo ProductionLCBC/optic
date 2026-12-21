@@ -241,7 +241,7 @@ public enum OEngineCommandLine {
         process.start()
         print("oengine: running on \(roots.machine.settings.campusName); OSC on port \(process.osc?.boundPort ?? 0); black box in \(blackBoxFolder.path)")
         // Spec 10 §18 — "The soak scenario gains a client holding the Mach channel, so the previews and the channel
-        // pictures count in its GPU p99 (Spec 4 §13)."
+        // pictures count in the GPU work it judges (Spec 4 §13; its GPU p99 until 2026-12-21)."
         let machClient: SoakMachClient? = soak ? SoakMachClient() : nil
         machClient?.hold(run: process.engine.run)
         // Area 14 — the soak's editing client: every minute (or --edit-seconds) an edit that makes the engine rebuild
