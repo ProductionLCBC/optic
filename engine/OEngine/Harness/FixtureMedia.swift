@@ -20,6 +20,8 @@ public enum FixtureMedia {
         case hevc
         case hevc10
         case proRes422Proxy
+        /// ProRes 422 at its standard rate, as a real service's 1080 backgrounds come (Spec 4 §13, the heavier show).
+        case proRes422
         case proRes4444
 
         /// Spec 1 §7 — the index entry's `codec`.
@@ -28,6 +30,7 @@ public enum FixtureMedia {
             case .h264: return "avc1"
             case .hevc, .hevc10: return "hvc1"
             case .proRes422Proxy: return "apco"
+            case .proRes422: return "apcn"
             case .proRes4444: return "ap4h"
             }
         }
@@ -37,6 +40,7 @@ public enum FixtureMedia {
             case .h264: return .h264
             case .hevc, .hevc10: return .hevc
             case .proRes422Proxy: return .proRes422Proxy
+            case .proRes422: return .proRes422
             case .proRes4444: return .proRes4444
             }
         }
@@ -76,11 +80,19 @@ public enum FixtureMedia {
         /// layout in a 'chan' atom padded to 64 bytes, which AVFoundation refuses to convert to two channels unless the
         /// reader names a layout too (paramErr, -50).
         public var paddedStereoLayout: Bool
+        /// Fine moving noise over the picture, so an encoder spends the bits real footage takes and a decoder works
+        /// as hard as on air (Spec 4 §13, the heavier show; a plain synthetic picture packs a 3840 by 2160 HEVC into
+        /// about 1 Mb/s).
+        public var grain: Bool
+        /// The H.264 or HEVC encoder's average bit rate, in bits a second; nil keeps the fixtures' own.
+        public var bitRate: Int?
 
         public init(name: String, codec: Codec, width: Int = 320, height: Int = 180, fps: Int = 30, seconds: Double = 2,
                     audio: Audio? = nil, flashFrame: Int? = nil, keyframeInterval: Int = 60, frameReordering: Bool = false,
-                    leadInFrames: Int = 0, paddedStereoLayout: Bool = false) {
+                    leadInFrames: Int = 0, paddedStereoLayout: Bool = false, grain: Bool = false, bitRate: Int? = nil) {
             self.paddedStereoLayout = paddedStereoLayout
+            self.grain = grain
+            self.bitRate = bitRate
             self.name = name
             self.codec = codec
             self.width = width
@@ -148,14 +160,14 @@ public enum FixtureMedia {
         switch clip.codec {
         case .h264:
             compression[AVVideoProfileLevelKey] = AVVideoProfileLevelH264HighAutoLevel
-            compression[AVVideoAverageBitRateKey] = 2_000_000
+            compression[AVVideoAverageBitRateKey] = clip.bitRate ?? 2_000_000
         case .hevc:
             compression[AVVideoProfileLevelKey] = kVTProfileLevel_HEVC_Main_AutoLevel as String
-            compression[AVVideoAverageBitRateKey] = 2_000_000
+            compression[AVVideoAverageBitRateKey] = clip.bitRate ?? 2_000_000
         case .hevc10:
             compression[AVVideoProfileLevelKey] = kVTProfileLevel_HEVC_Main10_AutoLevel as String
-            compression[AVVideoAverageBitRateKey] = 3_000_000
-        case .proRes422Proxy, .proRes4444:
+            compression[AVVideoAverageBitRateKey] = clip.bitRate ?? 3_000_000
+        case .proRes422Proxy, .proRes422, .proRes4444:
             compression = [:]
         }
         if !compression.isEmpty { settings[AVVideoCompressionPropertiesKey] = compression }
@@ -226,7 +238,8 @@ public enum FixtureMedia {
                     return
                 }
                 let frameIndex = written - leadIn
-                paint(frameIndex: frameIndex < 0 ? leadInIndex + written : frameIndex, flash: clip.flashFrame == frameIndex, into: buffer)
+                paint(frameIndex: frameIndex < 0 ? leadInIndex + written : frameIndex, flash: clip.flashFrame == frameIndex, grain: clip.grain,
+                      into: buffer)
                 let time = CMTime(value: Int64(written), timescale: Int32(clip.fps))
                 if !adaptor.append(buffer, withPresentationTime: time) {
                     failure.set(writer.error.map { "\($0)" } ?? "video append failed at frame \(frameIndex)")
@@ -427,7 +440,19 @@ public enum FixtureMedia {
         return 0.15 + 0.6 * Double(y - barHeight) / Double(max(1, height - barHeight))
     }
 
-    static func paint(frameIndex: Int, flash: Bool, into buffer: CVPixelBuffer) {
+    /// `luma` with a clip's grain (`Clip.grain`): below the bars, a fine noise of 4% either way that changes every
+    /// frame; the bars stay clean, so a frame still reads its own number.
+    static func luma(frameIndex: Int, x: Int, y: Int, width: Int, height: Int, flash: Bool, grain: Bool) -> Double {
+        let l = luma(frameIndex: frameIndex, x: x, y: y, width: width, height: height, flash: flash)
+        guard grain, !flash, y >= max(1, height / 10) else { return l }
+        var h = UInt32(truncatingIfNeeded: x &* 73_856_093 ^ y &* 19_349_663 ^ frameIndex &* 83_492_791)
+        h ^= h >> 13
+        h = h &* 0x5bd1_e995
+        h ^= h >> 15
+        return min(1, max(0, l + (Double(h & 0xFF) / 255 - 0.5) * 0.08))
+    }
+
+    static func paint(frameIndex: Int, flash: Bool, grain: Bool = false, into buffer: CVPixelBuffer) {
         CVPixelBufferLockBaseAddress(buffer, [])
         defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
         let width = CVPixelBufferGetWidth(buffer)
@@ -440,7 +465,7 @@ public enum FixtureMedia {
             for y in 0..<height {
                 let row = base.advanced(by: y * rowBytes).assumingMemoryBound(to: UInt8.self)
                 for x in 0..<width {
-                    let l = luma(frameIndex: frameIndex, x: x, y: y, width: width, height: height, flash: flash)
+                    let l = luma(frameIndex: frameIndex, x: x, y: y, width: width, height: height, flash: flash, grain: grain)
                     // The right third is half transparent, so ProRes 4444 carries alpha to test.
                     let alpha: Double = x > width * 2 / 3 && !flash ? 0.5 : 1
                     let code = UInt8((l * 255).rounded())
@@ -457,7 +482,7 @@ public enum FixtureMedia {
             for y in 0..<height {
                 let row = y0.advanced(by: y * yRow).assumingMemoryBound(to: UInt8.self)
                 for x in 0..<width {
-                    let l = luma(frameIndex: frameIndex, x: x, y: y, width: width, height: height, flash: flash)
+                    let l = luma(frameIndex: frameIndex, x: x, y: y, width: width, height: height, flash: flash, grain: grain)
                     row[x] = UInt8((16 + 219 * l).rounded())
                 }
             }
@@ -476,7 +501,7 @@ public enum FixtureMedia {
             for y in 0..<height {
                 let row = y0.advanced(by: y * yRow).assumingMemoryBound(to: UInt16.self)
                 for x in 0..<width {
-                    let l = luma(frameIndex: frameIndex, x: x, y: y, width: width, height: height, flash: flash)
+                    let l = luma(frameIndex: frameIndex, x: x, y: y, width: width, height: height, flash: flash, grain: grain)
                     row[x] = UInt16((64 + 876 * l).rounded()) << 6
                 }
             }

@@ -25,8 +25,9 @@ tests/soak-output/
 # Thumbnails the engine writes under a fixture machine root (Spec 4 §10)
 tests/fixtures/*/machine/thumbnails/
 
-# Generated spike media (oengine make-fixtures); the index carries fixed ids
+# Generated spike and heavier-show media (oengine make-fixtures); the indexes carry fixed ids
 tests/fixtures/spike/library/media/
+tests/fixtures/heavy/library/media/
 
 # macOS
 .DS_Store

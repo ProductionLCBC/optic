@@ -97,3 +97,28 @@ cues keep playing it, with their defaults. The clones are removed when the run e
 
 `../soak/spike.json` is the Spec 4 §15 script: the list on repeat with `next` every five seconds,
 a stack switch and a blackout every ten minutes. Large soak media stays on the test bench.
+
+## `heavy/` — the heavier show's roots (Spec 4 §13, since 2026-12-21)
+
+The roots the three-hour soak runs since Adam's answers at Area 21's third stop ("we should be
+testing with more layers"). `heavy/library/` holds the spike's catalogs and four presets byte for
+byte, three more channels' worth of catalog (Overlay, Lower third, Logo and Notes as channels 4 to
+7), two grades (Soft blur, and Half at half opacity), two presets (Logo, one pixel box in the top
+right corner; Notes, a static `[Cue Note]` box beside the confidence clock), and one list, *Heavy
+hymns*: the spike's five public-domain hymns cue for cue, with every cue carrying a note, and a
+postlude. Its first cue brings up the overlay at half opacity, the logo and a lower third; each song
+dissolves to its own background (1920×1080 ProRes 422, 3840×2160 HEVC from a point inside a GOP,
+1920×1080 HEVC with the spike's grade ride, then ProRes and 2160 HEVC again), the second and
+fourth blurred; a lower third comes up on the first cue of the first, third and fifth songs and
+goes down two cues later. The lower third is one layer, a still of a name and a role on a
+translucent bar, since a preset's boxes can't put a bar behind live text (Spec 6 §3).
+
+`heavy/machine/` is the spike's machine with these stacks: Main draws channels 1, 4, 2, 5 and 6
+(background, overlay, lyrics, lower third, logo), Confidence channels 2, 3 and 7 (lyrics, clock,
+notes). `media-index.json` names six generated items with fixed ids: the three backgrounds, the
+overlay (1920×1080 HEVC) and the two stills, with alpha. `oengine make-fixtures
+tests/fixtures/heavy/library/media --set heavy` writes them in about fifteen seconds, about 320 MB,
+with a moving grain so they run at a real service's bit rates (HEVC at 10 Mb/s in 1080 and 40 in
+2160, ProRes 422 at about 150); `scripts/soak.sh tests/soak/heavy.json` writes them when they
+are missing and runs on these roots, since the scenario is named for them. `../soak/heavy.json` is
+the spike's script, step for step, on this list.

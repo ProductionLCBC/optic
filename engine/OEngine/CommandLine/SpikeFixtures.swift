@@ -42,12 +42,14 @@ public enum SpikeFixtures {
         ]
     }
 
-    /// Writes every item under `mediaFolder`, making the folders; returns what it wrote.
+    /// Writes every item under `mediaFolder`, making the folders, or with `missingOnly` the items not there yet;
+    /// returns what it wrote.
     @discardableResult
-    public static func write(into mediaFolder: URL, scale: Double = 1) throws -> [URL] {
+    public static func write(into mediaFolder: URL, scale: Double = 1, missingOnly: Bool = false) throws -> [URL] {
         var written: [URL] = []
         for item in items(scale: scale) {
             let url = mediaFolder.appendingPathComponent(item.path)
+            if missingOnly && FileManager.default.fileExists(atPath: url.path) { continue }
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             if let clip = item.clip {
                 try FixtureMedia.write(clip, to: url)

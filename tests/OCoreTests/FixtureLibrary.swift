@@ -23,6 +23,9 @@ enum FixtureLibrary {
     /// Spec 4 §15 — the spike's roots, which Spec 6 §9 rewrites to the first-run shape too.
     static var spikeLibraryRoot: URL { repoRoot.appendingPathComponent("tests/fixtures/spike/library") }
     static var spikeMachineRoot: URL { repoRoot.appendingPathComponent("tests/fixtures/spike/machine") }
+    /// Spec 4 §13 — the heavier show's roots, which the three-hour soak runs since 2026-12-21.
+    static var heavyLibraryRoot: URL { repoRoot.appendingPathComponent("tests/fixtures/heavy/library") }
+    static var heavyMachineRoot: URL { repoRoot.appendingPathComponent("tests/fixtures/heavy/machine") }
     static var schemasRoot: URL { repoRoot.appendingPathComponent("formats/schemas") }
 
     /// Every `.json` document under a root, as (relative path, bytes), sorted by
