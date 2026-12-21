@@ -115,15 +115,16 @@ public struct PresentRecord: Equatable, Sendable {
     }
 }
 
-/// Spec 4 §13 as corrected 2026-12-15 and 2026-12-20 — "A display's record
-/// also carries how late after its vsync the sink's callback ran (the vsync a
-/// refresh before the one its drawable is shown at, since its link calls a
-/// refresh ahead; corrected 2026-12-20), how long the callback waited for a
-/// drawable (zero since that correction, its link handing it one, section
-/// 10), the vsyncs that passed with no callback since the one before, and the
-/// frames of the output it skipped (section 10)."
+/// Spec 4 §13 as corrected 2026-12-15, 2026-12-20 and 2026-12-21 — "A
+/// display's record also carries how late after its vsync the sink's callback
+/// ran (the vsync a refresh before the link's deadline, two before the one its
+/// drawable is shown at, since its link calls that far ahead; corrected
+/// 2026-12-20 and 2026-12-21), how long the callback waited for a drawable
+/// (zero since that correction, its link handing it one, section 10), the
+/// vsyncs that passed with no callback since the one before, and the frames of
+/// the output it skipped (section 10)."
 public struct DisplayRefresh: Equatable, Sendable {
-    /// The callback's start less the vsync a refresh before the one its drawable is shown at.
+    /// The callback's start less the vsync a refresh before the link's deadline.
     public var lateNs: Int64
     /// Zero since 2026-12-20, the link handing the sink its drawable; a record written before then carries the time
     /// the callback spent in `nextDrawable`.

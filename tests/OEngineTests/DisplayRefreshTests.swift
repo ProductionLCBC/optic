@@ -97,38 +97,44 @@ final class DisplayRefreshTests: XCTestCase {
         XCTAssertEqual(state.rePresented, 1)
     }
 
-    // MARK: - Spec 4 §10 as corrected 2026-12-19: two ticks behind the vsync it presents for
+    // MARK: - Spec 4 §10 as corrected 2026-12-19 and 2026-12-21: two ticks behind the link's deadline
 
     /// The race that decided 16.7 or 33.3 ms: the render thread publishes tick k a millisecond after vsync k, and the
-    /// sink's callback on the same vsync reads the ring before or after it. On the master's timeline both read the
-    /// same position at the vsync the refresh presents for, so both show the same frame, two ticks behind.
+    /// link's call on the same vsync reads the ring before or after it. On the master's timeline both read the same
+    /// position at the link's deadline, the next vsync, so both show the same frame, two ticks behind it, and the
+    /// drawable is shown at the vsync after the deadline (Spec 4 §10 as corrected 2026-12-21).
     func test_aDisplayShowsTheFrameTwoTicksBehindWhicheverSideOfTheRaceItsFirstRefreshFalls() {
         let tickNs: Int64 = 16_666_667
+        func vsyncNs(_ vsync: Int64) -> Int64 { 1_000_000_000 + vsync * tickNs }
         // The display link master: tick k's reference is the vsync after the one it is made on.
-        func reference(_ tick: Int64) -> Int64 { 1_000_000_000 + (tick + 1) * tickNs }
-        func master(newest: Int64, presentingFor vsync: Int64) -> Double {
-            DisplaySink.masterTick(atNs: 1_000_000_000 + vsync * tickNs, newestTick: newest, newestReferenceNs: reference(newest),
-                                   masterRate: FrameRate(num: 60))
+        func reference(_ tick: Int64) -> Int64 { vsyncNs(tick + 1) }
+        func master(newest: Int64, deadline vsync: Int64) -> Double {
+            DisplaySink.masterTick(atNs: vsyncNs(vsync), newestTick: newest, newestReferenceNs: reference(newest), masterRate: FrameRate(num: 60))
         }
         var masterFirst = running()
         var sinkFirst = running()
-        // The callback on vsync 10 presents for vsync 11; tick 10 is published (master first) or not yet (sink first).
-        XCTAssertEqual(master(newest: 10, presentingFor: 11), 10, accuracy: 1e-6)
-        XCTAssertEqual(master(newest: 9, presentingFor: 11), 10, accuracy: 1e-6)
-        XCTAssertEqual(masterFirst.refresh(newestPublished: 10, masterAtVsync: master(newest: 10, presentingFor: 11), isComplete: complete), .present(8))
-        XCTAssertEqual(sinkFirst.refresh(newestPublished: 9, masterAtVsync: master(newest: 9, presentingFor: 11), isComplete: complete), .present(8))
-        // And on from there, whichever way each vsync's race goes.
+        // The call on vsync 10 has its deadline at vsync 11; tick 10 is published (master first) or not yet (sink first).
+        XCTAssertEqual(master(newest: 10, deadline: 11), 10, accuracy: 1e-6)
+        XCTAssertEqual(master(newest: 9, deadline: 11), 10, accuracy: 1e-6)
+        XCTAssertEqual(masterFirst.refresh(newestPublished: 10, masterAtVsync: master(newest: 10, deadline: 11), isComplete: complete), .present(8))
+        XCTAssertEqual(sinkFirst.refresh(newestPublished: 9, masterAtVsync: master(newest: 9, deadline: 11), isComplete: complete), .present(8))
+        // And on from there, whichever way each vsync's race goes: the frame shown began two refreshes before the call.
         for vsync: Int64 in 11...40 {
             let newestA: Int64 = vsync % 3 == 0 ? vsync - 1 : vsync
             let newestB: Int64 = vsync % 2 == 0 ? vsync - 1 : vsync
-            XCTAssertEqual(masterFirst.refresh(newestPublished: newestA, masterAtVsync: master(newest: newestA, presentingFor: vsync + 1), isComplete: complete),
+            XCTAssertEqual(masterFirst.refresh(newestPublished: newestA, masterAtVsync: master(newest: newestA, deadline: vsync + 1), isComplete: complete),
                            .present(vsync - 2))
-            XCTAssertEqual(sinkFirst.refresh(newestPublished: newestB, masterAtVsync: master(newest: newestB, presentingFor: vsync + 1), isComplete: complete),
+            XCTAssertEqual(sinkFirst.refresh(newestPublished: newestB, masterAtVsync: master(newest: newestB, deadline: vsync + 1), isComplete: complete),
                            .present(vsync - 2))
         }
         XCTAssertEqual(masterFirst.rePresented + masterFirst.skipped + sinkFirst.rePresented + sinkFirst.skipped, 0)
-        // Present latency (Spec 4 §13): the vsync presented for less the frame's reference, 33.3 ms.
-        XCTAssertEqual(DisplaySink.presentLatency(targetNs: 1_000_000_000 + 41 * tickNs, referenceNs: reference(38)), 2 * tickNs)
+        // Present latency (Spec 4 §13): the vsync the drawable is shown at, a refresh after the deadline, less the
+        // frame's reference: the call on vsync 40 shows frame 38 at vsync 42, 50 ms.
+        XCTAssertEqual(DisplaySink.presentLatency(targetNs: vsyncNs(42), referenceNs: reference(38)), 3 * tickNs)
+        // Read at the vsync the drawable is shown at instead, the frame would be 39, begun a single refresh before the
+        // call: under load it is still on the GPU, as it was on Adam's screens on 2026-12-20.
+        var atShown = running()
+        XCTAssertEqual(atShown.refresh(newestPublished: 40, masterAtVsync: master(newest: 40, deadline: 42), isComplete: complete), .present(39))
     }
 
     /// A vsync timestamp's jitter, here up to a quarter of a tick either way, never moves the frame shown.
@@ -250,29 +256,44 @@ final class DisplayRefreshTests: XCTestCase {
         XCTAssertEqual(DisplaySink.callbackLateness(wakeNs: 999_000_000, vsyncNs: 1_000_000_000), 0, "never negative")
     }
 
-    /// Spec 4 §10 and §13 as corrected 2026-12-20 — the link calls a refresh before the vsync its drawable is shown
-    /// at, with that vsync's time: the callback's lateness is read from the vsync a refresh before, and a refresh
-    /// macOS had no drawable for is a gap of two refreshes between the vsyncs two calls' drawables are shown at.
-    func test_aLinksCallIsTimedFromTheVsyncItsDrawableIsShownAt() {
+    /// Spec 4 §10 and §13 as corrected 2026-12-20 and 2026-12-21 — the link calls two refreshes before the vsync its
+    /// drawable is shown at, with that vsync's time and its deadline, the vsync between (as the link did on Adam's
+    /// V247Y E: 0.67 ms after a vsync, its deadline the next, the drawable shown at the one after). The master is read
+    /// at the deadline; the call's lateness counts from the vsync a refresh before the deadline; a refresh macOS had
+    /// no drawable for is a gap of two refreshes between the vsyncs two calls' drawables are shown at; and a second
+    /// call for one vsync is marked, to do nothing.
+    func test_aLinksCallIsTimedFromItsDeadline() {
         let vsync: Int64 = 16_666_667
-        let shownAt: Int64 = 1_016_666_667
-        // The first call: nothing before it to count from; called 1.5 ms after the vsync a refresh before.
-        XCTAssertEqual(DisplaySink.linkCall(wakeNs: 1_001_500_000, presentationNs: shownAt, previousPresentationNs: 0, intervalNs: vsync),
-                       DisplaySink.LinkCall(lateNs: 1_500_000, missedVsyncs: 0))
+        let deadline: Int64 = 1_033_333_334
+        let shownAt = deadline + vsync
+        let wake: Int64 = 1_017_336_667   // 0.67 ms after the vsync before the deadline
+        // The first call: nothing before it to count from.
+        XCTAssertEqual(DisplaySink.linkCall(wakeNs: wake, deadlineNs: deadline, presentationNs: shownAt, previousPresentationNs: 0, intervalNs: vsync),
+                       DisplaySink.LinkCall(lateNs: 670_000, missedVsyncs: 0, sameVsync: false, masterAtNs: deadline))
         // On every refresh: no vsync passed without a call.
-        XCTAssertEqual(DisplaySink.linkCall(wakeNs: 1_017_000_000, presentationNs: shownAt + vsync, previousPresentationNs: shownAt, intervalNs: vsync),
-                       DisplaySink.LinkCall(lateNs: 333_333, missedVsyncs: 0))
+        XCTAssertEqual(DisplaySink.linkCall(wakeNs: wake + vsync, deadlineNs: deadline + vsync, presentationNs: shownAt + vsync,
+                                            previousPresentationNs: shownAt, intervalNs: vsync),
+                       DisplaySink.LinkCall(lateNs: 670_000, missedVsyncs: 0, sameVsync: false, masterAtNs: deadline + vsync))
         // macOS had no drawable for one refresh: the link didn't call for it, and the next call counts it.
-        XCTAssertEqual(DisplaySink.linkCall(wakeNs: 1_034_000_000, presentationNs: shownAt + 3 * vsync, previousPresentationNs: shownAt + vsync,
-                                            intervalNs: vsync).missedVsyncs, 1)
-        // Called ahead of the vsync before (the link's lead): never negative.
-        XCTAssertEqual(DisplaySink.linkCall(wakeNs: 999_000_000, presentationNs: shownAt, previousPresentationNs: 0, intervalNs: vsync).lateNs, 0)
+        XCTAssertEqual(DisplaySink.linkCall(wakeNs: wake + 3 * vsync, deadlineNs: deadline + 3 * vsync, presentationNs: shownAt + 3 * vsync,
+                                            previousPresentationNs: shownAt + vsync, intervalNs: vsync).missedVsyncs, 1)
+        // A second call for a vsync already handled, on its time or within its jitter.
+        XCTAssertTrue(DisplaySink.linkCall(wakeNs: wake + vsync, deadlineNs: deadline + vsync, presentationNs: shownAt + vsync,
+                                           previousPresentationNs: shownAt + vsync, intervalNs: vsync).sameVsync)
+        XCTAssertTrue(DisplaySink.linkCall(wakeNs: wake + vsync, deadlineNs: deadline + vsync, presentationNs: shownAt + vsync + 100_000,
+                                           previousPresentationNs: shownAt + vsync, intervalNs: vsync).sameVsync)
+        // Called ahead of the vsync before the deadline: never negative.
+        XCTAssertEqual(DisplaySink.linkCall(wakeNs: 1_016_000_000, deadlineNs: deadline, presentationNs: shownAt, previousPresentationNs: 0,
+                                            intervalNs: vsync).lateNs, 0)
         // Jitter in the vsync times is not a missed vsync.
-        XCTAssertEqual(DisplaySink.linkCall(wakeNs: 1_017_000_000, presentationNs: shownAt + vsync + 900_000, previousPresentationNs: shownAt,
-                                            intervalNs: vsync).missedVsyncs, 0)
-        // A time that isn't one (a device's number) counts nothing and is late by nothing.
-        XCTAssertEqual(DisplaySink.linkCall(wakeNs: 1_017_000_000, presentationNs: 0, previousPresentationNs: shownAt, intervalNs: vsync),
-                       DisplaySink.LinkCall(lateNs: 0, missedVsyncs: 0))
+        XCTAssertEqual(DisplaySink.linkCall(wakeNs: wake + vsync, deadlineNs: deadline + vsync, presentationNs: shownAt + vsync + 900_000,
+                                            previousPresentationNs: shownAt, intervalNs: vsync).missedVsyncs, 0)
+        // No deadline given: the vsync a refresh before the one the drawable is shown at stands for it.
+        XCTAssertEqual(DisplaySink.linkCall(wakeNs: wake, deadlineNs: 0, presentationNs: shownAt, previousPresentationNs: 0, intervalNs: vsync),
+                       DisplaySink.LinkCall(lateNs: 670_000, missedVsyncs: 0, sameVsync: false, masterAtNs: deadline))
+        // Times that aren't times (a device's numbers) count nothing, are late by nothing, and read no master.
+        XCTAssertEqual(DisplaySink.linkCall(wakeNs: wake, deadlineNs: 0, presentationNs: 0, previousPresentationNs: shownAt, intervalNs: vsync),
+                       DisplaySink.LinkCall(lateNs: 0, missedVsyncs: 0, sameVsync: false, masterAtNs: 0))
     }
 
     /// Spec 4 §10 as corrected 2026-12-20, checked where drawables are taken, since a display link needs a screen
