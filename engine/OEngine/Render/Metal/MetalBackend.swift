@@ -942,16 +942,20 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
     }
 
     /// Read a texture back into `frame`, reusing its pixel storage and the
-    /// `staging` buffer when the sizes still fit, so a caller that reads back
-    /// every second (the last-good copies, Spec 4 §12) allocates nothing after
-    /// its first pass. The spike's soak swung by 30 MB a second without this.
+    /// `staging` buffer whenever they are big enough, so a caller that reads
+    /// back every second (the last-good copies, Spec 4 §12) allocates nothing
+    /// after its first pass, nor when an output switches between stacks of two
+    /// sizes, once it has shown the larger. The spike's soak swung by 30 MB a
+    /// second without the first; the heavier show's kept 210 MB more for want
+    /// of the second.
     func readback(texture: MTLTexture, into frame: inout CapturedFrame, staging: inout MTLBuffer?) -> Bool {
         guard texture.pixelFormat == .rgba16Float else { return false }
         let width = texture.width
         let height = texture.height
         let bytesPerRow = width * 8
         let length = bytesPerRow * height
-        if staging == nil || staging?.length != length {
+        if (staging?.length ?? 0) < length {
+            staging = nil
             staging = device.makeBuffer(length: length, options: .storageModeShared)
         }
         guard let buffer = staging, let command = queue.makeCommandBuffer(), let blit = command.makeBlitCommandEncoder() else { return false }
@@ -964,9 +968,7 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
             log.error("readback of \(texture.label ?? "a texture") did not complete within the bound")
             return false
         }
-        if frame.width != width || frame.height != height {
-            frame = CapturedFrame(width: width, height: height)
-        }
+        if frame.width != width || frame.height != height { frame.resize(width: width, height: height) }
         let halves = buffer.contents().bindMemory(to: Float16.self, capacity: width * height * 4)
         frame.pixels.withUnsafeMutableBufferPointer { pixels in
             for i in 0..<(width * height) {

@@ -232,4 +232,38 @@ final class ReadbackReuseTests: XCTestCase {
         XCTAssertEqual(again.width, 64)
         XCTAssertEqual(again[10, 10].b, 0.6, accuracy: 0.002)
     }
+
+    /// Spec 4 §12 — "Each output keeps a CPU-side copy of a recent frame":
+    /// one, in memory it keeps. An output switched to a stack of another size
+    /// (§5) gives its copy that size; the copy takes it in the memory it
+    /// already has. Made again at each switch, a 1080 output's copy of the
+    /// confidence stack at 5K was 210 MB let go every time, which macOS stopped
+    /// taking back after the fourth, and §13's memory line failed on it in the
+    /// soak of 2026-12-21.
+    func test_aStackSwitchKeepsTheLastGoodCopysMemory() throws {
+        let metal = try MetalHarness.backend()
+        let large = metal.makeStill(MetalHarness.solid(width: 256, height: 128, LinearPixel(r: 0.8, g: 0.1, b: 0.3, a: 1)), label: "large")
+        let small = metal.makeStill(MetalHarness.solid(width: 64, height: 32, LinearPixel(r: 0.2, g: 0.4, b: 0.6, a: 1)), label: "small")
+        metal.refreshLastGood(output: 7, stack: large)
+        XCTAssertEqual(metal.lastGoodStagingBytes, 256 * 128 * 8)
+        for turn in 0..<3 {
+            metal.refreshLastGood(output: 7, stack: small)
+            try {
+                let copy = try XCTUnwrap(metal.lastGoodFrame(output: 7))
+                XCTAssertEqual([copy.width, copy.height, copy.pixels.count], [64, 32, 64 * 32], "the small stack's own frame, turn \(turn)")
+                XCTAssertEqual(copy[63, 31].b, 0.6, accuracy: 0.002)
+                XCTAssertEqual(copy[0, 0].r, 0.2, accuracy: 0.002)
+                XCTAssertGreaterThanOrEqual(copy.pixels.capacity, 256 * 128, "in the memory the large one had")
+            }()
+            XCTAssertEqual(metal.lastGoodStagingBytes, 256 * 128 * 8, "its staging buffer kept too")
+            metal.refreshLastGood(output: 7, stack: large)
+            try {
+                let copy = try XCTUnwrap(metal.lastGoodFrame(output: 7))
+                XCTAssertEqual([copy.width, copy.height, copy.pixels.count], [256, 128, 256 * 128], "and the large one's, turn \(turn)")
+                XCTAssertEqual(copy[255, 127].r, 0.8, accuracy: 0.002)
+                XCTAssertEqual(copy[0, 0].b, 0.3, accuracy: 0.002)
+            }()
+        }
+        XCTAssertEqual(metal.lastGoodStagingBuffers, 1)
+    }
 }

@@ -28,6 +28,26 @@ public struct CapturedFrame: Equatable, Sendable {
         get { pixels[y * width + x] }
         set { pixels[y * width + x] = newValue }
     }
+
+    /// The frame at another size, its pixels still to be written, in the
+    /// memory it has whenever that is enough: a frame whose size goes back and
+    /// forth (an output's last-good copy at a stack switch, Spec 4 §12)
+    /// allocates only for the largest it has been. A larger one lets its old
+    /// pixels go before it takes the new ones.
+    mutating func resize(width: Int, height: Int) {
+        let count = max(0, width) * max(0, height)
+        var kept: [LinearPixel] = []
+        swap(&kept, &pixels)
+        if count > kept.capacity {
+            kept = []
+            kept = Array(repeating: .transparent, count: count)
+        } else if count < kept.count {
+            kept.removeLast(kept.count - count)
+        } else {
+            kept.append(contentsOf: repeatElement(.transparent, count: count - kept.count))
+        }
+        self = CapturedFrame(width: max(0, width), height: max(0, height), pixels: kept)
+    }
 }
 
 /// Spec 4 §16 — "match stored PNGs within a tolerance": the worst and the mean
