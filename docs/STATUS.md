@@ -36,7 +36,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, given after he tried the lock by hand in the try-out app built from the branch, with the brief's readings as built; Spec 10 §3, §11 and §12 corrected on the branch before the code (9db1ec4), the bench-run gate lifted on `main` (2081a74); `area/lock` merged into `main` with `--no-ff` (f83da7b), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
 | 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-12-05 with the brief's recommended answers (the two missed targets accepted, the divider's left to Area 22, whose block now says so), after his try of the Release build; the fix from that try first (f8588d7: the strip moves at once when a taller tab comes in); Spec 10 §6, §18 and Spec 11 §13 corrected on the branch before the code (8845a02); `area/ui-performance` merged into `main` with `--no-ff` (622e5a0), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | in progress | Started 2026-12-13 on `area/output-performance`; stopped for review 2026-12-15 at 21d8655; resumed 2026-12-19 on Adam's pick of fixes 1 to 5, built with a tick's GPU time counted once (a299531). On his go the same day, the run on his screens (the branch showed every frame, `main` lost two) and the three-hour display-only soak, which failed its display and GPU lines: stopped again for his decision (Now, Decisions). |
+| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | brief waiting for approval | Its brief is the final message of its session (2026-12-22), the code on `area/output-performance` at a3d0163 with `scripts/ci-local.sh` and the branch's full hosted run green: the measuring, the six fixes he picked, the GPU judged by work done in time, the heavier show, and two memory fixes from its soak. The soak ran two hours, which he took in place of three, and stands on his answer of 2026-12-22 (Now). Nothing is on `main`. |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | merged | Adam's `approved` on 2026-12-06 with every recommended answer ("Rec all, approved"), after his look at the brief found the spacing sloppy and the spacing round answered it on the branch; Spec 10 §4 (the design reference, the spacing rule, the radio button, switch and overlay rows), §7, §15, §18 and Spec 11 §2, §9, §10, §13 corrected on the branch before the code (b1a0709, 73d8ecf, fec848a); `area/look` merged into `main` with `--no-ff` (4ee68d5), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-06 ("consider this overall approved"), given with one last change built first (G-72: the default's words alone, with no line), after his tries of the Release build at each round: the brief's (G-55 to G-61), round two (G-62 to G-66) and round three (G-67 to G-71); every Spec 11 correction went on the branch before its code (35aa591, 02aa1dd, 688b5ea, 1f3b5a3); `area/lanes` merged into `main` with `--no-ff` (cdbb662), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | merged | Adam's `approved` on 2026-12-06 ("Looks good, approved."), after his try of the branch with `main` (Area 23) merged into it on his word, with the brief's recommended answers: ⌘= beside ⌘+ for Larger Cues and Spec 10 §6's "+N" example quoting the app, on the branch first (8f8c036, ff6b958), the slider's 19.6 ms step accepted for now, the readings as built; every spec correction on the branch before its code (5c46eee, 1aecad5, 82f50b7, 8f8c036); `area/cue-tiles` merged into `main` with `--no-ff` (59c981a), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
@@ -50,91 +50,37 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Area 21, output performance and quality, stopped again: the soak failed** (2026-12-19)
-on `area/output-performance` at a299531, with a question for Adam (Decisions, first entry).
-On his go the same day ("You can do the display tests now"), the run on his screens: ten
-minutes of `main` and ten of the branch back to back on the V247Y E at 60 Hz, with his two
-4K videos, dissolves between them, his list 1 and a minute with every core loaded. The
-branch showed every frame, none twice, 33.3 ms behind every time, its callbacks never more
-than 0.2 ms late; `main` lost two frames in one skip mid-dissolve. The V247Y E has no 59.94
-Hz mode, so that run couldn't happen. Then, on his choice of three hours on both screens,
-the soak (13:33 to 16:33, `tests/soak/spike.json`, display only, no card): it held the late
-text, audio, memory and watchdog lines and failed two. The displays: the engine repeated
-and dropped nothing, but output 1 passed over 65 frames and output 2 over 52, each time
-with the frame before it held a refresh as macOS reported, so 131 and 104 frames held or
-lost against 36 allowed. Every one began the same way: the screen's callback waited a whole
-refresh for macOS to hand back a drawable and missed the next vsync. Output 1 passed over
-frames at the same rate in November's soaks of `main` (66 and 61 in three hours), which the
-display line has counted only since its correction of 2026-12-15; output 2's rose from 9 and
-11 to 52. ScreenConnect's ten-second screen captures, eight in the run, and a remote
-session from 16:23 cost frames at their start and end, about a fifth of the events. The
-GPU: p99 9.29 ms against 8.33; the ticks that draw the soak client's previews and its third
-stack, every other tick, take about 9 ms, and the stack passes and previews take about
-twice what they did in November's soaks. The soak's record and readers are in the
-worktree's `.build/area-output-scratch/soak-2026-12-19/`. The branch is pushed; nothing is
-on `main`. What follows is the stop before it.
+**Area 21, output performance and quality, its brief waiting for approval** (2026-12-22) on
+`area/output-performance` at a3d0163, `scripts/ci-local.sh` and the branch's full hosted run
+green on it; nothing is on `main`. The brief is the final message of its session. Its first
+two stops (2026-12-15 and 2026-12-19) are on this page as it stood at 0928c6d: the
+measuring, fixes 1 to 5, a tick's GPU time counted once, and the soak of 2026-12-19 that
+failed. Since then, each on Adam's answer. On 2026-12-20 `main` and the branch ran half an
+hour each on both screens and passed over frames at the same rate (10 and 3 on `main`, 11
+and 2 on the branch, once the windows were open), so fix 6 went in: a display takes its
+drawables from a `CAMetalDisplayLink` and never waits for one (10f6482, 673ce86), and reads
+its master at the link's deadline, 50 ms from tick to glass at 60 Hz (e8e0c11, 3269b6c). On
+2026-12-21 the GPU came to be judged by whether each tick's work is done in time, never by
+its busy time, since this iMac's GPU slows its own clock when it isn't busy (82f7cb6,
+85c97b8, 584ac8b); previews and channel pictures read their pixels in pairs (048689a); and
+the soak got a heavier show, five layers on the main stack and three on the confidence over
+clips at a real service's sizes (`tests/soak/heavy.json`, `tests/fixtures/heavy/`, c9d8892).
 
-**Area 21, output performance and quality, the five fixes built and the GPU time
-corrected** (2026-12-19) on `area/output-performance` at a299531, headless, on Adam's pick
-of fixes 1 to 5 from the first stop's list and his answer at the second stop the same day
-(Decisions, first entry): Spec 4 §13 corrected (c297e5c), then a tick's GPU time counting
-each moment once (a299531), proven by a light stack pass queued behind a heavy channel pass
-measuring less than it, where it had measured more. `scripts/ci-local.sh` (3,269 tests) and
-the branch's full hosted run are green on a299531, and the benchmark run on that code gives
-the figures below (p99 4.5 ms per tick in steady playback, 6.8 through dissolves, the
-highest tick 7.9). Waiting for the window he sets aside after Christmas: the run on the
-V247Y E, at 60 Hz and then at 59.94 with output 1 at 59.94, and the soak; the brief follows
-them. The rest of this paragraph is the second stop as it was put to him. Spec 4
-§2, §3, §7, §10, §13 and §16 were corrected on the branch before the code (7060e8b), and
-each fix came with its tests: the display sinks' and the display link's threads run
-real-time (b232276); a display shows, always, the frame two master ticks before the vsync
-it presents for (33.3 ms at 60 Hz), the frames ring marking each slot so that a frame the
-render thread has begun to rewrite reads as gone (175aafc); the black box records
-`videoNew`, the channels that showed a new video frame each tick (04fd9b2); a channel pass
-draws nothing where it would draw the same picture again, proven bit for bit over a
-scripted show with the skip on and off (2b8cfc1); a source drawn at less than two-thirds of
-its size is sampled with a grid of taps, three by three for his videos at 1080, with a new
-golden (e55d6ad); and the benchmark counts the passes it draws (8d1e1a2).
-`scripts/ci-local.sh` (3,263 tests) and the branch's full hosted run are green on e55d6ad.
-The benchmark on his two videos, Release, raised the question: the engine adds up the GPU
-times of a tick's three command buffers (channels, stacks, sinks), but the GPU starts the
-three together and each waits for the one before, so the same milliseconds count two and
-three times (a scratch probe: a pass taking 0.19 ms alone measured 1.84 ms queued behind a
-1.70 ms one). Measured that way the fixes read 9.6 to 15.0 ms at p99 and would fail the
-soak's 8.3 ms line. With each buffer timed from where the one before ended, the p99 per
-tick goes from 2.9 ms without the taps and the skip to 4.5 ms with them in steady playback,
-and from 3.3 to 6.8 ms through a dissolve between his two videos: the taps cost about 1.5
-ms for each 4K picture drawn, and the skip saves the channel pass on every other tick of a
-29.97 video. The 2026-12-15 figures below were overstated the same way. The readings made
-while building go in the brief. The branch is pushed; nothing is on `main`. What follows is
-the stop that led there.
-
-**Area 21, output performance and quality, stopped for review** (2026-12-15) on
-`area/output-performance` at 21d8655, with the numbers and a ranked list of causes and fixes
-for Adam to pick from (Decisions). His answers of 2026-12-13: stutter, judder and latency on
-the V247Y E, with his large videos with sound (4032×2352 and 3696×2184 at 29.97), in steady
-playback and while working in the app; no runs on the screens this week, given Christmas,
-and the code looked into for optimizations meanwhile. On his answers to the plan
-(2026-12-15) Spec 4 §6, §10, §12, §13, §15 and §16 and Spec 9 §2 were corrected on the
-branch before the code (acca44e), and the engine now records a display's lost frames
-(98ee7ff): `videoRepeat` counts only a late video frame; a display's refresh records how
-late its callback woke, how long it waited for a drawable, the vsyncs it missed and the
-frames it passed over; macOS's report of when each drawable reached the screen is kept; the
-soak judges a display's frames held or lost. A headless benchmark plays his two videos in
-place, alone, with lyrics, with dissolves and with an app attached (21d8655, `O_BENCH=1`).
-What it all shows: the engine is light at 1080p60 (GPU p99 4.9 to 7.0 ms against the 8 ms
-budget, the control thread about 1 ms, no late frame, the decoder four or five frames
-ahead); his runs' master ticks are exactly one refresh apart (60.000 Hz), yet the display
-passed over 166 frames in 45 minutes on 2026-11-30 and 4,102 in 8 minutes just after a wake
-on 2026-12-06, so frames are lost at the display's own refresh; the display's thread and the
-master clock's run at user-interactive, and with every core busy such a thread woke up to
-14.8 ms late (8.7 ms at p99), where a real-time one woke within 0.01 ms; his 29.97 video kept
-an even two refreshes a frame on 98.8% of frames, with the third refresh about every 16.7 s
-that 29.97 on a 60 Hz screen makes; a 4K picture is sampled down to 1080 with one bilinear
-tap, which shimmers; and whether the display runs one frame behind the master or two is
-decided by a race at its first refresh. `scripts/ci-local.sh` (3,238 tests) and the
-branch's full hosted run are green on 21d8655. The scratch (black box readers, the wake
-probe, benchmark logs) is in the worktree's `.build/area-output-scratch/`.
+The soak of the heavier show ran on both screens on 2026-12-21, from 12:18 to 14:22, when
+the Mac was needed and restarted; Adam took the two hours as enough. The GPU was never two
+ticks behind, and there was no audio underrun, no late text after the first minute and no
+watchdog event. Two lines failed. Output 1 lost 68 frames and output 2 lost 96 against 24
+allowed: 43 and 65 in the last minute as the Mac was taken back, 16 and 14 as
+ScreenConnect's ten-second screen captures started and stopped (four of the six confirmed in
+the system log, the first two by the same pattern), 9 and 8 as the windows opened, and none
+and 9 otherwise. The memory it judges rose from 977 to 1515 MB after minute ten and was flat
+from minute 50, for two causes `main` has as well: every load of a still left its decoded
+copy in CoreGraphics' cache, the last 32 of each size, and a stack switch remade an output's
+last-good copy at the other stack's size. On his answer ("Fix both, then the brief") both
+are fixed, tests first (47e4c1b, a3d0163), and this run stands as the soak. The heavier
+show, headless, now holds 511 to 525 MB over four passes where it had climbed from 522 to
+622; the fixes have not been soaked on the screens. The records and their readers are in the
+worktree's `.build/area-output-scratch/`.
 
 **A docs session, 2026-12-19: the GitHub page cleaned up** (3cca765, pushed on Adam's
 word). He asked for the page to read as someone landing on it would want, with no internal
@@ -394,7 +340,13 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-None. The cue size session's brief (the final message of its session, 2026-12-13) was
+**Area 21's** (the final message of its session, 2026-12-22), the code on
+`area/output-performance` at a3d0163. It asks for his `approved` and for: its readings,
+G-221 to G-240, the first rows of the table below (recommended: as built); and the last-good
+copies nothing reads, found and left (Spec corrections proposed; recommended: a later engine
+session).
+
+The cue size session's brief (the final message of its session, 2026-12-13) was
 answered "Looks good, approved." after Adam's try of its Release build: approved as built,
 with the recommended answer to each of its five readings, which follow under Spec
 interpretations, and the divider's slower drag (34.8 ms a step against 13.4) accepted as it
@@ -431,70 +383,11 @@ fix's on 2026-11-30.
 
 ### Decisions
 
-- **Area 21's soak** (its second stop of 2026-12-19, Now): failed its display and GPU
-  lines; asked what comes next. Recommended: `main` and the branch back to back on both
-  screens with the soak's own scenario, half an hour each, to learn whether output 2's lost
-  frames and the doubled GPU time come from the branch; then fix 6 (a display that never
-  waits for a drawable, `CAMetalDisplayLink`), its Spec 4 §10 correction first, since a
-  whole refresh's wait for a drawable began every lost frame; then the three-hour soak
-  again. Alternatives: fix 6 and the soak without the comparison; or the brief now, with
-  this soak as it stands.
-
-- **Area 21's GPU time** (its stop of 2026-12-19, Now): answered the same day, "Correct
-  §13", built on the branch (c297e5c, a299531). As it was put to him, to settle before the
-  run on the screens, since the soak judges it. Spec 4 §13 records a tick's GPU time "from
-  command-buffer timestamps (channel, stack and sink buffers separately)", and the engine
-  adds the three spans, which overlap: the GPU starts the buffers together and each waits
-  for the textures of the one before. Recommended: a §13 correction, each buffer timed from
-  the later of its own start and the end of the tick's buffers before it, their sum the
-  tick's GPU time, so the black box, the `metrics` topic's p99 and the soak's 8.3 ms line
-  measure what the GPU spent; older black boxes keep the sums they were written with.
-  Alternative: keep the sum, and the soak fails the fixes on time counted twice. Measured
-  both ways (Release, his two videos, ms per tick at p99):
-
-  | Scene | Without the taps and the skip | With them | With them, summed as now |
-  | --- | --- | --- | --- |
-  | His video looping | 2.9 | 4.5 | 9.6 |
-  | The same with lyrics | 2.9 | 4.5 | 10.5 |
-  | Dissolves between his two videos | 3.3 | 6.8 | 15.0 |
-  | With the app attached | 5.1 | 6.6 | 12.7 |
-
-  Beside it, for the brief: the taps cost about 1.5 ms of GPU for each 4K picture drawn at
-  1080, two at once in a dissolve, within the budget on this iMac headless; the screen run
-  will show the margin with the display's own encode. Should it be too little, chroma could
-  take one tap (its plane is half the size, so it is barely drawn smaller), a §7 correction.
-
-- **Area 21's fixes** (its stop of 2026-12-15, Now): answered 2026-12-19, fixes 1 to 5,
-  all built on the branch the same day (b232276, 175aafc, 04fd9b2, 2b8cfc1, e55d6ad); their
-  spec sentences went on the branch first (7060e8b). The list as it was put to him, ranked
-  by the evidence:
-  1. *Real-time priority for the display's thread and the master clock's.* Spec 4 §3's
-     table has no row for either; each would get one, real-time like the render thread.
-     Small. For the frames lost while the Mac is busy (the wake probe).
-  2. *The display's frame worked out from the master's timeline,* always the same number
-     of frames behind: two (33.3 ms, recommended) or one (16.7 ms less latency, but the GPU
-     must finish within one refresh, which it did headless and not in the run after the
-     wake, at 20 ms p99). Spec 4 §10's latch, decided now by a race at the first refresh.
-  3. *A filtered downscale:* a video more than about one and a half times its channel's
-     size sampled with a filter as wide as its footprint, so 4K motion graphics at 1080
-     stop shimmering. Spec 4 §7, stage 1; new golden images.
-  4. *No channel pass where it would draw the same picture again* (the same video frame,
-     no transition, the same grade): every other tick for 29.97 on a 60 Hz output, about
-     0.4 ms of GPU a tick, which pays for 3. Spec 4 §2, "Render only what is due"; proven
-     by the channel texture matching, bit for bit, with the skip on and off over a scripted
-     show.
-  5. *A record, each tick, of the channels that showed a new video frame* (Spec 4 §13), so
-     cadence and a Go's first new frame read straight from the black box, now that
-     `videoRepeat` counts only late frames.
-  6. *A display that never waits for a drawable:* `CAMetalDisplayLink` (macOS 14) hands
-     each refresh a drawable with its deadline, where the callback can now wait up to a
-     second for one, though §10 says it skips. Larger; recommended after the screen run
-     shows whether drawable waits happen.
-  Recommended: 1 to 5 now, headless; 6 after the screen run. Beside them, for the screen
-  run: the V247Y E at 59.94 Hz (a macOS Displays setting, if the screen offers it) with
-  output 1 at 59.94, so a 29.97 video shows every frame for exactly two refreshes. The
-  screen run itself, the soak Area 17 owes with it, waits for the window he sets aside
-  after Christmas.
+- **ScreenConnect on a Mac running a service.** It captures this Mac's screen for ten
+  seconds about every twenty minutes, day and night, and in Area 21's soak of 2026-12-21
+  each capture's start and stop cost a screen up to four frames (its soak of 2026-12-19 lost
+  frames to them too). Recommended: quit it on the show Mac for services, a line for the
+  pilot's setup notes. Alternative: leave it, and lose a frame or two each time.
 
 - **Output 2's watchdog lines** (Adam's try of the A/V clock fix, 2026-11-30, no card in
   the machine): the external screen presenting nothing for 41 to 49 ms, about a dozen
@@ -502,14 +395,17 @@ fix's on 2026-11-30.
   has counted a few of. Area 7's one-hour run counted none and its ten minutes at 2160p30
   one. His second screen's repeats beside the card, which he chose to have traced with
   them, were the display waiting on the card's 4K encode, fixed with Area 7 (38d97d9).
-  Area 21's block names them among what is known when it measures the outputs.
+  Area 21's fix 6 ends the whole-refresh waits it found behind lost frames, and its soak of
+  2026-12-21 counted no watchdog event in two hours on both screens; it leaves with Area
+  21's `approved`.
 
 - **The soak Area 17 owes.** It touched the frame path (the encode pass, the sinks, the
   frame plan), so the definition of done wants a green soak; Adam delayed it to a graphics
   fix session he is planning and had the merge not wait for it (2026-11-29). Area 21's
   block, added 2026-12-02, makes its first measuring run that soak. It ran on his word on
-  2026-12-19, on Area 21's branch, which carries all of `main`, and failed its display and
-  GPU lines (Now). Area 18 is off the frame path and owes none.
+  Area 21's branch, which carries all of `main`: on 2026-12-19, failing its display and GPU
+  lines, and on 2026-12-21, the two hours he took as the soak (Now); it leaves with Area
+  21's `approved`. Area 18 is off the frame path and owes none.
 
 - **Where the mockups of Areas 22 to 26 are kept.** Their blocks put each mockup in the
   main checkout's `nimbalyst-local/mockups/`, which git doesn't track, while Spec 11 §14
@@ -576,7 +472,9 @@ fix's on 2026-11-30.
   the purgeable category by call stack), in a window Adam sets aside. The display-only soak
   of 2026-11-16 showed it capping on this Mac: it grew from 23 MB to 57 MB over the first
   hour and a half and stood at 57 MB for the rest. So no attended run is wanted unless the
-  bench record differs. The quick external check stays on `main`:
+  bench record differs. The heavier show's soak of 2026-12-21 did differ, growing to 764 MB
+  before it capped, and the cause was found without one: decoded copies of stills, fixed on
+  Area 21's branch (47e4c1b). The quick external check stays on `main`:
   `scripts/soak-memory-sample.sh`, with `--minutes 1 --at "0.25 0.75"` for a smoke run.
 
 ### Housekeeping
@@ -829,8 +727,10 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
+Area 21's wait for its `approved`: they are the first rows below, numbered G-221 to G-240
+here only. His answers at its stops are in the specs' text on its branch.
 The cue size session's (2026-12-13, `tweak/cue-columns`) were answered with its `approved`
-the same day, as built, with the brief's recommended answers; they are the first rows below,
+the same day, as built, with the brief's recommended answers; they follow,
 numbered G-216 to G-220 here only, beside Spec 11 §14's G-215, which holds his answer.
 Area 29's, made while building after its stop 1 and in its round 2 after Adam's try, were
 answered with its `approved` on 2026-12-13, as built, with the brief's recommended answers;
@@ -889,6 +789,26 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 4 §13 as corrected 2026-12-15, a display's record (G-221) | What a display's record carries beside the sink's own refresh | macOS's report of when each drawable reached the screen too: one later than the one before counts shown late, one that never arrived never shown, kept as they happen and judged in the display line (Area 21, its brief of 2026-12-22) | The sink's refresh record alone, blind to a frame lost after it left the engine |
+| Spec 4 §13 and §15, a window's first frames (G-222) | Whether what macOS reports as a window opens counts | Counted like any others: the frames a new window's first second costs, 9 and 8 in the soak of 2026-12-21, count toward its allowance (Area 21, its brief of 2026-12-22) | Leave out the first second after a sink starts or resumes |
+| Spec 4 §10 as corrected 2026-12-19, the frames ring (G-223) | Whether a display reading frames ticks behind needs a deeper ring | Three frames as before, each slot marked before it is rewritten, so a read that overlaps a rewrite takes the frame as gone, a repeat; the sink's encode must finish within about a tick before its slot comes round (Area 21, its brief of 2026-12-22) | A ring of four: one more stack texture per output (about 16 MB at 1080) for a tick more margin |
+| Spec 4 §10 as corrected 2026-12-19, no reference time (G-224) | Where the master stands when a frame carries no reference | The newest frame stands for the master's place, as a display-link master's does; every clock gives a reference, so only frames made by hand in tests take it (Area 21, its brief of 2026-12-22) | The old latch, one behind, until a reference arrives |
+| Spec 4 §7 as corrected 2026-12-19, the grid of taps (G-225) | How many taps, from what, and under pressure | Per axis from that axis's own ratio, rounded up, at most eight; exactly two-thirds one tap; from the bound texture's own size, so a blurred source's half-size scratch takes one; kept under GPU pressure, §12 dropping only blur and mips (Area 21, its brief of 2026-12-22) | One count for both axes, or the taps dropped under pressure |
+| Spec 4 §7, the color plane (G-226) | Whether a video's color plane takes the taps | The same taps as its brightness plane, each tap converted to linear light whole (Area 21, its brief of 2026-12-22) | Color at one tap, about half the cost, kept in reserve as a §7 correction |
+| Spec 4 §2 as corrected 2026-12-19, an unchanged picture (G-227) | What makes a channel's picture the same as last drawn | The same decoded frame of the same video, into the same texture, under the same grade, size, mips and pressure, no transition running, the last draw finished without an error; anything else draws, a still included (Area 21, its brief of 2026-12-22) | A hash of the channel's whole plan entry, broader and costlier every tick |
+| Spec 4 §13 as corrected 2026-12-19, `videoNew` (G-228) | What `videoNew` marks | Per channel, only on a tick that picked a newly decoded frame, never for a still; a channel mid-dissolve reads new when either clip does (Area 21, its brief of 2026-12-22) | Per decoder, a wider record |
+| Spec 4 §3 as corrected 2026-12-19, the real-time numbers (G-229) | The time-constraint policy's period for the clock and display threads | The screen's refresh as the period, a quarter of it to compute and half as the constraint, as the render thread has with the tick (Area 21, its brief of 2026-12-22) | The tick's period for them too, wrong on a screen faster than the tick |
+| Spec 4 §10 as corrected 2026-12-20, the link's rate (G-230) | The rate a display's link runs at | The screen's current mode's rate (59.94 when it runs at 59.94), else the fastest macOS reports for it (the iMac's own screen reports no mode rate), else 60 (Area 21, its brief of 2026-12-22) | The link's own default range, which macOS may lower on a screen that varies its rate |
+| Spec 4 §10 and §13 as corrected 2026-12-21, one call's vsync (G-231) | When a link call is for a vsync already presented, and how missed vsyncs are counted | A drawable shown within half a refresh of the previous call's is for the same vsync and does nothing; the vsyncs with no call come from the gap between two calls' shown vsyncs; a call with no deadline takes the vsync a refresh before the shown one (Area 21, its brief of 2026-12-22) | Count the link's calls against a clock of the engine's own, which drifts from the screen's |
+| Spec 4 §13 as corrected 2026-12-21, behind and done (G-232) | How "how far behind the GPU was" and "when it had done the tick before" are read | At the tick's start, without waiting: the previous tick's buffers not yet reported complete is one behind, the tick before that too two or more; by the completion report, which comes a moment after the GPU's end, so a tick that ended just before counts behind; done is that tick's last buffer's end from its start, recorded only when it was done (Area 21, its brief of 2026-12-22) | End times compared with tick starts after the fact, exact but too late to shed work for the tick |
+| Spec 4 §4 step 5 as corrected 2026-12-21, the pressure other threads read (G-233) | How long the thumbnail job, the media worker and the API's previews wait or skip | While the last tick started with the GPU behind and the GPU still runs that tick's work; once it has done it they go on with no tick since, as the next tick would decide (Area 21, its brief of 2026-12-22) | Until the next tick, which never comes when the ticks stop (a harness, an engine stopping), or a timeout |
+| Spec 4 §16 as corrected 2026-12-21, what reads in pairs (G-234) | Which passes read their source pixels in pairs | Previews and channel pictures, which read finished pictures in linear light; a video's taps still read one sample each, each converted to linear light on its own (Area 21, its brief of 2026-12-22) | Pairs for the video's taps too, half their cost, averaging encoded values first (darker at high contrast) |
+| Spec 4 §13 as corrected 2026-12-21, the lower third (G-235) | How the heavier show's lower third, text on a bar, is drawn | One still of words on a bar (`stills/lower-third.png`), written up and cleared by cue with a half-second dissolve: a preset's boxes have no fill behind live text, and a bar on its own layer would make six (Area 21, its brief of 2026-12-22) | A bar still and a text box on two channels |
+| Spec 4 §13 as corrected 2026-12-21, the clips' bit rates (G-236) | How the heavier show's synthetic clips stand for real media | Grain over the bars, 10 Mb/s for 1080 HEVC and 40 for 2160, ProRes 422 at its own rate; without grain the 4K clip compressed to about 1 Mb/s and the decoders idled (Area 21, its brief of 2026-12-22) | Flat bars at the encoder's defaults, as the spike's clips are |
+| Spec 4 §13 as corrected 2026-12-21, the notes (G-237) | How the confidence stack shows the cue's notes | A channel of their own whose preset draws a static `[Cue Note]` box; every cue has a note (Area 21, its brief of 2026-12-22) | The notes in the lyrics' preset, one layer fewer |
+| Spec 4 §15, the soak script's roots (G-238) | Which roots `scripts/soak.sh` runs a scenario on, and where it writes media | The fixture roots named for the scenario (`heavy.json` on `tests/fixtures/heavy/`, others on the spike's), writing fixture media only into the repository's own fixture libraries (Area 21, its brief of 2026-12-22) | Always the spike's roots unless told |
+| Spec 4 §6, a still's memory (G-239) | How a still becomes the channel's pixels, and what is left behind | Converted by vImage at its own size, nothing kept, the picture as it was: colors outside sRGB held at its edge, within one step of a half float for Adobe RGB. A still over the channel's size is still drawn smaller by CoreGraphics, which keeps the last 32 of those (Area 21, its brief of 2026-12-22) | Every still drawn as before, up to half a gigabyte kept for each size, or every still through vImage with its own scaler, a slightly different picture when scaled |
+| Spec 4 §12, a last-good copy's memory (G-240) | What an output's CPU copy does when a stack switch changes its size | It takes the new size in the memory it has, so it holds as much as the largest stack the output has shown (258 MB for a 5K stack) (Area 21, its brief of 2026-12-22) | Let go at each switch, which macOS stopped taking back after the fourth, or copied at the output's own size, a scaling step more |
 | Spec 10 §6 as corrected 2026-12-13, the number at first (G-216) | How many a row at first, now that the size is a number | Four a row: 184 points at 1440 by 900, the width nearest the old 212 (the cue size session, approved as built 2026-12-13) | Three a row, as many as 212 points showed at 1440 by 900, at 249 |
 | Spec 10 §4 as corrected 2026-12-13, the slider's marks (G-217) | How the marks look and where they stand | 2 points wide and 4 high, 2 under the track, in the faint text color, each under the head's middle at its number, a half head in from the slider's sides (the cue size session, approved as built 2026-12-13) | AppKit's own tick marks, in the system's gray at the bar's ends, a half head off where the head stops |
 | Spec 10 §6 as corrected 2026-12-13, a pinch (G-218) | How far a pinch moves the number | One number for each quarter it opens or closes, its travel counted from the gesture's start (the cue size session, approved as built 2026-12-13) | A fifth, nearer the old Smaller Cues step |
@@ -1038,6 +958,22 @@ on 2026-11-03, and Area 4's in 7032182.
 
 ### Spec corrections proposed
 
+Area 21's corrections are on its branch, each made before the code it governs, on Adam's
+answers: Spec 4 §6, §10, §12, §13, §15 and §16 with Spec 9 §2 (acca44e); §2, §3, §7, §10,
+§13 and §16 for fixes 1 to 5 (7060e8b) and §13's GPU time counted once (c297e5c); §10, §13
+and §16 for a display that never waits (10f6482), then its frame read at the link's deadline
+(e8e0c11), with §2 and §16 brought level (e3eb86a); and §2, §4, §12, §13, §15 and §16 with
+Spec 10 §18 for the GPU judged by work done in time and the heavier show (82f7cb6). The two
+memory fixes left the spec's words standing.
+
+Found by Area 21 (2026-12-22), not fixed there:
+
+- Spec 4 §12 has a GPU failure hold every sink's last frame "from CPU copies kept for this
+  purpose". The engine keeps the copies, and nothing reads them: a failed command buffer
+  leaves the GPU's textures whole, so the sinks hold their last frame from those. The fix:
+  say so in §12 and drop the copies (47 MB for a 1080 output, 258 MB once it has shown a 5K
+  stack), or put them on the screens when the GPU itself is lost.
+
 Area 7's correction was made on its branch before the code, on Adam's answer to its plan
 (2026-11-22) and is on `main` with its merge: Spec 4 §15, the bench's 6G card with stack 1
 on the DeckLink at 1080p60 in place of the wall's display. Its other readings left the
@@ -1160,49 +1096,11 @@ Found while planning Area 24 (2026-12-06), not fixed there:
 
 ## Next
 
-**Area 21, output performance and quality** (branch `area/output-performance`), in its own
-Nimbalyst worktree session: the one v1 area not yet merged, engine only, in progress, its
-session stopped on the soak's result for Adam's decision (Now, Decisions). It runs on the
-bench Mac in windows Adam sets aside, and nothing in it runs unattended. Its prompt,
-verbatim from `docs/build-order.md`:
+**Area 21's merge**, on Adam's `approved` in its own session, whose brief waits (Briefs
+waiting for approval). It is the one v1 area not yet merged, and none comes after it, so no
+prompt follows here; its own is in `docs/build-order.md`.
 
-```
-Read docs/STATUS.md, then CLAUDE.md. Work on exactly one area from
-docs/build-order.md, named below. Set its task in the Build tracker to "in
-progress". Read its spec in full and only the sections of other specs you need.
-Propose a plan before writing code and wait for my OK. Then tests first, then the
-implementation, in small commits that name the spec section. Every public function
-gets a doc comment quoting the spec section it implements. When the spec is silent
-or ambiguous, ask me before guessing. When scripts/ci-local.sh and the branch's full
-hosted run (gh workflow run ci.yml --ref <branch>) are green, run /wrap-up, which
-commits the CHANGELOG.md line, the area's "in review" status and docs/STATUS.md on
-main and leaves the code on the branch, then end with the brief as your final
-message under the four headings in CLAUDE.md. Then stop. Merge only when I write
-"approved".
-```
-
-```
-Area: 21, output performance and quality. Spec: docs/specs/4-render-pipeline.md, with
-§1's five guarantees and §3's thread rules unchanged, §2 for pacing, §12 for failures and
-§13 for the measurement, and §15 and §16 for the soak and the capture rig. From Adam's
-tries of 2026-11-30: "output could def be better". Start by asking Adam what he sees and
-where: stutter or repeats, tearing, softness or scaling, color, text, latency; on which
-output, at which format, with which media. Then measure before changing anything: the
-soak on the bench Mac with its metrics and, on the card's loop, capture
-(scripts/soak.sh tests/soak/spike.json --machine <bench root> --capture --no-lan, the
-root from scripts/bench-machine.py), and a short run with his own media. That run is also
-the soak Area 17 owes (docs/STATUS.md, Decisions). Known already: at 2160p30 this iMac is
-over the GPU budget; a display beside the card re-presents at the card's drift, about
-once in three minutes, accepted with Area 7; on 2026-11-30, with no card in the machine,
-output 2 showed watchdog lines of 41 to 49 ms about a dozen times in forty-five minutes.
-Stop for review with the numbers and a ranked list of causes and fixes; Adam picks which
-go in. Then each fix tests first, with golden images where a render changes, and a green
-soak before the brief. It runs on the bench Mac in windows Adam sets aside, independent of
-the app areas. Nothing here runs unattended. Nothing in app/.
-```
-
-**Beside it:** Areas 22 to 29 have merged, so Area 21 is the one v1 area not yet merged.
-Besides the areas, each on Adam's word:
+**Beside it**, each on Adam's word:
 
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
   the system's accessibility audit, with Area 17's panels and Area 18's Forgot Passcode….
