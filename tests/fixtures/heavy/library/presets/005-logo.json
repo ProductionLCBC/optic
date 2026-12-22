@@ -1,0 +1,25 @@
+{
+  "app": "0.1.0",
+  "builtIn": false,
+  "kind": "preset",
+  "label": "Logo",
+  "layouts": {
+    "*": {
+      "boxes": [
+        {
+          "binding": { "kind": "pixels" },
+          "fallback": false,
+          "fit": "fit",
+          "frame": { "h": 0.15, "w": 0.085, "x": 0.885, "y": 0.045 },
+          "grade": null,
+          "offset": 0,
+          "transition": null
+        }
+      ],
+      "mask": null
+    }
+  },
+  "number": 5,
+  "schema": 1,
+  "uuid": "c0de0000-0000-4000-8000-000000000005"
+}

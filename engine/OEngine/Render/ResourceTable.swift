@@ -21,6 +21,10 @@ public final class ResourceTable: @unchecked Sendable {
     public let capacity: Int
     private let objects: UnsafeMutablePointer<AnyObject?>
     private let descriptors: UnsafeMutablePointer<TextureDescriptor?>
+    /// Spec 4 §2 as corrected 2026-12-19 — each allocation's serial, so a channel pass knows its texture is "the
+    /// same texture" it last drew into, not a new one under a handle handed out again.
+    private let serials: UnsafeMutablePointer<UInt64>
+    private var nextSerial: UInt64 = 1
     private let lock = NSLock()
     /// The free handles in the order they are handed out, from `nextFree` on.
     private var free: [Int32]
@@ -38,6 +42,8 @@ public final class ResourceTable: @unchecked Sendable {
         objects.initialize(repeating: nil, count: self.capacity)
         descriptors = UnsafeMutablePointer<TextureDescriptor?>.allocate(capacity: self.capacity)
         descriptors.initialize(repeating: nil, count: self.capacity)
+        serials = UnsafeMutablePointer<UInt64>.allocate(capacity: self.capacity)
+        serials.initialize(repeating: 0, count: self.capacity)
         free = Array(0..<Int32(self.capacity))
     }
 
@@ -46,6 +52,8 @@ public final class ResourceTable: @unchecked Sendable {
         objects.deallocate()
         descriptors.deinitialize(count: capacity)
         descriptors.deallocate()
+        serials.deinitialize(count: capacity)
+        serials.deallocate()
     }
 
     /// Control side: hand out a handle for `object`. `.none` when the table is full.
@@ -62,6 +70,8 @@ public final class ResourceTable: @unchecked Sendable {
         }
         objects[Int(index)] = object
         descriptors[Int(index)] = descriptor
+        serials[Int(index)] = nextSerial
+        nextSerial += 1
         allocatedCount.add(1, ordering: .relaxed)
         allocatedByteCount.add(descriptor.bytes, ordering: .relaxed)
         return TextureHandle(rawValue: index)
@@ -71,6 +81,15 @@ public final class ResourceTable: @unchecked Sendable {
     public func object(_ handle: TextureHandle) -> AnyObject? {
         guard handle.rawValue >= 0, Int(handle.rawValue) < capacity else { return nil }
         return objects[Int(handle.rawValue)]
+    }
+
+    /// Render thread: the serial of the allocation behind a handle, an array
+    /// read; zero for no handle. A plan names only live handles, and a handle
+    /// is freed only after the render thread has taken a plan built after its
+    /// release, so the serial a plan's handle reads is its own allocation's.
+    public func serial(_ handle: TextureHandle) -> UInt64 {
+        guard handle.rawValue >= 0, Int(handle.rawValue) < capacity else { return 0 }
+        return serials[Int(handle.rawValue)]
     }
 
     public func descriptor(_ handle: TextureHandle) -> TextureDescriptor? {

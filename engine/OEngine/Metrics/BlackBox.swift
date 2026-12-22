@@ -67,9 +67,22 @@ public final class BlackBox: @unchecked Sendable {
             ("videoRepeat", "[" + record.videoRepeat.map(String.init).joined(separator: ",") + "]"),
         ]
         if record.gpuFailed { fields.append(("gpuFailed", "true")) }
+        // Spec 4 §13 as corrected 2026-12-21 — how far behind the GPU was, only when it was, and when it had done the
+        // tick before, only when it had, so "records written before read as none behind".
+        if record.gpuBehind > 0 { fields.append(("gpuBehind", String(record.gpuBehind))) }
+        if record.gpuDoneNs > 0 { fields.append(("gpuDoneNs", String(record.gpuDoneNs))) }
+        // Spec 4 §13 as corrected 2026-12-19 — `videoNew`, only on a tick that picked a new frame, so a tick with no
+        // video playing stays as it was.
+        if record.videoNewChannels != 0 {
+            fields.append(("videoNew", "[" + record.videoNew.map(String.init).joined(separator: ",") + "]"))
+        }
         return json(fields)
     }
 
+    /// A presented frame as a JSON line. Spec 4 §13 as corrected 2026-12-15 —
+    /// a display's line also carries its refresh: the callback's lateness and
+    /// the drawable wait always, and the vsyncs with no callback and the frames
+    /// skipped only when there were any, so a refresh on time stays short.
     public static func line(for record: PresentRecord) -> String {
         var fields: [(String, String)] = []
         if let completion = record.completion { fields.append(("completion", "\"\(completion.rawValue)\"")) }
@@ -81,6 +94,26 @@ public final class BlackBox: @unchecked Sendable {
             ("output", String(record.output)),
             ("rePresented", record.rePresented ? "true" : "false"),
         ]
+        if let refresh = record.refresh {
+            fields.append(("drawableWaitNs", String(refresh.drawableWaitNs)))
+            fields.append(("lateNs", String(refresh.lateNs)))
+            if refresh.missedVsyncs > 0 { fields.append(("missedVsyncs", String(refresh.missedVsyncs))) }
+            if refresh.skipped > 0 { fields.append(("skipped", String(refresh.skipped))) }
+        }
+        return json(fields)
+    }
+
+    /// Spec 4 §13 as corrected 2026-12-15 — a display's screen record, "written
+    /// as a record of its own when it happens": `vsyncsLate` -1 for a drawable
+    /// that never reached the screen, and `first` only on the baseline.
+    public static func line(for report: ScreenReport) -> String {
+        var fields: [(String, String)] = [
+            ("frame", String(report.frame)),
+            ("kind", "\"screen\""),
+            ("output", String(report.output)),
+            ("vsyncsLate", String(report.vsyncsLate)),
+        ]
+        if report.first { fields.append(("first", "true")) }
         return json(fields)
     }
 
@@ -201,10 +234,45 @@ public final class BlackBox: @unchecked Sendable {
     }
 }
 
+/// Spec 4 §13 as corrected 2026-12-15 — a display's screen reports, in order:
+/// "Measured against the vsync it was presented for, a drawable that arrived
+/// later than the one before it did kept that one on the screen a vsync too
+/// long, and a drawable that never arrived is a frame lost where the sink
+/// can't see it. Each of these is written as a record of its own when it
+/// happens, with the first after the sink starts or resumes as the baseline,
+/// so a frame on time adds nothing". The live summary keeps every report and
+/// the black box only the changes; read back, the changes count the same.
+public struct ScreenTracker: Equatable, Sendable {
+    /// Drawables that reached the screen later than the one before them did.
+    public private(set) var shownLate: Int64 = 0
+    /// Drawables that never reached the screen.
+    public private(set) var neverShown: Int64 = 0
+    /// The vsyncs late of the last drawable that reached the screen; nil before the baseline.
+    private var baseline: Int32?
+
+    public init() {}
+
+    /// Counts one report; true when it is a change the black box keeps.
+    public mutating func add(_ report: ScreenReport) -> Bool {
+        if report.first { baseline = nil }
+        if report.vsyncsLate < 0 {
+            neverShown += 1
+            return true
+        }
+        let previous = baseline
+        baseline = report.vsyncsLate
+        guard let previous else { return true }
+        if report.vsyncsLate > previous { shownLate += 1 }
+        return report.vsyncsLate != previous
+    }
+}
+
 /// Spec 4 §13 — the per-output part of the live summary: "presented or
 /// re-presented, present latency (tick to vsync or to scheduled slot),
 /// DeckLink completion result, drop count since start", with the latency as
-/// p50 and p99 over the last minute of presents.
+/// p50 and p99 over the last minute of presents. As corrected 2026-12-15, a
+/// display's also counts the frames it skipped and the frames macOS showed
+/// late or never.
 public struct OutputSummary: Equatable, Sendable {
     public let output: Int
     public private(set) var presented: Int64 = 0
@@ -214,6 +282,9 @@ public struct OutputSummary: Equatable, Sendable {
     public private(set) var dropped: Int64 = 0
     public private(set) var flushed: Int64 = 0
     public private(set) var dropsSinceStart: Int64 = 0
+    /// Spec 4 §10 as corrected 2026-12-15 — the frames a display passed over.
+    public private(set) var skipped: Int64 = 0
+    public private(set) var screen = ScreenTracker()
     private var window: [Int64] = []
     private var windowIndex = 0
     private let windowSize: Int
@@ -223,8 +294,17 @@ public struct OutputSummary: Equatable, Sendable {
         self.windowSize = max(1, windowSize)
     }
 
+    public var shownLate: Int64 { screen.shownLate }
+    public var neverShown: Int64 { screen.neverShown }
+
+    /// One screen report; true when the black box keeps it.
+    public mutating func add(_ report: ScreenReport) -> Bool {
+        screen.add(report)
+    }
+
     public mutating func add(_ record: PresentRecord) {
         dropsSinceStart = max(dropsSinceStart, record.dropsSinceStart)
+        skipped += Int64(record.refresh?.skipped ?? 0)
         if record.rePresented {
             rePresented += 1
             return
@@ -303,6 +383,15 @@ public struct MetricsSummary: Sendable {
         var summary = byOutput[record.output] ?? OutputSummary(output: record.output, windowSize: windowSize)
         summary.add(record)
         byOutput[record.output] = summary
+    }
+
+    /// Spec 4 §13 as corrected 2026-12-15 — a display's screen report; true
+    /// when it is a change the black box keeps.
+    public mutating func add(_ report: ScreenReport) -> Bool {
+        var summary = byOutput[report.output] ?? OutputSummary(output: report.output, windowSize: windowSize)
+        let kept = summary.add(report)
+        byOutput[report.output] = summary
+        return kept
     }
 
     public func output(_ number: Int) -> OutputSummary? { byOutput[number] }

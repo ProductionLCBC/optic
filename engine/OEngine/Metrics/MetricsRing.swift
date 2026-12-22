@@ -62,6 +62,10 @@ public final class PresentRing: @unchecked Sendable {
     private let head = Atomic<Int64>(0)
     private let tail = Atomic<Int64>(0)
     private let droppedCount = Atomic<Int64>(0)
+    /// Spec 4 §13 as corrected 2026-12-15 — a display's screen reports,
+    /// beside its presentation records so they drain together; a card's stays
+    /// empty.
+    public let screenReports = ScreenReportRing()
 
     public init(capacity: Int = 1024) {
         self.capacity = max(2, capacity)
@@ -93,6 +97,63 @@ public final class PresentRing: @unchecked Sendable {
         let h = head.load(ordering: .acquiring)
         while t < h {
             body(records[Int(t % Int64(capacity))])
+            t += 1
+        }
+        tail.store(t, ordering: .releasing)
+    }
+
+    public var dropped: Int64 { droppedCount.load(ordering: .relaxed) }
+}
+
+/// Spec 4 §13 as corrected 2026-12-15 — "macOS reports, after the fact, when
+/// each drawable reached the screen": a display's reports, written from
+/// Metal's presented handlers and drained by the black box thread. Metal
+/// doesn't promise which thread calls a handler, so a write that finds
+/// another under way drops its report and counts it, rather than wait.
+public final class ScreenReportRing: @unchecked Sendable {
+    public let capacity: Int
+    private let reports: UnsafeMutablePointer<ScreenReport>
+    private let head = Atomic<Int64>(0)
+    private let tail = Atomic<Int64>(0)
+    private let writing = Atomic<Bool>(false)
+    private let droppedCount = Atomic<Int64>(0)
+
+    public init(capacity: Int = 256) {
+        self.capacity = max(2, capacity)
+        reports = UnsafeMutablePointer<ScreenReport>.allocate(capacity: self.capacity)
+        reports.initialize(repeating: ScreenReport(output: 0, frame: 0, vsyncsLate: 0, first: false), count: self.capacity)
+    }
+
+    deinit {
+        reports.deinitialize(count: capacity)
+        reports.deallocate()
+    }
+
+    /// A presented handler: store one report. False, and counted, when the
+    /// ring is full or another handler is writing.
+    @discardableResult
+    public func write(_ report: ScreenReport) -> Bool {
+        guard writing.compareExchange(expected: false, desired: true, ordering: .acquiring).exchanged else {
+            droppedCount.add(1, ordering: .relaxed)
+            return false
+        }
+        defer { writing.store(false, ordering: .releasing) }
+        let h = head.load(ordering: .relaxed)
+        let t = tail.load(ordering: .acquiring)
+        guard h - t < Int64(capacity) else {
+            droppedCount.add(1, ordering: .relaxed)
+            return false
+        }
+        reports[Int(h % Int64(capacity))] = report
+        head.store(h + 1, ordering: .releasing)
+        return true
+    }
+
+    public func drain(_ body: (ScreenReport) -> Void) {
+        var t = tail.load(ordering: .relaxed)
+        let h = head.load(ordering: .acquiring)
+        while t < h {
+            body(reports[Int(t % Int64(capacity))])
             t += 1
         }
         tail.store(t, ordering: .releasing)

@@ -89,8 +89,9 @@ public enum OEngineCommandLine {
            send a scenario to a running engine (the library validates media ids); one pass by default
       evaluate --blackbox <folder> [--tick-ns N] [--sdi 2,3] [--display 1,2]
            judge a black box folder against the thresholds; exit 1 on a failure
-      make-fixtures <media-folder> [--scale X]
-           write the synthetic spike clips and still (tests/fixtures/spike/library/media)
+      make-fixtures <media-folder> [--set spike|heavy] [--scale X] [--missing]
+           write the synthetic spike clips and stills (tests/fixtures/spike/library/media), or with --set heavy the
+           heavier show's (tests/fixtures/heavy/library/media); --missing writes only the files not there yet
       devices
            print this Mac's screens (display:<uuid>), DeckLink output ports and audio output devices as JSON,
            as the devices query answers them (Spec 10 §3); the ids are what an output's device holds
@@ -241,7 +242,7 @@ public enum OEngineCommandLine {
         process.start()
         print("oengine: running on \(roots.machine.settings.campusName); OSC on port \(process.osc?.boundPort ?? 0); black box in \(blackBoxFolder.path)")
         // Spec 10 §18 — "The soak scenario gains a client holding the Mach channel, so the previews and the channel
-        // pictures count in its GPU p99 (Spec 4 §13)."
+        // pictures count in the GPU work it judges (Spec 4 §13; its GPU p99 until 2026-12-21)."
         let machClient: SoakMachClient? = soak ? SoakMachClient() : nil
         machClient?.hold(run: process.engine.run)
         // Area 14 — the soak's editing client: every minute (or --edit-seconds) an edit that makes the engine rebuild
@@ -388,10 +389,19 @@ public enum OEngineCommandLine {
 
     // MARK: - make-fixtures
 
+    /// Spec 4 §13 and §15 — the spike's synthetic media, or with `--set heavy` the heavier show's (corrected
+    /// 2026-12-21); `--missing` writes only the files not there yet, as `scripts/soak.sh` asks before a run.
     static func makeFixtures(_ args: Arguments) throws -> Int32 {
         guard let folder = args.positional.first else { throw ProcessError.missingArgument("<media-folder>") }
         let scale = try args.double("--scale") ?? 1
-        let written = try SpikeFixtures.write(into: URL(fileURLWithPath: folder), scale: scale)
+        let missingOnly = args.flag("--missing")
+        let media = URL(fileURLWithPath: folder)
+        let written: [URL]
+        switch args.options["--set"] ?? "spike" {
+        case "spike": written = try SpikeFixtures.write(into: media, scale: scale, missingOnly: missingOnly)
+        case "heavy": written = try HeavyFixtures.write(into: media, missingOnly: missingOnly)
+        case let other: throw ProcessError.badArgument("--set", other)
+        }
         for url in written { print(url.path) }
         return 0
     }

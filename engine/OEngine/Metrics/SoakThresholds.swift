@@ -7,11 +7,13 @@ import Foundation
 public enum SoakFailure: Equatable, Sendable {
     /// "zero `dropped` or `displayedLate` on SDI over the run"
     case sdiDroppedOrLate(output: Int, count: Int)
-    /// "display re-presents at or below the expected drift rate for unlocked
-    /// vsync (about one per five minutes per display)"
-    case displayRePresents(output: Int, count: Int, allowed: Int)
-    /// "p99 GPU time under 50% of the tick"
-    case gpuP99OverBudget(p99Ns: Int64, budgetNs: Int64)
+    /// As corrected 2026-12-15 — "a display's frames held or lost, taken
+    /// together, at or below the expected drift rate for unlocked vsync (about
+    /// one per five minutes per display)", with the frames by kind.
+    case displayHeldOrLost(output: Int, frames: HeldOrLost, allowed: Int)
+    /// As corrected 2026-12-21 — "no tick whose GPU work was still running when
+    /// the tick two after it started": the ticks that started so.
+    case gpuTwoTicksBehind(ticks: Int)
     /// "zero `textLate` after the first minute"
     case textLateAfterFirstMinute(count: Int)
     /// "zero audio underruns"
@@ -31,6 +33,28 @@ public enum SoakFailure: Equatable, Sendable {
     case watchdogRecoveries(count: Int)
 }
 
+/// Spec 4 §13 as corrected 2026-12-15 — "A display's frames held or lost are
+/// its re-presents and drops, the frames it skipped, and the frames macOS
+/// showed late or never", by kind.
+public struct HeldOrLost: Equatable, Sendable {
+    public var rePresented: Int
+    public var dropped: Int
+    public var skipped: Int
+    public var shownLate: Int
+    public var neverShown: Int
+
+    public init(rePresented: Int = 0, dropped: Int = 0, skipped: Int = 0, shownLate: Int = 0, neverShown: Int = 0) {
+        self.rePresented = rePresented
+        self.dropped = dropped
+        self.skipped = skipped
+        self.shownLate = shownLate
+        self.neverShown = neverShown
+    }
+
+    /// "taken together".
+    public var total: Int { rePresented + dropped + skipped + shownLate + neverShown }
+}
+
 /// Spec 4 §13 — one run's records, as read back from the black box.
 public struct SoakRun: Sendable {
     public let tickNanoseconds: Int64
@@ -39,6 +63,8 @@ public struct SoakRun: Sendable {
     public private(set) var ticks: [TickRecord] = []
     public private(set) var presents: [PresentRecord] = []
     public private(set) var minutes: [MinuteRecord] = []
+    /// Spec 4 §13 as corrected 2026-12-15 — the displays' screen records, the changes only.
+    public private(set) var screens: [ScreenReport] = []
 
     public init(tickNanoseconds: Int64, sdiOutputs: [Int], displayOutputs: [Int]) {
         self.tickNanoseconds = tickNanoseconds
@@ -49,6 +75,26 @@ public struct SoakRun: Sendable {
     public mutating func add(_ record: TickRecord) { ticks.append(record) }
     public mutating func add(_ record: PresentRecord) { presents.append(record) }
     public mutating func add(_ record: MinuteRecord) { minutes.append(record) }
+    public mutating func add(_ report: ScreenReport) { screens.append(report) }
+
+    /// Spec 4 §13 as corrected 2026-12-15 — a display's frames held or lost
+    /// over the run. A display's drop writes no record of its own: the records
+    /// after it carry the sink's total, so the highest total is the count.
+    public func heldOrLost(output: Int) -> HeldOrLost {
+        var frames = HeldOrLost()
+        var drops: Int64 = 0
+        for record in presents where record.output == output {
+            if record.rePresented { frames.rePresented += 1 }
+            frames.skipped += Int(record.refresh?.skipped ?? 0)
+            drops = max(drops, record.dropsSinceStart)
+        }
+        frames.dropped = Int(drops)
+        var tracker = ScreenTracker()
+        for report in screens where report.output == output { _ = tracker.add(report) }
+        frames.shownLate = Int(tracker.shownLate)
+        frames.neverShown = Int(tracker.neverShown)
+        return frames
+    }
 
     /// The run's length from the tick records' master time.
     public var durationNs: Int64 {
@@ -70,21 +116,18 @@ public enum SoakThresholds {
             if bad > 0 { failures.append(.sdiDroppedOrLate(output: output, count: bad)) }
         }
 
-        // Displays: re-presents at or below one per five minutes.
+        // Displays: frames held or lost, taken together, at or below one per five minutes (§13 as corrected 2026-12-15).
         let minutes = Int(run.durationNs / oneMinuteNs)
         let allowed = max(1, minutes / 5)
         for output in run.displayOutputs.sorted() {
-            let count = run.presents.filter { $0.output == output && $0.rePresented }.count
-            if count > allowed { failures.append(.displayRePresents(output: output, count: count, allowed: allowed)) }
+            let frames = run.heldOrLost(output: output)
+            if frames.total > allowed { failures.append(.displayHeldOrLost(output: output, frames: frames, allowed: allowed)) }
         }
 
-        // GPU p99 under half the tick.
-        if !run.ticks.isEmpty {
-            let sorted = run.ticks.map(\.gpuTotalNs).sorted()
-            let p99 = sorted[min(sorted.count - 1, Int(0.99 * Double(sorted.count)))]
-            let budget = run.tickNanoseconds / 2
-            if p99 >= budget { failures.append(.gpuP99OverBudget(p99Ns: p99, budgetNs: budget)) }
-        }
+        // §13 as corrected 2026-12-21 — "no tick whose GPU work was still running when the tick two after it started":
+        // that tick started with the GPU two ticks behind. The busy time "is recorded and not judged" (§2).
+        let behind = run.ticks.reduce(0) { $0 + ($1.gpuBehind >= 2 ? 1 : 0) }
+        if behind > 0 { failures.append(.gpuTwoTicksBehind(ticks: behind)) }
 
         // textLate after the first minute.
         let start = run.ticks.first?.masterTimeNs ?? 0

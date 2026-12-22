@@ -204,16 +204,17 @@ final class MachChannelEngineTests: XCTestCase {
         let before = (client.state.previewFrames.count, client.state.pictureFrames.count)
         XCTAssertGreaterThan(before.0, 0)
         XCTAssertGreaterThan(before.1, 0)
-        backend.simulatedGPUMilliseconds = 20   // over half the tick
-        tick(1)                                 // the tick that reads the overrun still drew
+        // Spec 4 §4 step 5 as corrected 2026-12-21 — each tick's work still running when the next starts.
+        backend.pendingTicks = 1
+        tick(2)                                 // the frames drawn before are named as their work is done
         let during = (client.state.previewFrames.count, client.state.pictureFrames.count)
         tick(20)
-        XCTAssertEqual(client.state.previewFrames.count, during.0, "no preview frame while the GPU is over budget")
+        XCTAssertEqual(client.state.previewFrames.count, during.0, "no preview frame while the GPU is behind")
         XCTAssertEqual(client.state.pictureFrames.count, during.1, "and no picture")
         XCTAssertTrue(engine.renderLoop.isSkippingAux)
-        backend.simulatedGPUMilliseconds = 3
+        backend.pendingTicks = 0
         tick(10)
-        XCTAssertGreaterThan(client.state.previewFrames.count, during.0, "and they come back with the headroom")
+        XCTAssertGreaterThan(client.state.previewFrames.count, during.0, "and they come back once it keeps up")
     }
 
     /// "the surfaces are sent again after a GPU reset".

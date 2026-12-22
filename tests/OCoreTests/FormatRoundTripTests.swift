@@ -47,6 +47,26 @@ final class FormatRoundTripTests: XCTestCase {
                        F.documents(under: F.machineRoot).first { $0.path == "stacks.json" }?.data, "stacks.json")
     }
 
+    /// Spec 4 §13 (the heavier show, 2026-12-21): its documents write back
+    /// byte for byte too, and the four presets and the text styles it shares
+    /// with the spike are the spike's.
+    func test_everyHeavyDocumentRoundTripsByteForByte() throws {
+        let documents = F.documents(under: F.heavyLibraryRoot).map { ("library", $0.path, $0.data) }
+            + F.documents(under: F.heavyMachineRoot).map { ("machine", $0.path, $0.data) }
+        XCTAssertGreaterThan(documents.count, 20, "the heavy roots are missing")
+        for (root, path, data) in documents {
+            let loaded = try Loader.document(path: path, data: data)
+            let written = Writer.data(for: loaded)
+            XCTAssertEqual(written, data, "heavy \(root)/\(path): " + ByteDiff.describe(expected: data, actual: written))
+        }
+        let spike = F.documents(under: F.spikeLibraryRoot)
+        let heavy = F.documents(under: F.heavyLibraryRoot)
+        for path in ["text-styles.json", "transitions.json", "audio-transitions.json", "presets/001-default.json", "presets/002-clock.json",
+                     "presets/003-lower-third.json", "presets/004-credits.json"] {
+            XCTAssertEqual(heavy.first { $0.path == path }?.data, spike.first { $0.path == path }?.data, path)
+        }
+    }
+
     /// Spec 1 §8 — unknown keys are preserved on every object that has fields
     /// of its own. The exceptions are the fixed value shapes (colors, frames,
     /// sizes, rates, outline, shadow, mask), the plain maps (layouts, fields,

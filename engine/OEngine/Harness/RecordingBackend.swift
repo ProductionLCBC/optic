@@ -28,11 +28,16 @@ public final class PlaceholderTexture: @unchecked Sendable {
 /// Spec 4 §14 — "tests can run it headless with a software clock and a
 /// texture-capturing sink": the backend of the headless harness before any
 /// Metal code. It hands out handles, records every encode, and reports a
-/// simulated GPU time so the pressure rules can be tested.
+/// simulated GPU time, and a GPU still running the newest ticks' work, so the
+/// pressure rules can be tested (Spec 4 §4 step 5 and §12 as corrected
+/// 2026-12-21).
 public final class RecordingBackend: RenderBackend, @unchecked Sendable {
     public let name = "recording"
     public let resources = ResourceTable(capacity: 4096)
+    /// Each tick's busy time, and how long after the tick's start its work is done.
     public var simulatedGPUMilliseconds: Double = 3
+    /// How many of the newest ticks' work the GPU is still running: their completions aren't there yet.
+    public var pendingTicks = 0
     public var failNextCompletion = false
     /// Off, the backend keeps nothing per tick (no lock, no append): the mode of
     /// the allocation test, which counts what a render tick does on its own.
@@ -69,7 +74,8 @@ public final class RecordingBackend: RenderBackend, @unchecked Sendable {
             auxSkipped: skippedPasses, dropExtras: options.dropExtras,
             snapshots: plan.channelPasses.filter(\.snapshotOutgoing).map(\.channel)))
         let ns = Int64(simulatedGPUMilliseconds * 1_000_000)
-        completions[token] = GPUCompletion(channelNs: ns, stackNs: 0, sinkNs: 0, failed: failNextCompletion)
+        completions[token] = GPUCompletion(channelNs: ns, stackNs: 0, sinkNs: 0, failed: failNextCompletion,
+                                           endNs: tick.wake.nanoseconds + ns)
         failNextCompletion = false
         return EncodeReceipt(tick: tick.tick, token: token)
     }
@@ -78,6 +84,8 @@ public final class RecordingBackend: RenderBackend, @unchecked Sendable {
         if receipt.token == -1 { return fixedCompletion }
         lock.lock()
         defer { lock.unlock() }
+        // The newest `pendingTicks` receipts are still on the GPU.
+        if receipt.token > nextToken - 1 - Int64(pendingTicks) { return nil }
         return completions[receipt.token]
     }
 

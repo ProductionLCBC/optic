@@ -1,0 +1,545 @@
+{
+  "app": "0.1.0",
+  "author": "John Newton; Reginald Heber; Mary E. Byrne and Eleanor H. Hull; Horatio G. Spafford; Robert Robinson",
+  "ccli": "",
+  "copyright": "Public domain",
+  "cues": [
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 1,
+          "cmd": "channel.write",
+          "content": { "in": 500, "kind": "media", "loop": true, "out": 11500, "ref": "sha256:4d4d10804d4d10804d4d10804d4d10804d4d10804d4d10804d4d10804d4d1080" },
+          "transition": { "ms": 1000, "ref": 2, "scope": "once" }
+        },
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "Amazing grace! how sweet the sound,\nThat saved a wretch like me!" },
+            "kind": "text"
+          }
+        },
+        {
+          "channel": 4,
+          "cmd": "channel.write",
+          "content": { "kind": "media", "loop": true, "ref": "sha256:6e6e10806e6e10806e6e10806e6e10806e6e10806e6e10806e6e10806e6e1080" },
+          "grade": { "ref": 3, "scope": "once" },
+          "transition": { "ms": 1000, "ref": 2, "scope": "once" }
+        },
+        {
+          "channel": 6,
+          "cmd": "channel.write",
+          "content": { "kind": "media", "ref": "sha256:1a1a05121a1a05121a1a05121a1a05121a1a05121a1a05121a1a05121a1a0512" }
+        },
+        {
+          "channel": 5,
+          "cmd": "channel.write",
+          "content": { "kind": "media", "ref": "sha256:1313108013131080131310801313108013131080131310801313108013131080" },
+          "transition": { "ms": 500, "ref": 2, "scope": "once" }
+        }
+      ],
+      "label": "Amazing Grace 1",
+      "note": "Amazing Grace, John Newton, 1779 (CCLI 22025). The 1080 ProRes background loops between its trims; the overlay, the logo and a lower third come up.",
+      "section": "Amazing Grace",
+      "trigger": { "type": "go" },
+      "uuid": "cb010000-0000-4000-8000-000000000001"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "I once was lost, but now am found,\nWas blind, but now I see." },
+            "kind": "text"
+          }
+        }
+      ],
+      "label": "Amazing Grace 2",
+      "note": "Amazing Grace 2. Watch the leader for the turn into the next line.",
+      "section": "Amazing Grace",
+      "trigger": { "type": "go" },
+      "uuid": "cb010000-0000-4000-8000-000000000002"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "'Twas grace that taught my heart to fear,\nAnd grace my fears relieved;" },
+            "kind": "text"
+          }
+        },
+        {
+          "channel": 5,
+          "cmd": "channel.clear",
+          "transition": { "ms": 500, "ref": 2 }
+        }
+      ],
+      "label": "Amazing Grace 3",
+      "note": "The lower third goes down.",
+      "section": "Amazing Grace",
+      "trigger": { "type": "go" },
+      "uuid": "cb010000-0000-4000-8000-000000000003"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "How precious did that grace appear\nThe hour I first believed!" },
+            "kind": "text"
+          }
+        }
+      ],
+      "label": "Amazing Grace 4",
+      "note": "Amazing Grace 4. Watch the leader for the turn into the next line.",
+      "section": "Amazing Grace",
+      "trigger": { "type": "go" },
+      "uuid": "cb010000-0000-4000-8000-000000000004"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "Through many dangers, toils, and snares,\nI have already come;" },
+            "kind": "text"
+          }
+        }
+      ],
+      "label": "Amazing Grace 5",
+      "note": "Amazing Grace 5. Watch the leader for the turn into the next line.",
+      "section": "Amazing Grace",
+      "trigger": { "type": "go" },
+      "uuid": "cb010000-0000-4000-8000-000000000005"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "'Tis grace hath brought me safe thus far,\nAnd grace will lead me home." },
+            "kind": "text"
+          }
+        }
+      ],
+      "label": "Amazing Grace 6",
+      "note": "Amazing Grace 6. Watch the leader for the turn into the next line.",
+      "section": "Amazing Grace",
+      "trigger": { "type": "go" },
+      "uuid": "cb010000-0000-4000-8000-000000000006"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        { "channel": 2, "cmd": "channel.clear" }
+      ],
+      "label": "Amazing Grace out",
+      "note": "Amazing Grace out. Watch the leader for the turn into the next line.",
+      "section": "Amazing Grace",
+      "trigger": { "type": "go" },
+      "uuid": "cb010000-0000-4000-8000-000000000007"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 1,
+          "cmd": "channel.write",
+          "content": { "in": 1000, "kind": "media", "loop": true, "ref": "sha256:4f4f21604f4f21604f4f21604f4f21604f4f21604f4f21604f4f21604f4f2160" },
+          "grade": { "ref": 2, "scope": "once" },
+          "transition": { "ms": 1000, "ref": 2, "scope": "once" }
+        },
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "Holy, holy, holy! Lord God Almighty!\nEarly in the morning our song shall rise to Thee;" },
+            "kind": "text"
+          }
+        }
+      ],
+      "label": "Holy, Holy, Holy 1",
+      "note": "Holy, Holy, Holy, Reginald Heber, 1826 (CCLI 1156). The 2160 HEVC background, from a point inside a GOP, blurred for the song.",
+      "section": "Holy, Holy, Holy",
+      "trigger": { "type": "go" },
+      "uuid": "cb020000-0000-4000-8000-000000000001"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "Holy, holy, holy! merciful and mighty!\nGod in three Persons, blessed Trinity!" },
+            "kind": "text"
+          }
+        }
+      ],
+      "label": "Holy, Holy, Holy 2",
+      "note": "Holy, Holy, Holy 2. Watch the leader for the turn into the next line.",
+      "section": "Holy, Holy, Holy",
+      "trigger": { "type": "go" },
+      "uuid": "cb020000-0000-4000-8000-000000000002"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "Holy, holy, holy! all the saints adore Thee,\nCasting down their golden crowns around the glassy sea;" },
+            "kind": "text"
+          }
+        }
+      ],
+      "label": "Holy, Holy, Holy 3",
+      "note": "Holy, Holy, Holy 3. Watch the leader for the turn into the next line.",
+      "section": "Holy, Holy, Holy",
+      "trigger": { "type": "go" },
+      "uuid": "cb020000-0000-4000-8000-000000000003"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "Cherubim and seraphim falling down before Thee,\nWhich wert, and art, and evermore shalt be." },
+            "kind": "text"
+          }
+        }
+      ],
+      "label": "Holy, Holy, Holy 4",
+      "note": "Holy, Holy, Holy 4. Watch the leader for the turn into the next line.",
+      "section": "Holy, Holy, Holy",
+      "trigger": { "type": "go" },
+      "uuid": "cb020000-0000-4000-8000-000000000004"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        { "channel": 2, "cmd": "channel.clear" }
+      ],
+      "label": "Holy, Holy, Holy out",
+      "note": "Holy, Holy, Holy out. Watch the leader for the turn into the next line.",
+      "section": "Holy, Holy, Holy",
+      "trigger": { "type": "go" },
+      "uuid": "cb020000-0000-4000-8000-000000000005"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "audioTransition": { "ref": 2, "scope": "once" },
+          "channel": 1,
+          "cmd": "channel.write",
+          "content": { "gain": -6, "kind": "media", "loop": true, "ref": "sha256:4e4e10804e4e10804e4e10804e4e10804e4e10804e4e10804e4e10804e4e1080" },
+          "grade": { "ms": 2000, "ref": 1, "scope": "once" },
+          "transition": { "ms": 1000, "ref": 2, "scope": "once" }
+        },
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "Be Thou my Vision, O Lord of my heart;\nNaught be all else to me, save that Thou art." },
+            "kind": "text"
+          }
+        },
+        {
+          "channel": 5,
+          "cmd": "channel.write",
+          "content": { "kind": "media", "ref": "sha256:1313108013131080131310801313108013131080131310801313108013131080" },
+          "transition": { "ms": 500, "ref": 2, "scope": "once" }
+        }
+      ],
+      "label": "Be Thou My Vision 1",
+      "note": "Be Thou My Vision, Irish, Mary E. Byrne 1905 and Eleanor H. Hull 1912 (CCLI 30639). The 1080 HEVC background loops with its sound 6 dB down; the grade rides in over two seconds; a lower third comes up.",
+      "section": "Be Thou My Vision",
+      "trigger": { "type": "go" },
+      "uuid": "cb030000-0000-4000-8000-000000000001"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "Thou my best Thought, by day or by night,\nWaking or sleeping, Thy presence my light." },
+            "kind": "text"
+          }
+        }
+      ],
+      "label": "Be Thou My Vision 2",
+      "note": "Be Thou My Vision 2. Watch the leader for the turn into the next line.",
+      "section": "Be Thou My Vision",
+      "trigger": { "type": "go" },
+      "uuid": "cb030000-0000-4000-8000-000000000002"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "Be Thou my Wisdom, and Thou my true Word;\nI ever with Thee and Thou with me, Lord;" },
+            "kind": "text"
+          }
+        },
+        {
+          "channel": 5,
+          "cmd": "channel.clear",
+          "transition": { "ms": 500, "ref": 2 }
+        }
+      ],
+      "label": "Be Thou My Vision 3",
+      "note": "The lower third goes down.",
+      "section": "Be Thou My Vision",
+      "trigger": { "type": "go" },
+      "uuid": "cb030000-0000-4000-8000-000000000003"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "Thou my great Father, I Thy true son;\nThou in me dwelling, and I with Thee one." },
+            "kind": "text"
+          }
+        }
+      ],
+      "label": "Be Thou My Vision 4",
+      "note": "Be Thou My Vision 4. Watch the leader for the turn into the next line.",
+      "section": "Be Thou My Vision",
+      "trigger": { "type": "go" },
+      "uuid": "cb030000-0000-4000-8000-000000000004"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        { "channel": 2, "cmd": "channel.clear" },
+        { "channel": 1, "cmd": "channel.grade", "ms": 2000, "ref": 0 }
+      ],
+      "label": "Be Thou My Vision out",
+      "note": "The grade rides out over two seconds.",
+      "section": "Be Thou My Vision",
+      "trigger": { "type": "go" },
+      "uuid": "cb030000-0000-4000-8000-000000000005"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 1,
+          "cmd": "channel.write",
+          "content": { "kind": "media", "loop": true, "ref": "sha256:4d4d10804d4d10804d4d10804d4d10804d4d10804d4d10804d4d10804d4d1080" },
+          "grade": { "ref": 2, "scope": "once" },
+          "transition": { "ms": 1000, "ref": 2, "scope": "once" }
+        },
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "When peace, like a river, attendeth my way,\nWhen sorrows like sea billows roll;" },
+            "kind": "text"
+          }
+        }
+      ],
+      "label": "It Is Well 1",
+      "note": "It Is Well with My Soul, Horatio G. Spafford, 1873. The 1080 ProRes background, blurred for the song.",
+      "section": "It Is Well with My Soul",
+      "trigger": { "type": "go" },
+      "uuid": "cb040000-0000-4000-8000-000000000001"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "Whatever my lot, Thou hast taught me to say,\nIt is well, it is well with my soul." },
+            "kind": "text"
+          }
+        }
+      ],
+      "label": "It Is Well 2",
+      "note": "It Is Well 2. Watch the leader for the turn into the next line.",
+      "section": "It Is Well with My Soul",
+      "trigger": { "type": "go" },
+      "uuid": "cb040000-0000-4000-8000-000000000002"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "It is well with my soul,\nIt is well, it is well with my soul." },
+            "kind": "text"
+          }
+        }
+      ],
+      "label": "It Is Well refrain",
+      "note": "It Is Well refrain. Watch the leader for the turn into the next line.",
+      "section": "It Is Well with My Soul",
+      "trigger": { "type": "go" },
+      "uuid": "cb040000-0000-4000-8000-000000000003"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        { "channel": 2, "cmd": "channel.clear" }
+      ],
+      "label": "It Is Well out",
+      "note": "It Is Well out. Watch the leader for the turn into the next line.",
+      "section": "It Is Well with My Soul",
+      "trigger": { "type": "go" },
+      "uuid": "cb040000-0000-4000-8000-000000000004"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 1,
+          "cmd": "channel.write",
+          "content": { "kind": "media", "loop": true, "ref": "sha256:4f4f21604f4f21604f4f21604f4f21604f4f21604f4f21604f4f21604f4f2160" },
+          "transition": { "ms": 1000, "ref": 2, "scope": "once" }
+        },
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "Come, Thou Fount of every blessing,\nTune my heart to sing Thy grace;" },
+            "kind": "text"
+          }
+        },
+        {
+          "channel": 5,
+          "cmd": "channel.write",
+          "content": { "kind": "media", "ref": "sha256:1313108013131080131310801313108013131080131310801313108013131080" },
+          "transition": { "ms": 500, "ref": 2, "scope": "once" }
+        }
+      ],
+      "label": "Come Thou Fount 1",
+      "note": "Come, Thou Fount of Every Blessing, Robert Robinson, 1758. The 2160 HEVC background; a lower third comes up.",
+      "section": "Come, Thou Fount of Every Blessing",
+      "trigger": { "type": "go" },
+      "uuid": "cb050000-0000-4000-8000-000000000001"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "Streams of mercy, never ceasing,\nCall for songs of loudest praise." },
+            "kind": "text"
+          }
+        }
+      ],
+      "label": "Come Thou Fount 2",
+      "note": "Come Thou Fount 2. Watch the leader for the turn into the next line.",
+      "section": "Come, Thou Fount of Every Blessing",
+      "trigger": { "type": "go" },
+      "uuid": "cb050000-0000-4000-8000-000000000002"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "Teach me some melodious sonnet,\nSung by flaming tongues above;" },
+            "kind": "text"
+          }
+        },
+        {
+          "channel": 5,
+          "cmd": "channel.clear",
+          "transition": { "ms": 500, "ref": 2 }
+        }
+      ],
+      "label": "Come Thou Fount 3",
+      "note": "The lower third goes down.",
+      "section": "Come, Thou Fount of Every Blessing",
+      "trigger": { "type": "go" },
+      "uuid": "cb050000-0000-4000-8000-000000000003"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 2,
+          "cmd": "channel.write",
+          "content": {
+            "fields": { "body": "Praise the mount! I'm fixed upon it,\nMount of Thy redeeming love." },
+            "kind": "text"
+          }
+        }
+      ],
+      "label": "Come Thou Fount 4",
+      "note": "Come Thou Fount 4. Watch the leader for the turn into the next line.",
+      "section": "Come, Thou Fount of Every Blessing",
+      "trigger": { "type": "go" },
+      "uuid": "cb050000-0000-4000-8000-000000000004"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        { "channel": 2, "cmd": "channel.clear" }
+      ],
+      "label": "Come Thou Fount out",
+      "note": "Come Thou Fount out. Watch the leader for the turn into the next line.",
+      "section": "Come, Thou Fount of Every Blessing",
+      "trigger": { "type": "go" },
+      "uuid": "cb050000-0000-4000-8000-000000000005"
+    },
+    {
+      "advanceAfterMs": null,
+      "commands": [
+        {
+          "channel": 1,
+          "cmd": "channel.write",
+          "content": { "kind": "media", "loop": true, "ref": "sha256:4e4e10804e4e10804e4e10804e4e10804e4e10804e4e10804e4e10804e4e1080" },
+          "transition": { "ms": 1000, "ref": 3, "scope": "once" }
+        }
+      ],
+      "label": "Postlude",
+      "note": "Postlude. Fade through black to the walk-out loop.",
+      "section": "Postlude",
+      "trigger": { "type": "go" },
+      "uuid": "cb060000-0000-4000-8000-000000000001"
+    }
+  ],
+  "kind": "list",
+  "number": 1,
+  "schema": 1,
+  "timeline": null,
+  "title": "Heavy hymns",
+  "trackThrough": false,
+  "uuid": "a9f0b000-0000-4000-8000-000000000001",
+  "version": 1
+}

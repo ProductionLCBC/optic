@@ -186,7 +186,7 @@ public final class Engine: @unchecked Sendable {
         outputSinks = OutputSinks(sinks)
         for sink in sinks {
             byOutput[sink.output] = sink
-            // Spec 4 §10 — a display sink refreshes one frame behind the master tick it can name.
+            // Spec 4 §10 as corrected 2026-12-19 — a display sink shows the frame two master ticks before the vsync it presents for.
             (sink as? DisplaySink)?.configure(masterRate: pacing.masterRate, ticksPerFrame: pacing.ticksPerFrame(output: sink.output))
             // Spec 4 §11 — the embedded audio's lead counts the tick a plan is built ahead of its frame.
             (sink as? DeckLinkSink)?.masterTickNs = pacing.tickNanoseconds

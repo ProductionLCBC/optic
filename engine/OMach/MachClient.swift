@@ -12,8 +12,8 @@ import Synchronization
 /// holds the newest frame, and the meters.
 ///
 /// The soak holds one (Spec 10 §18: "The soak scenario gains a client holding
-/// the Mach channel, so the previews and the channel pictures count in its
-/// GPU p99"), and the tests read the channel through one.
+/// the Mach channel, so the previews and the channel pictures count in the GPU
+/// work it judges"), and the tests read the channel through one.
 public final class MachClient: @unchecked Sendable {
     /// What the client has been sent, as it stands now.
     public struct State: @unchecked Sendable {

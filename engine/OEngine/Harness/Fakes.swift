@@ -18,7 +18,11 @@ public final class FakeSource: ContentSource, @unchecked Sendable {
     /// Whether the source loops now: the request's, then what `setLoop` set (Spec 4 §6, Loops).
     public private(set) var loops: Bool
     /// Scripted frame times, for frame-selection tests; empty means "always a frame".
+    /// The frames listed are the decoded ones, in presentation order.
     public var framesMs: [Double] = []
+    /// Each scripted frame's duration, so a frame with none decoded after it
+    /// can be late (Spec 4 §6 as corrected 2026-12-15).
+    public var frameDurationMs: Double = 1000.0 / 30
     private var lastPicked: Double = -1
 
     public init(request: SourceRequest, layout: SourceLayout, size: PixelSize, readyAfterTicks: Int) {
@@ -43,6 +47,9 @@ public final class FakeSource: ContentSource, @unchecked Sendable {
 
     public var queueDepth: Int { isReady ? 3 : 0 }
 
+    /// Spec 4 §13 as corrected 2026-12-19 — a video's frames are decoded as it plays (`videoNew`); a still's are not.
+    public var isVideo: Bool { request.entry.kind == .video }
+
     func advance() {
         lock.lock()
         if ticksUntilReady > 0 { ticksUntilReady -= 1 }
@@ -57,9 +64,15 @@ public final class FakeSource: ContentSource, @unchecked Sendable {
             frame.presentationMs = mediaTimeMs
             return .frame
         }
-        guard let newest = framesMs.last(where: { $0 <= mediaTimeMs }) else { return .nothing }
+        guard let index = framesMs.lastIndex(where: { $0 <= mediaTimeMs }) else { return .nothing }
+        let newest = framesMs[index]
         frame.presentationMs = newest
-        if newest == lastPicked { return .repeated }
+        if newest == lastPicked {
+            // Spec 4 §6 as corrected 2026-12-15 — late, and counted, only with no frame decoded after it once it has run.
+            let late = FrameQueue.isLate(presentationMs: newest, durationMs: frameDurationMs, nextDecoded: index + 1 < framesMs.count,
+                                         ended: false, mediaTimeMs: mediaTimeMs)
+            return late ? .repeated : .held
+        }
         lastPicked = newest
         return .frame
     }

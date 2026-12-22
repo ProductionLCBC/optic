@@ -1,5 +1,6 @@
 import XCTest
 import AVFoundation
+import ImageIO
 import OCore
 @testable import OEngine
 
@@ -34,17 +35,22 @@ final class VideoSourceTests: XCTestCase {
         XCTAssertEqual(index(source, at: 0).1, 0)
         // Half a second in at 30 fps is frame 15; let the decoder catch up as the queue drains.
         var seen: [Int] = []
+        var holds = 0
         var repeats = 0
         for tick in 0...60 {
             let ms = Double(tick) * 1000 / 60
             _ = waitUntil(2) { source.queueDepth > 0 || source.queue.isEnded }
             let (result, frame) = index(source, at: ms)
+            if result == .held { holds += 1 }
             if result == .repeated { repeats += 1 }
             if let frame { seen.append(frame) }
         }
         XCTAssertEqual(seen.last, 30, "one second in is frame 30")
         XCTAssertEqual(seen, seen.sorted(), "frames never go backwards")
-        XCTAssertGreaterThan(repeats, 20, "a 30 fps clip on a 60 Hz tick repeats about every other tick")
+        // Spec 4 §6 as corrected 2026-12-15 — the clip's cadence holds a frame about every other tick, uncounted.
+        XCTAssertGreaterThan(holds, 20, "a 30 fps clip on a 60 Hz tick holds about every other tick")
+        XCTAssertEqual(repeats, 0, "the decoder kept ahead, so no frame was late")
+        XCTAssertEqual(source.queue.repeats, 0)
         XCTAssertEqual(source.decodeErrors, 0)
     }
 
@@ -446,6 +452,82 @@ final class StillSourceTests: XCTestCase {
         XCTAssertEqual(picked.layout, .linearRGBA16)
         let back = try XCTUnwrap(backend.readback(still.handle))
         XCTAssertEqual(back.width, 64)
+    }
+
+    /// Spec 4 §6 — a still is "kept for as long as the instance (and any
+    /// outgoing transition) needs it", so one written again and again leaves
+    /// no decoded copy behind. Drawn through a CGContext, every load left one
+    /// in CoreGraphics' purgeable cache, the last 32 of each size (half a
+    /// gigabyte for one 1920 by 1080 lower third), and Spec 4 §13's memory
+    /// line failed on them in the soak of 2026-12-21.
+    func test_aStillLoadedAgainAndAgainLeavesNoDecodedCopyBehind() throws {
+        let url = try picture("again.png", width: 640, height: 360, space: CGColorSpace.sRGB, alpha: true)
+        let fit = PixelSize(width: 640, height: 360)
+        try autoreleasepool { _ = try StillSource.decode(url: url, fitWithin: fit) }
+        let before = ProcessMemory.mallocZones().purgeableLive
+        for _ in 0..<8 { try autoreleasepool { _ = try StillSource.decode(url: url, fitWithin: fit) } }
+        let grown = ProcessMemory.mallocZones().purgeableLive - before
+        XCTAssertLessThan(grown, 640 * 360 * 8, "eight loads grew the purgeable zone by \(grown) bytes, a decoded copy being \(640 * 360 * 8)")
+    }
+
+    /// Spec 4 §6 — stills "converted to RGBA16Float linear": whatever the file
+    /// holds comes out as a CGContext in that format draws it, its colors
+    /// outside sRGB held at sRGB's edge, within one step of a half float.
+    func test_aStillsPixelsAreWhatADrawInTheChannelsFormatGives() throws {
+        let kinds: [(String, CFString, Bool)] = [("srgb.png", CGColorSpace.sRGB, true), ("p3.png", CGColorSpace.displayP3, true),
+                                                 ("gray.png", CGColorSpace.genericGrayGamma2_2, false), ("photo.jpg", CGColorSpace.sRGB, false),
+                                                 ("wide.jpg", CGColorSpace.adobeRGB1998, false)]
+        for (name, space, alpha) in kinds {
+            let url = try picture(name, width: 160, height: 90, space: space, alpha: alpha)
+            let expected = try drawn(url, width: 160, height: 90)
+            let frame = try StillSource.decode(url: url, fitWithin: PixelSize(width: 160, height: 90))
+            XCTAssertEqual([frame.width, frame.height], [160, 90], name)
+            var worst: Float = 0
+            for i in 0..<(160 * 90) {
+                let pixel = frame.pixels[i]
+                for (c, value) in [pixel.r, pixel.g, pixel.b, pixel.a].enumerated() { worst = max(worst, abs(value - Float(expected[i * 4 + c]))) }
+            }
+            XCTAssertLessThanOrEqual(worst, 1.0 / 1024, "\(name): the furthest value from the drawn one")
+            XCTAssertTrue(expected.contains { $0 > 0.2 }, "\(name) has something in it")
+        }
+    }
+
+    /// A picture of colored bars and discs, as a file of `name`'s type in a folder of the test's own.
+    private func picture(_ name: String, width: Int, height: Int, space: CFString, alpha: Bool) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("still-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let color = try XCTUnwrap(CGColorSpace(name: space))
+        let gray = color.numberOfComponents == 1
+        let info: CGImageAlphaInfo = gray ? .none : alpha ? .premultipliedLast : .noneSkipLast
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: color, bitmapInfo: info.rawValue))
+        for bar in 0..<16 {
+            let v = CGFloat(bar) / 15
+            let components: [CGFloat] = gray ? [v, 1] : [v, 1 - v, bar % 3 == 0 ? 1 : 0, alpha ? 0.3 + 0.7 * v : 1]
+            context.setFillColor(try XCTUnwrap(CGColor(colorSpace: color, components: components)))
+            context.fill(CGRect(x: CGFloat(bar * width) / 16, y: 0, width: CGFloat(width) / 16 + 1, height: CGFloat(height)))
+            context.fillEllipse(in: CGRect(x: CGFloat(bar * width) / 17, y: CGFloat(bar * height) / 20, width: 23, height: 17))
+        }
+        let url = folder.appendingPathComponent(name)
+        let type = name.hasSuffix(".jpg") ? "public.jpeg" : "public.png"
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, type as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return url
+    }
+
+    /// The file drawn through a CGContext in the channel's own format.
+    private func drawn(_ url: URL, width: Int, height: Int) throws -> [Float16] {
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let info = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.floatComponents.rawValue | CGBitmapInfo.byteOrder16Little.rawValue
+        var halves = [Float16](repeating: 0, count: width * height * 4)
+        try halves.withUnsafeMutableBytes { raw in
+            let context = try XCTUnwrap(CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 16, bytesPerRow: width * 8,
+                                                  space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.linearSRGB)), bitmapInfo: info))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        return halves
     }
 }
 

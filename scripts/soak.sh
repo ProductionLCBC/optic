@@ -12,11 +12,19 @@
 # the bars still up (tests/soak/bars.json): the capture must see them, within
 # two codes of the CPU reference (Spec 4 §16, Colour).
 #
-# Builds the engine in release, writes the synthetic spike media if it is not
-# there yet, then runs `oengine soak`: the engine on the machine's outputs with
+# The roots are tests/fixtures/<the scenario's name>/ when that folder exists,
+# else the spike's: tests/soak/heavy.json runs the heavier show on
+# tests/fixtures/heavy (Spec 4 §13, since 2026-12-21: five layers on the main
+# stack at a real service's sizes, three on the confidence), and spike.json,
+# bars.json and clapper.json run on tests/fixtures/spike.
+#
+# Builds the engine in release, writes the synthetic media of the spike or the
+# heavier show if it is not there yet (only into those fixture libraries,
+# never into another --library), then runs `oengine soak`: the engine on the machine's outputs with
 # the scenario sent over OSC, and the Spec 4 §13 thresholds judged at the end
-# from the black box (zero dropped or late SDI frames, display re-presents at
-# or below the drift rate, GPU p99 under half the tick, zero text-late after the
+# from the black box (zero dropped or late SDI frames, a display's frames held
+# or lost at or below the drift rate, no tick whose GPU work was still running
+# when the tick two after it started, zero text-late after the
 # first minute, zero audio underruns, zero watchdog recoveries, memory flat
 # within 5% after minute ten). Exit 1 on any failure. The default run is the
 # three hours of Spec 4 §15; --minutes 1 is the smoke run.
@@ -46,8 +54,12 @@ fi
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 scenario="$1"
 shift
-library="$root/tests/fixtures/spike/library"
-machine="$root/tests/fixtures/spike/machine"
+fixtures="$root/tests/fixtures/$(basename "$scenario" .json)"
+if [[ ! -d "$fixtures/library" || ! -d "$fixtures/machine" ]]; then
+  fixtures="$root/tests/fixtures/spike"
+fi
+library="$fixtures/library"
+machine="$fixtures/machine"
 extra=()
 capture=0
 capture_args=()
@@ -67,10 +79,13 @@ cd "$root"
 swift build -c release --product oengine
 oengine="$(swift build -c release --show-bin-path)/oengine"
 
-if [[ ! -f "$library/media/clapper/clapper.mov" || ! -f "$library/media/stills/bars.png" ]]; then
-  echo "soak.sh: writing the spike media into $library/media" >&2
-  "$oengine" make-fixtures "$library/media"
-fi
+library_root="$(cd "$library" && pwd)"
+for set_name in spike heavy; do
+  if [[ "$library_root" == "$root/tests/fixtures/$set_name/library" ]]; then
+    echo "soak.sh: writing any of the $set_name media not yet in $library_root/media" >&2
+    "$oengine" make-fixtures "$library_root/media" --set "$set_name" --missing
+  fi
+done
 
 # Spec 8 §9 — the run's own copies of the roots, side by side as library/ and
 # machine/, so a relative mediaRoot (the spike's ../library/media) finds the

@@ -30,12 +30,14 @@ public struct DecodedFrame: @unchecked Sendable {
     }
 }
 
-/// Spec 4 §6 — "Each instance decodes ahead into a lock-free queue of 3–4
-/// frames, each tagged with its presentation time and duration. On a tick the
-/// channel pass takes the newest frame at or before the instance's media time,
-/// releases older ones, and repeats the previous frame if none qualifies,
-/// counting the repeat." Spec 4 §3 — "Decoded frames travel in
-/// single-producer, single-consumer ring queues."
+/// Spec 4 §6 as corrected 2026-12-15 — "Each instance decodes ahead into a
+/// lock-free queue of 3–4 frames, each tagged with its presentation time and
+/// duration. On a tick the channel pass takes the newest frame at or before
+/// the instance's media time, releases older ones, and shows the previous
+/// frame again if none qualifies. It counts that as a repeat only when the
+/// frame is late: when no frame after the one shown is decoded, though the one
+/// shown has run its duration by the media time." Spec 4 §3 — "Decoded frames
+/// travel in single-producer, single-consumer ring queues."
 ///
 /// The producer (decode thread) owns the slots from the consumer's displayed
 /// frame onward and releases the objects it overwrites, so the consumer
@@ -107,7 +109,8 @@ public final class FrameQueue: @unchecked Sendable {
     public var hasFrame: Bool { head.load(ordering: .acquiring) > 0 }
 
     /// Spec 4 §6 — the newest frame at or before `mediaTimeMs`, else the
-    /// displayed one repeated, else nothing. Allocation-free.
+    /// displayed one again (held, or repeated and counted when it is late),
+    /// else nothing. Allocation-free.
     public func pick(mediaTimeMs: Double, into frame: inout PickedFrame) -> PickResult {
         let h = head.load(ordering: .acquiring)
         let d = displayed.load(ordering: .relaxed)
@@ -122,19 +125,30 @@ public final class FrameQueue: @unchecked Sendable {
             index += 1
         }
         if best < 0 {
+            // The shown frame's own time is after the media time (a seek back): it can't have run its duration.
             guard d >= 0, let shown = slots[Int(d % Int64(capacity))] else { return .nothing }
             fill(&frame, from: shown)
-            repeatCount.add(1, ordering: .relaxed)
-            return .repeated
+            return .held
         }
         guard let chosen = slots[Int(best % Int64(capacity))] else { return .nothing }
         fill(&frame, from: chosen)
         if best == d {
+            guard FrameQueue.isLate(presentationMs: chosen.presentationMs, durationMs: chosen.durationMs, nextDecoded: d + 1 < h,
+                                    ended: isEnded, mediaTimeMs: mediaTimeMs) else { return .held }
             repeatCount.add(1, ordering: .relaxed)
             return .repeated
         }
         displayed.store(best, ordering: .releasing)
         return .frame
+    }
+
+    /// Spec 4 §6 as corrected 2026-12-15 — the shown frame is late "when no
+    /// frame after the one shown is decoded, though the one shown has run its
+    /// duration by the media time"; an ended clip, or a frame whose duration
+    /// the file doesn't give, is never late.
+    static func isLate(presentationMs: Double, durationMs: Double, nextDecoded: Bool, ended: Bool, mediaTimeMs: Double) -> Bool {
+        guard !nextDecoded, !ended, durationMs > 0 else { return false }
+        return presentationMs + durationMs <= mediaTimeMs
     }
 
     private func fill(_ frame: inout PickedFrame, from decoded: DecodedFrame) {
@@ -152,6 +166,7 @@ public final class FrameQueue: @unchecked Sendable {
         return slots[Int(d % Int64(capacity))]
     }
 
+    /// Spec 4 §6 as corrected 2026-12-15 — the late frames shown again.
     public var repeats: Int64 { repeatCount.load(ordering: .relaxed) }
     public var pushed: Int64 { frameCount.load(ordering: .relaxed) }
 }

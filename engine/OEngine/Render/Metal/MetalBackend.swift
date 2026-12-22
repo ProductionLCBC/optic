@@ -3,7 +3,9 @@
 import Foundation
 import IOSurface
 import Metal
+import OCore
 import simd
+import Synchronization
 
 public enum MetalBackendError: Error, Equatable {
     case noDevice
@@ -41,6 +43,17 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
     public private(set) var missingPipelineCount = 0
     public private(set) var snapshotCount = 0
     public internal(set) var rebuildCount = 0
+    /// Spec 4 §2 as corrected 2026-12-19 — "A channel pass that is due draws
+    /// nothing when its texture already holds the picture it would draw". On
+    /// unless a test turns it off to prove the pictures are the same without it;
+    /// set before rendering, read on the render thread.
+    public var skipsUnchangedChannels = true
+    /// The channel passes the last `encode` drew nothing for. Render thread.
+    public private(set) var unchangedChannelPasses: Int32 = 0
+    /// What each live channel's texture was last drawn with, by channel. The render thread's own, allocated here.
+    private let draws = ChannelDraws(capacity: 128)
+    /// Bumped by a rebuild (Spec 4 §12), which keeps no picture a failed tick may have left.
+    let drawGeneration = Atomic<Int64>(0)
 
     /// Whether a Metal device exists on this machine.
     public static var isAvailable: Bool { MTLCreateSystemDefaultDevice() != nil }
@@ -276,13 +289,19 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
         let token = nextToken
         nextToken += 1
         var slot = ReceiptSlot(token: token)
+        unchangedChannelPasses = 0
 
         // Spec 4 §4 step 5 — under pressure the aux-only passes (a stack rendering for its preview alone, and the
         // channels only it samples) are skipped with the aux passes.
         if !plan.channelPasses.isEmpty, let buffer = queue.makeCommandBuffer() {
             buffer.label = "channels \(tick.tick)"
             for (index, pass) in plan.channelPasses.enumerated() where index * 2 + 1 < picks.capacity && !(options.skipAux && pass.auxOnly) {
-                encodeChannel(pass, picks: picks, index: index, into: buffer, options: options)
+                // Spec 4 §2 as corrected 2026-12-19 — its texture already holds the picture it would draw.
+                if skipsUnchangedChannels && keepsPicture(pass, picks: picks, index: index, options: options) {
+                    unchangedChannelPasses += 1
+                    continue
+                }
+                encodeChannel(pass, picks: picks, index: index, into: buffer, options: options, token: token)
             }
             buffer.commit()
             slot.channel = buffer
@@ -327,11 +346,18 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
     public func completion(of receipt: EncodeReceipt) -> GPUCompletion? {
         guard let slot = receipts.slot(for: receipt.token) else { return nil }
         var failed = false
+        // Spec 4 §13 as corrected 2026-12-19 — in the order they were committed, each buffer from the later of its own
+        // start and the end of the ones before it, since each waits for the one before's textures.
+        var timeline = GPUTimeline()
+        // Spec 4 §13 as corrected 2026-12-21 — when the GPU had done the tick: its last buffer's end, in Mac time
+        // (Metal's host time is the mach absolute time `MonotonicClock` reads).
+        var endSeconds: CFTimeInterval = 0
         func timing(_ buffer: MTLCommandBuffer?) -> Int64? {
             guard let buffer else { return 0 }
             switch buffer.status {
             case .completed:
-                return Int64(max(0, buffer.gpuEndTime - buffer.gpuStartTime) * 1_000_000_000)
+                endSeconds = max(endSeconds, buffer.gpuEndTime)
+                return timeline.own(GPUSpan(start: buffer.gpuStartTime, end: buffer.gpuEndTime))
             case .error:
                 failed = true
                 return 0
@@ -340,7 +366,14 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
             }
         }
         guard let channel = timing(slot.channel), let stack = timing(slot.stack), let sink = timing(slot.sink) else { return nil }
-        return GPUCompletion(channelNs: channel, stackNs: stack, sinkNs: sink, failed: failed)
+        return GPUCompletion(channelNs: channel, stackNs: stack, sinkNs: sink, failed: failed,
+                             endNs: endSeconds > 0 ? Int64((endSeconds * 1e9).rounded()) : 0)
+    }
+
+    /// Spec 4 §13 as corrected 2026-12-19 — each span's own time, in the order given (`GPUTimeline`).
+    static func gpuNanoseconds(_ spans: [GPUSpan?]) -> [Int64] {
+        var timeline = GPUTimeline()
+        return spans.map { timeline.own($0) }
     }
 
     /// Harness: block until the tick's work is done. Never on the render thread.
@@ -387,7 +420,12 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
         }
     }
 
-    private func encodeChannel(_ pass: ChannelPass, picks: PickedFrames, index: Int, into buffer: MTLCommandBuffer, options: EncodeOptions) {
+    /// `token` is the live tick's, whose draw the channel's record remembers; nil off the render thread (the
+    /// thumbnail job's render), which never touches the record.
+    private func encodeChannel(_ pass: ChannelPass, picks: PickedFrames, index: Int, into buffer: MTLCommandBuffer, options: EncodeOptions,
+                               token: Int64? = nil) {
+        // Whatever this draw leaves, the record of the last one no longer describes the texture; a finished draw records itself.
+        if token != nil { draws.forget(channel: pass.channel) }
         guard let target = texture(pass.target) else { return }
         // Spec 4 §7 — an interrupted or restarted transition keeps the picture as it was: copy it first.
         if pass.snapshotOutgoing, let outgoing = pass.outgoing, case .texture(let handle) = outgoing.source, let snapshot = texture(handle),
@@ -428,7 +466,9 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
         encoder.setRenderPipelineState(pipeline)
         var uniforms = ChannelUniforms()
         if let incoming {
-            uniforms.incomingRect = MetalBackend.rect(ControlLoop.contentRect(source: incoming.size, channel: pass.size))
+            let rect = ControlLoop.contentRect(source: incoming.size, channel: pass.size)
+            uniforms.incomingRect = MetalBackend.rect(rect)
+            uniforms.incomingTaps = MetalBackend.taps(incoming, drawnIn: rect, of: target)
             uniforms.incomingRange = ColorMath.rangeExpansion(range: incomingRange, bits: ColorMath.bits(for: incomingLayout))
             uniforms.codeScales.x = ColorMath.codeScale(for: incomingLayout)
             uniforms.incomingMatrix = ColorMath.ycbcrToRGB(pass.incoming.matrix)
@@ -437,7 +477,9 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
             encoder.setFragmentTexture(incoming.plane1 ?? incoming.plane0, index: 1)
         }
         if let outgoing, let binding = pass.outgoing {
-            uniforms.outgoingRect = MetalBackend.rect(ControlLoop.contentRect(source: outgoing.size, channel: pass.size))
+            let rect = ControlLoop.contentRect(source: outgoing.size, channel: pass.size)
+            uniforms.outgoingRect = MetalBackend.rect(rect)
+            uniforms.outgoingTaps = MetalBackend.taps(outgoing, drawnIn: rect, of: target)
             uniforms.outgoingRange = ColorMath.rangeExpansion(range: binding.range, bits: ColorMath.bits(for: outgoing.layout))
             uniforms.codeScales.y = ColorMath.codeScale(for: outgoing.layout)
             uniforms.outgoingMatrix = ColorMath.ycbcrToRGB(binding.matrix)
@@ -461,9 +503,89 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
             blit.generateMipmaps(for: target)
             blit.endEncoding()
         }
+        if let token, let key = drawKey(pass, picks: picks, index: index, options: options) {
+            draws.remember(channel: pass.channel, ChannelDraw(key: key, token: token, verified: false,
+                                                              generation: drawGeneration.load(ordering: .relaxed)))
+        }
+    }
+
+    /// Spec 4 §2 as corrected 2026-12-19 — what a channel pass's picture is
+    /// made of when it can be kept: "a video showing the same decoded frame of
+    /// the same instance as when the pass last drew it, into the same texture,
+    /// under the same grade and at the same size, with no transition running".
+    /// The decoded frame is the picked planes and their time; the texture its
+    /// handle and allocation serial; the pressure that drops the blur and the
+    /// mips (Spec 4 §12), and whether mips are asked for, change the picture
+    /// too. Nil for a pass that draws anything else.
+    private func drawKey(_ pass: ChannelPass, picks: PickedFrames, index: Int, options: EncodeOptions) -> ChannelDrawKey? {
+        guard pass.transition == nil, pass.outgoing == nil, !pass.snapshotOutgoing,
+              case .instance(let instance, _) = pass.incoming.source, index * 2 < picks.capacity else { return nil }
+        let picked = picks[index * 2]
+        guard let plane0 = picked.plane0 else { return nil }
+        return ChannelDrawKey(target: pass.target, targetSerial: resources.serial(pass.target), instance: instance,
+                              plane0: ObjectIdentifier(plane0), plane1: picked.plane1.map(ObjectIdentifier.init),
+                              presentationMs: picked.presentationMs, pickedLayout: picked.layout, layout: pass.incoming.layout,
+                              matrix: pass.incoming.matrix, range: pass.incoming.range, size: pass.size, grade: pass.grade,
+                              generateMips: pass.generateMips, dropExtras: options.dropExtras)
+    }
+
+    /// Spec 4 §2 as corrected 2026-12-19 — the pass may draw nothing: the
+    /// source showed again the frame it showed before (held, or a late frame
+    /// repeated, Spec 4 §6), the pass is the one that last drew this channel's
+    /// texture, and the GPU finished that draw without an error (an error, or a
+    /// rebuild after one, leaves a picture to draw again, Spec 4 §12).
+    private func keepsPicture(_ pass: ChannelPass, picks: PickedFrames, index: Int, options: EncodeOptions) -> Bool {
+        guard index * 2 < picks.capacity else { return false }
+        let result = picks.result(at: index * 2)
+        guard result == .held || result == .repeated, let key = drawKey(pass, picks: picks, index: index, options: options),
+              var draw = draws.draw(channel: pass.channel), draw.key == key,
+              draw.generation == drawGeneration.load(ordering: .relaxed) else { return false }
+        if !draw.verified {
+            guard let receipt = receipts.slot(for: draw.token), receipt.channel?.status == .completed else { return false }
+            draw.verified = true
+            draws.remember(channel: pass.channel, draw)
+        }
+        return true
     }
 
     static func rect(_ uv: UVRect) -> SIMD4<Float> { SIMD4(uv.u, uv.v, uv.width, uv.height) }
+
+    /// Spec 4 §7 as corrected 2026-12-19 — "Where the fit draws a source at
+    /// less than two-thirds of its size, stage 1 takes ... a grid of bilinear
+    /// taps ..., as many across and down as the source is larger, rounded up
+    /// (three by three for a source 2.2 times larger), at most eight; nearer
+    /// 1:1 it takes one tap." The count along one axis, for a source `source`
+    /// pixels long drawn over `drawn` target pixels: one unless the source is
+    /// more than 1.5 times larger, and one for a size that isn't one.
+    static func tapCount(source: Int, drawn: Double) -> Int {
+        guard source > 0, drawn > 0, drawn.isFinite else { return 1 }
+        let scale = Double(source) / drawn
+        guard scale > 1.5 else { return 1 }
+        return min(8, Int(scale.rounded(.up)))
+    }
+
+    /// Spec 4 §7 as corrected 2026-12-19 — "... spread evenly over the source
+    /// pixels it covers". A channel pixel covers 1/drawn of the source along
+    /// each axis; its taps sit at the centers of that span's equal parts, so
+    /// they are 1/(drawn × count) apart in the source's 0...1 coordinates.
+    /// Across, down, spacing across, spacing down: the shader's `taps`. Each
+    /// axis takes its own count; the fit keeps the aspect, so the two agree
+    /// except in the blur's stage 1, which stretches the source to its scratch.
+    static func taps(sourceWidth: Int, sourceHeight: Int, drawnWidth: Double, drawnHeight: Double) -> SIMD4<Float> {
+        let across = tapCount(source: sourceWidth, drawn: drawnWidth)
+        let down = tapCount(source: sourceHeight, drawn: drawnHeight)
+        let spacingAcross = across > 1 ? Float(1 / (drawnWidth * Double(across))) : 0
+        let spacingDown = down > 1 ? Float(1 / (drawnHeight * Double(down))) : 0
+        return SIMD4(Float(across), Float(down), spacingAcross, spacingDown)
+    }
+
+    /// The taps for a bound source letterboxed into `rect` of `target`: the
+    /// texture's own size counts (a blurred source is its half-resolution
+    /// scratch, drawn larger than it is), against the target pixels it covers.
+    private static func taps(_ source: BoundSource, drawnIn rect: UVRect, of target: MTLTexture) -> SIMD4<Float> {
+        taps(sourceWidth: source.plane0?.width ?? source.size.width, sourceHeight: source.plane0?.height ?? source.size.height,
+             drawnWidth: Double(rect.width) * Double(target.width), drawnHeight: Double(rect.height) * Double(target.height))
+    }
 
     /// Spec 4 §7 — stage 1 into the half-resolution scratch, then the two blur passes.
     private func encodeBlur(source: BoundSource, binding: SourceBinding, radius: Float, scratch: BlurScratch.Pair, into buffer: MTLCommandBuffer) {
@@ -487,6 +609,9 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
         }
         pass(scratch.a, convertPipeline) { encoder in
             var uniforms = ChannelUniforms()
+            // Spec 4 §7 as corrected 2026-12-19 — "The blur's half-resolution stage 1 takes its taps the same way":
+            // the whole source, stretched over the scratch.
+            uniforms.incomingTaps = MetalBackend.taps(source, drawnIn: UVRect(u: 0, v: 0, width: 1, height: 1), of: scratch.a)
             uniforms.incomingRange = ColorMath.rangeExpansion(range: binding.range, bits: ColorMath.bits(for: source.layout))
             uniforms.codeScales.x = ColorMath.codeScale(for: source.layout)
             uniforms.incomingMatrix = ColorMath.ycbcrToRGB(binding.matrix)
@@ -817,16 +942,20 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
     }
 
     /// Read a texture back into `frame`, reusing its pixel storage and the
-    /// `staging` buffer when the sizes still fit, so a caller that reads back
-    /// every second (the last-good copies, Spec 4 §12) allocates nothing after
-    /// its first pass. The spike's soak swung by 30 MB a second without this.
+    /// `staging` buffer whenever they are big enough, so a caller that reads
+    /// back every second (the last-good copies, Spec 4 §12) allocates nothing
+    /// after its first pass, nor when an output switches between stacks of two
+    /// sizes, once it has shown the larger. The spike's soak swung by 30 MB a
+    /// second without the first; the heavier show's kept 210 MB more for want
+    /// of the second.
     func readback(texture: MTLTexture, into frame: inout CapturedFrame, staging: inout MTLBuffer?) -> Bool {
         guard texture.pixelFormat == .rgba16Float else { return false }
         let width = texture.width
         let height = texture.height
         let bytesPerRow = width * 8
         let length = bytesPerRow * height
-        if staging == nil || staging?.length != length {
+        if (staging?.length ?? 0) < length {
+            staging = nil
             staging = device.makeBuffer(length: length, options: .storageModeShared)
         }
         guard let buffer = staging, let command = queue.makeCommandBuffer(), let blit = command.makeBlitCommandEncoder() else { return false }
@@ -839,9 +968,7 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
             log.error("readback of \(texture.label ?? "a texture") did not complete within the bound")
             return false
         }
-        if frame.width != width || frame.height != height {
-            frame = CapturedFrame(width: width, height: height)
-        }
+        if frame.width != width || frame.height != height { frame.resize(width: width, height: height) }
         let halves = buffer.contents().bindMemory(to: Float16.self, capacity: width * height * 4)
         frame.pixels.withUnsafeMutableBufferPointer { pixels in
             for i in 0..<(width * height) {
@@ -931,6 +1058,68 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
     }
 }
 
+/// Spec 4 §2 as corrected 2026-12-19 — what a channel's texture was last
+/// drawn with (`MetalBackend.drawKey`). Plain values: comparing two allocates
+/// nothing.
+struct ChannelDrawKey: Equatable {
+    var target: TextureHandle
+    var targetSerial: UInt64
+    var instance: InstanceHandle
+    var plane0: ObjectIdentifier
+    var plane1: ObjectIdentifier?
+    var presentationMs: Double
+    var pickedLayout: SourceLayout
+    var layout: SourceLayout
+    var matrix: ColorMatrix
+    var range: ColorRange
+    var size: PixelSize
+    var grade: GradeParameters
+    var generateMips: Bool
+    var dropExtras: Bool
+}
+
+/// A channel's last draw: its key, the tick's encode token, whether the GPU
+/// was seen to finish it, and the rebuild generation it was drawn in.
+struct ChannelDraw {
+    var key: ChannelDrawKey
+    var token: Int64
+    var verified: Bool
+    var generation: Int64
+}
+
+/// The render thread's record of each channel's last draw, by channel number
+/// (1 to the capacity; a channel beyond it is always drawn). Allocated once.
+final class ChannelDraws: @unchecked Sendable {
+    let capacity: Int
+    private let slots: UnsafeMutablePointer<ChannelDraw?>
+
+    init(capacity: Int) {
+        self.capacity = max(1, capacity)
+        slots = UnsafeMutablePointer<ChannelDraw?>.allocate(capacity: self.capacity)
+        slots.initialize(repeating: nil, count: self.capacity)
+    }
+
+    deinit {
+        slots.deinitialize(count: capacity)
+        slots.deallocate()
+    }
+
+    func draw(channel: Int) -> ChannelDraw? {
+        guard channel >= 1, channel <= capacity else { return nil }
+        return slots[channel - 1]
+    }
+
+    func remember(channel: Int, _ draw: ChannelDraw) {
+        guard channel >= 1, channel <= capacity else { return }
+        slots[channel - 1] = draw
+    }
+
+    func forget(channel: Int) {
+        guard channel >= 1, channel <= capacity else { return }
+        slots[channel - 1] = nil
+    }
+}
+
 /// The three command buffers of a tick, kept until their completion is read.
 struct ReceiptSlot {
     var token: Int64
@@ -940,6 +1129,32 @@ struct ReceiptSlot {
 
     init(token: Int64) {
         self.token = token
+    }
+}
+
+/// A command buffer's run on the GPU, in seconds of the GPU's clock (its `gpuStartTime` and `gpuEndTime`).
+struct GPUSpan: Equatable, Sendable {
+    var start: Double
+    var end: Double
+}
+
+/// Spec 4 §13 as corrected 2026-12-19 — "GPU time from command-buffer
+/// timestamps (channel, stack and sink buffers separately, each from the
+/// later of its own start and the end of the tick's buffers before it; their
+/// sum is the tick's GPU time, which the budget and the soak judge". The GPU
+/// starts a tick's buffers together and each waits for the textures of the
+/// one before, so their whole spans overlap. Fed the buffers in the order
+/// they were committed; a span that ends at or before its start, or none at
+/// all, counts nothing and holds back no one. A value with nothing to
+/// allocate, since the render thread and the sinks read completions.
+struct GPUTimeline {
+    private var lastEnd = -Double.infinity
+
+    mutating func own(_ span: GPUSpan?) -> Int64 {
+        guard let span, span.end > span.start else { return 0 }
+        let start = max(span.start, lastEnd)
+        lastEnd = max(lastEnd, span.end)
+        return Int64((max(0, span.end - start) * 1_000_000_000).rounded())
     }
 }
 

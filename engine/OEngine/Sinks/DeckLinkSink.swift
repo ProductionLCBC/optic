@@ -83,8 +83,8 @@ public final class DeckLinkClock: MasterClock, @unchecked Sendable {
     public func start(rate: FrameRate, handler: @escaping @Sendable (TickTime) -> Void) {
         guard let first = hardwareNow(), !running.exchange(true, ordering: .acquiringAndReleasing) else { return }
         let period = rate.nanosecondsPerFrame
-        let thread = Thread { [self] in
-            RealtimeThread.promote(periodNs: period)
+        // Spec 4 §3 — "Master clock: real-time (time-constraint policy)".
+        thread = RealtimeThread.spawn(name: "o.engine.clock.decklink", periodNs: period) { [self] in
             var tick: Int64 = 0
             var target = first + period
             while running.load(ordering: .relaxed) {
@@ -104,10 +104,6 @@ public final class DeckLinkClock: MasterClock, @unchecked Sendable {
                 if cardAt > target + period { target = cardAt + period }
             }
         }
-        thread.name = "o.engine.clock.decklink"
-        thread.qualityOfService = .userInteractive
-        self.thread = thread
-        thread.start()
     }
 
     public func stop() {

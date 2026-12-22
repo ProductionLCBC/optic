@@ -27,6 +27,13 @@ public protocol RenderBackend: AnyObject, Sendable {
     /// only; must not allocate from engine code, lock, or wait.
     func encode(_ tick: TickTime, plan: FramePlan, picks: PickedFrames, options: EncodeOptions) -> EncodeReceipt
 
+    /// Spec 4 §2 as corrected 2026-12-19 — "A channel pass that is due draws
+    /// nothing when its texture already holds the picture it would draw": how
+    /// many of the last `encode`'s channel passes drew nothing for that, so the
+    /// tick's record counts the passes drawn (Spec 4 §13). Render thread only,
+    /// read after `encode`.
+    var unchangedChannelPasses: Int32 { get }
+
     /// Spec 4 §13 — the GPU timings of an earlier tick, once its command
     /// buffers completed; nil while they are in flight. Polled, never waited
     /// for (Spec 4 §3: the render thread never waits on anyone).
@@ -55,6 +62,7 @@ public protocol RenderBackend: AnyObject, Sendable {
 }
 
 extension RenderBackend {
+    public var unchangedChannelPasses: Int32 { 0 }
     public func prepare(_ plan: FramePlan) {}
     public func rebuild() {}
     public func readback(_ handle: TextureHandle) -> CapturedFrame? { nil }
@@ -113,9 +121,10 @@ public struct TextureDescriptor: Equatable, Sendable {
     }
 }
 
-/// Spec 4 §4 step 5 and §12 — what the render loop decided for this tick:
-/// skip the aux passes when the previous tick left no headroom, and drop the
-/// blur passes and mip generation after three consecutive overruns.
+/// Spec 4 §4 step 5 and §12 as corrected 2026-12-21 — what the render loop
+/// decided for this tick: skip the aux passes when the GPU hadn't done the
+/// tick before when this one started, and drop the blur passes and mip
+/// generation when three ticks in a row started so.
 public struct EncodeOptions: Equatable, Sendable {
     public var skipAux: Bool
     public var dropExtras: Bool
@@ -137,20 +146,27 @@ public struct EncodeReceipt: Equatable, Sendable {
     }
 }
 
-/// Spec 4 §13 — "GPU time from command-buffer timestamps (channel, stack and
-/// sink buffers separately)"; Spec 4 §12 — "Metal device lost or command
-/// buffer error" is reported here and recovered elsewhere.
+/// Spec 4 §13 as corrected 2026-12-19 and 2026-12-21 — "GPU time from
+/// command-buffer timestamps (channel, stack and sink buffers separately, each
+/// from the later of its own start and the end of the tick's buffers before
+/// it; their sum is the tick's GPU time, recorded for reading", and when the
+/// GPU had done the tick, for "how long after that tick's start it had";
+/// Spec 4 §12 — "Metal device lost or command buffer error" is reported here
+/// and recovered elsewhere.
 public struct GPUCompletion: Equatable, Sendable {
     public var channelNs: Int64
     public var stackNs: Int64
     public var sinkNs: Int64
     public var failed: Bool
+    /// When the tick's last buffer ended, in Mac time (`MonotonicClock`); 0 when the tick had no buffer.
+    public var endNs: Int64
 
-    public init(channelNs: Int64, stackNs: Int64, sinkNs: Int64, failed: Bool = false) {
+    public init(channelNs: Int64, stackNs: Int64, sinkNs: Int64, failed: Bool = false, endNs: Int64 = 0) {
         self.channelNs = channelNs
         self.stackNs = stackNs
         self.sinkNs = sinkNs
         self.failed = failed
+        self.endNs = endNs
     }
 
     public var totalNs: Int64 { channelNs + stackNs + sinkNs }

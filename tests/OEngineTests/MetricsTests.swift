@@ -129,14 +129,14 @@ final class SoakThresholdTests: XCTestCase {
 
         run = clean(minutes: 12)
         for frame in 0..<4 { run.add(PresentRecord(output: 1, frame: Int64(frame), rePresented: true, latencyNs: 0, completion: nil, dropsSinceStart: 0)) }
-        XCTAssertEqual(SoakThresholds.evaluate(run), [.displayRePresents(output: 1, count: 4, allowed: 2)])
+        XCTAssertEqual(SoakThresholds.evaluate(run), [.displayHeldOrLost(output: 1, frames: HeldOrLost(rePresented: 4), allowed: 2)])
 
         run = clean(minutes: 12)
-        var slow = TickRecord()
-        slow.frame = 99_999
-        slow.gpuStackNs = 9_000_000
-        for _ in 0..<500 { run.add(slow) }
-        XCTAssertEqual(SoakThresholds.evaluate(run), [.gpuP99OverBudget(p99Ns: 9_000_000, budgetNs: 8_333_333)])
+        var behind = TickRecord()
+        behind.frame = 99_999
+        behind.gpuBehind = 2
+        run.add(behind)
+        XCTAssertEqual(SoakThresholds.evaluate(run), [.gpuTwoTicksBehind(ticks: 1)])
 
         run = clean(minutes: 12)
         var late = TickRecord()
@@ -165,6 +165,82 @@ final class SoakThresholdTests: XCTestCase {
         run = clean(minutes: 12)
         run.add(MinuteRecord(minute: 12, memoryBytes: 800_000_000, decoderSessions: 2, textCacheHitRate: 1, audioUnderruns: 0, watchdogEvents: 1, watchdogRecoveries: 1))
         XCTAssertEqual(SoakThresholds.evaluate(run), [.watchdogRecoveries(count: 1)])
+    }
+
+    /// Spec 4 §2 and §13 as corrected 2026-12-21 — "no tick whose GPU work was
+    /// still running when the tick two after it started"; the busy time "is
+    /// recorded and not judged": the GPU slows its own clock when it isn't
+    /// busy, and three to six 5K previews a tick all read about 12 ms on the
+    /// bench's iMac.
+    func test_theSoakJudgesWhetherTheGPUKeptUpNotItsBusyTime() {
+        var run = clean(minutes: 12)
+        var busy = TickRecord()
+        busy.frame = 99_999
+        busy.gpuStackNs = 12_000_000    // over half the tick: read, not judged
+        busy.gpuBehind = 1              // the tick before still running: aux work shed, no frame lost
+        for _ in 0..<500 { run.add(busy) }
+        XCTAssertEqual(SoakThresholds.evaluate(run), [])
+        var late = TickRecord()
+        late.frame = 100_000
+        late.gpuBehind = 2
+        run.add(late)
+        run.add(late)
+        XCTAssertEqual(SoakThresholds.evaluate(run), [.gpuTwoTicksBehind(ticks: 2)])
+    }
+
+    /// Spec 4 §13 as corrected 2026-12-21 — the record says "how far behind the
+    /// GPU was when the tick started ... and, when the GPU had done the tick
+    /// before, how long after that tick's start it had"; "records written
+    /// before read as none behind".
+    func test_theRecordCarriesHowFarBehindTheGPUWasAndWhenItHadDoneTheTickBefore() {
+        var record = TickRecord()
+        record.frame = 7
+        record.gpuBehind = 1
+        record.gpuDoneNs = 14_500_000
+        let line = BlackBox.line(for: record)
+        XCTAssertTrue(line.contains("\"gpuBehind\":1"), line)
+        XCTAssertTrue(line.contains("\"gpuDoneNs\":14500000"), line)
+        var run = SoakRun(tickNanoseconds: 16_666_667, sdiOutputs: [], displayOutputs: [])
+        BlackBoxReader.add(line: line, to: &run)
+        XCTAssertEqual(run.ticks.last?.gpuBehind, 1)
+        XCTAssertEqual(run.ticks.last?.gpuDoneNs, 14_500_000)
+        var caughtUp = TickRecord()
+        caughtUp.frame = 8
+        XCTAssertFalse(BlackBox.line(for: caughtUp).contains("gpuBehind"), "none behind stays off the line")
+        let old = "{\"auxSkipped\":0,\"channelPasses\":1,\"cpuEncodeNs\":90000,\"frame\":9,\"gpuChannelNs\":180000,\"gpuSinkNs\":0,\"gpuStackNs\":1200000,\"kind\":\"tick\",\"masterTimeNs\":5,\"planReused\":false,\"queueDepths\":[],\"stackPasses\":2,\"textLate\":0,\"videoRepeat\":[]}"
+        BlackBoxReader.add(line: old, to: &run)
+        XCTAssertEqual(run.ticks.last?.frame, 9)
+        XCTAssertEqual(run.ticks.last?.gpuBehind, 0, "a record written before reads as none behind")
+        XCTAssertEqual(run.ticks.last?.gpuDoneNs, 0)
+    }
+
+    /// Spec 4 §13 as corrected 2026-12-15 — "a display's frames held or lost,
+    /// taken together, at or below the expected drift rate": its re-presents
+    /// and drops, the frames it skipped, and the frames macOS showed late or
+    /// never. Adam's run of 2026-11-30 skipped 151 frames in 45 minutes with no
+    /// re-present, and the old line passed it.
+    func test_aDisplaysSkipsDropsAndScreenFramesAreJudgedWithItsRePresents() {
+        var run = clean(minutes: 12)
+        run.add(PresentRecord(output: 1, frame: 100, rePresented: false, latencyNs: 33_333_333, completion: .completed, dropsSinceStart: 0,
+                              refresh: DisplayRefresh(lateNs: 2_000_000, drawableWaitNs: 30_000, missedVsyncs: 0, skipped: 3)))
+        XCTAssertEqual(SoakThresholds.evaluate(run), [.displayHeldOrLost(output: 1, frames: HeldOrLost(skipped: 3), allowed: 2)],
+                       "skips alone fail the run")
+
+        run = clean(minutes: 12)
+        run.add(PresentRecord(output: 1, frame: 100, rePresented: true, latencyNs: 0, completion: nil, dropsSinceStart: 0))
+        run.add(ScreenReport(output: 1, frame: 90, vsyncsLate: 0, first: true))
+        run.add(ScreenReport(output: 1, frame: 120, vsyncsLate: -1, first: false))
+        XCTAssertEqual(SoakThresholds.evaluate(run), [], "one re-present and one frame never shown: two, as allowed")
+
+        run.add(ScreenReport(output: 1, frame: 150, vsyncsLate: 1, first: false))
+        XCTAssertEqual(SoakThresholds.evaluate(run), [.displayHeldOrLost(output: 1, frames: HeldOrLost(rePresented: 1, shownLate: 1, neverShown: 1),
+                                                                         allowed: 2)])
+
+        run = clean(minutes: 12)
+        run.add(PresentRecord(output: 1, frame: 100, rePresented: false, latencyNs: 33_333_333, completion: .completed, dropsSinceStart: 3))
+        XCTAssertEqual(SoakThresholds.evaluate(run), [.displayHeldOrLost(output: 1, frames: HeldOrLost(dropped: 3), allowed: 2)])
+        XCTAssertEqual(BlackBoxReader.describe(.displayHeldOrLost(output: 1, frames: HeldOrLost(rePresented: 1, dropped: 3, skipped: 2), allowed: 2)),
+                       "display output 1: 6 frames held or lost (re-presented 1, dropped 3, skipped 2, shown late 0, never shown 0), 2 allowed")
     }
 
     func test_memoryBaselineIsTheTenthMinute() {

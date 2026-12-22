@@ -7,8 +7,10 @@ import OCore
 /// Spec 4 §10 — "Multiviewer and preview. Aux passes downscale the stack
 /// textures into small BGRA8 sRGB textures at most 30 times a second, backed
 /// by IOSurfaces." Spec 4 §5 — "a quarter-size multiviewer". Spec 4 §4 step 5
-/// — "Encode aux passes only if the previous tick's GPU time left headroom;
-/// otherwise skip them and count the skip." Area 5 reading, approved on
+/// — "Encode aux passes only if the previous tick's GPU work was done when
+/// this tick started; otherwise skip them and count the skip (corrected
+/// 2026-12-21 from the previous tick's GPU time leaving headroom, section 2)."
+/// Area 5 reading, approved on
 /// 2026-11-03: the multiviewer is the app's arrangement of one quarter-size
 /// preview per stack, and a stack no output feeds renders at the preview rate
 /// as aux-only work.
@@ -83,6 +85,128 @@ final class PreviewPassTests: XCTestCase {
     }
 }
 
+/// Spec 4 §16, Area 21's fixes (added 2026-12-21) — "Previews and channel
+/// pictures read their source pixels in pairs and come out each block's mean
+/// within one code value, for blocks even, odd and of a size that doesn't
+/// divide the source." Every pixel of a preview and of a channel picture is
+/// held to the mean, worked out here, of the block of source pixels it covers
+/// (Spec 4 §10), over noise, so a pass that read a wrong pixel or weighed one
+/// wrongly would be several code values off somewhere. A test can't count a
+/// pass's reads; the time they save is the bench's to show.
+final class BlockMeanTests: XCTestCase {
+    var backend: MetalBackend!
+
+    override func setUpWithError() throws {
+        backend = try MetalHarness.backend()
+    }
+
+    /// Opaque noise whose every value is a multiple of 1/1024, which a half
+    /// float holds exactly, so the texture holds what the reference averages.
+    func noise(width: Int, height: Int, seed: UInt64) -> CapturedFrame {
+        var frame = CapturedFrame(width: width, height: height)
+        var state = seed
+        func next() -> Float {
+            state = state &* 6364136223846793005 &+ 1442695040888963407
+            return Float((state >> 33) % 1025) / 1024
+        }
+        for y in 0..<height {
+            for x in 0..<width {
+                frame[x, y] = LinearPixel(r: next(), g: next(), b: next(), a: 1)
+            }
+        }
+        return frame
+    }
+
+    /// The code values of the mean of the `across` by `down` block of `source`
+    /// centered on `center` (in the source's 0 to 1 coordinates), clamped at
+    /// its edges, taken in linear light and sRGB-encoded as the target is.
+    func blockMean(_ source: CapturedFrame, center: (x: Double, y: Double), across: Int, down: Int) -> [Int] {
+        let firstX = Int((center.x * Double(source.width) - Double(across - 1) / 2).rounded(.down))
+        let firstY = Int((center.y * Double(source.height) - Double(down - 1) / 2).rounded(.down))
+        var sum = [0.0, 0.0, 0.0]
+        for y in firstY..<(firstY + down) {
+            for x in firstX..<(firstX + across) {
+                let p = source[min(max(x, 0), source.width - 1), min(max(y, 0), source.height - 1)]
+                sum[0] += Double(p.r)
+                sum[1] += Double(p.g)
+                sum[2] += Double(p.b)
+            }
+        }
+        let count = Double(across * down)
+        return sum.map { Int((Double(ColorMath.srgbEncode(Float($0 / count))) * 255).rounded()) }
+    }
+
+    /// The worst difference, in code values, between a BGRA8 readback and the
+    /// expected red, green and blue of each pixel, and where it is; alpha must
+    /// be opaque everywhere.
+    func worstDifference(_ readback: (bytes: Data, width: Int, height: Int), expected: (Int, Int) -> [Int]) -> (codes: Int, x: Int, y: Int) {
+        let bytes = [UInt8](readback.bytes)
+        var worst = (codes: 0, x: 0, y: 0)
+        for y in 0..<readback.height {
+            for x in 0..<readback.width {
+                let i = (y * readback.width + x) * 4
+                let rgb = [Int(bytes[i + 2]), Int(bytes[i + 1]), Int(bytes[i])]
+                let want = expected(x, y)
+                var codes = zip(rgb, want).map { abs($0 - $1) }.max() ?? 0
+                if bytes[i + 3] != 255 { codes = max(codes, 255 - Int(bytes[i + 3])) }
+                if codes > worst.codes { worst = (codes, x, y) }
+            }
+        }
+        return worst
+    }
+
+    func draw(_ pass: AuxPass) {
+        let plan = FramePlan(frame: 0, auxPasses: [pass])
+        backend.prepare(plan)
+        let receipt = backend.encode(TickTime(tick: 0, reference: .zero, wake: .zero), plan: plan, picks: PickedFrames(capacity: 4), options: EncodeOptions())
+        backend.waitForCompletion(of: receipt)
+    }
+
+    /// Previews: a 96 by 52 stack in blocks of 4 by 4, a 75 by 39 one in
+    /// blocks of 3 by 3, and a 100 by 70 one into 11 by 8, blocks of 10 by 9
+    /// at a ratio that isn't whole.
+    func test_aPreviewIsEachBlocksMeanWithinOneCodeValue() throws {
+        let cases = [(source: (96, 52), target: (24, 13), taps: (4, 4)),
+                     (source: (75, 39), target: (25, 13), taps: (3, 3)),
+                     (source: (100, 70), target: (11, 8), taps: (10, 9))]
+        for (index, item) in cases.enumerated() {
+            let frame = noise(width: item.source.0, height: item.source.1, seed: UInt64(index + 1))
+            let preview = backend.makeTexture(TextureDescriptor(role: .preview, size: PixelSize(width: item.target.0, height: item.target.1), label: "preview"))
+            draw(AuxPass(kind: .preview, stack: 1, source: backend.makeStill(frame, label: "noise"), target: preview))
+            let readback = try XCTUnwrap(backend.readbackBGRA8(preview))
+            let worst = worstDifference(readback) { x, y in
+                self.blockMean(frame, center: ((Double(x) + 0.5) / Double(item.target.0), (Double(y) + 0.5) / Double(item.target.1)),
+                               across: item.taps.0, down: item.taps.1)
+            }
+            XCTAssertLessThanOrEqual(worst.codes, 1, "\(item.source) into \(item.target): \(worst.codes) code values off at (\(worst.x), \(worst.y))")
+        }
+    }
+
+    /// Channel pictures, into 256 by 144: a 1024 by 576 channel in blocks of
+    /// 4 by 4 filling the picture, and a 1000 by 600 one in blocks of 5 by 5
+    /// (1000 into 240 isn't whole), pillarboxed with black sides.
+    func test_aChannelPictureIsEachBlocksMeanWithinOneCodeValue() throws {
+        let size = ControlLoop.pictureSize
+        for (index, item) in [(source: (1024, 576), taps: 4), (source: (1000, 600), taps: 5)].enumerated() {
+            let frame = noise(width: item.source.0, height: item.source.1, seed: UInt64(index + 11))
+            let uniforms = MetalBackend.pictureUniforms(source: PixelSize(width: item.source.0, height: item.source.1), target: size)
+            XCTAssertEqual(Int(uniforms.taps.x), item.taps)
+            XCTAssertEqual(Int(uniforms.taps.y), item.taps)
+            let fit = (x: Double(uniforms.fit.x), y: Double(uniforms.fit.y), width: Double(uniforms.fit.z), height: Double(uniforms.fit.w))
+            let picture = backend.makeTexture(TextureDescriptor(role: .preview, size: size, label: "picture"))
+            draw(AuxPass(kind: .picture, stack: 0, source: backend.makeStill(frame, label: "noise"), target: picture, channel: 1))
+            let readback = try XCTUnwrap(backend.readbackBGRA8(picture))
+            let worst = worstDifference(readback) { x, y in
+                let local = (x: ((Double(x) + 0.5) / Double(size.width) - fit.x) / fit.width,
+                             y: ((Double(y) + 0.5) / Double(size.height) - fit.y) / fit.height)
+                guard (0...1).contains(local.x), (0...1).contains(local.y) else { return [0, 0, 0] }
+                return self.blockMean(frame, center: local, across: item.taps, down: item.taps)
+            }
+            XCTAssertLessThanOrEqual(worst.codes, 1, "\(item.source): \(worst.codes) code values off at (\(worst.x), \(worst.y))")
+        }
+    }
+}
+
 /// The plan side of the previews: their rate, their source and the stacks no
 /// output feeds (Spec 4 §2, §10; Area 5 reading).
 final class PreviewPlanTests: XCTestCase {
@@ -136,11 +260,11 @@ final class PreviewPlanTests: XCTestCase {
         XCTAssertTrue(plan.channelPasses.isEmpty, "no due stack samples channel 1 this tick")
         XCTAssertTrue(plan.auxPasses.isEmpty)
         XCTAssertEqual(backend.encoded.map(\.stackPasses), [[1, 2], [1]])
-        // Under pressure the aux-only work is skipped and counted (Spec 4 §4 step 5, §13).
-        backend.simulatedGPUMilliseconds = 12
-        engine.tick()   // frame 2: measured over budget
-        engine.tick()   // frame 3: the render thread sees it; not a preview tick
-        engine.tick()   // frame 4: a preview tick under pressure
+        // With the GPU behind the aux-only work is skipped and counted (Spec 4 §4 step 5 as corrected 2026-12-21, §13).
+        backend.pendingTicks = 1    // each tick's work still running when the next starts
+        engine.tick()   // frame 2: finds frame 1 running
+        engine.tick()   // frame 3: finds frame 2 running; not a preview tick
+        engine.tick()   // frame 4: a preview tick, frame 3 running
         let encoded = try XCTUnwrap(backend.encoded.last)
         XCTAssertEqual(encoded.stackPasses, [1], "the aux-only stack pass was not encoded")
         XCTAssertEqual(encoded.channelPasses, 0, "nor the channel pass only it needed")
