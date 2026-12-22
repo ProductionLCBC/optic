@@ -26,6 +26,7 @@ Every output gets a frame on every refresh. If a new frame is late, the previous
 
 - Output to displays and Blackmagic DeckLink SDI cards in 10-bit, including interlaced formats, with a preview and multiviewer in the app.
 - Hardware video decoding, with audio routed to numbered outputs with gain control.
+- Steady playback with several layers of video running at once. A 4K clip on an HD output is scaled down cleanly, so fine detail doesn't shimmer.
 - Go and timed cues, Next and Last, and song sections with their own colors.
 - A shared song library. Playlists can link to a song or keep their own local copy of it.
 - Presets that control how text looks on each output, and a lyric editor where each break in the text becomes a cue.
@@ -40,7 +41,7 @@ Every output gets a frame on every refresh. If a new frame is late, the previous
 
 ## What's next
 
-Right now we're working on smoother playback and better picture quality on the outputs, along with fixes from hands-on use. That all needs to be done before the first Sunday.
+Everything planned for the first Sunday is built. What's left before then is more testing by hand, and fixing what it turns up.
 
 After the first Sunday, the plan is to add NDI output, live camera and capture inputs, sharing the library between campuses, undo for live actions, a pre-flight check before each service, a scheduler, and export and import.
 

@@ -32,11 +32,11 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 14 | Edit mode, minimal: the Cues page with the inspector and palette, stack editor, channel sheet, preset editor with text styles, small editors for grades, transitions, audio transitions and macros; the render and uses queries | `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-11-28, with a twenty-minute soak of ef279ac accepted in place of a green three-hour run; every spec correction (G-8 to G-45, Specs 3, 4 and 9, American spelling) went on the branch before its code; `area/edit` merged into `main` with `--no-ff` (a08c5d2), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 15 | Macros, basic: command lists without guards, the clears tab | `specs/2-commands.md` | merged | Adam's `approved` on 2026-11-10 as built, with every reading in the brief; `area/macros` merged into `main` with `--no-ff` (8ae03ef), with its Spec 2 §3, §5, §6, §9 and Spec 1 §2 corrections (1894f17); `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 16 | Audio, basic: routing to numbered outputs, gain | `specs/4-render-pipeline.md` §11 | merged | Adam's `approved` on 2026-11-04 with every reading as built; `area/audio` merged into `main` with `--no-ff` (89641e9), branch and worktree removed, task `shipped`. The hardware path (a real device unplugged, a card) waits for the bench. |
-| 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, after his answers to the brief took every recommendation and what they asked for was built on the branch: labeled timer and popup slots, the windows moving only on Keep, Spec 4 §2's clock chosen at launch; with the fixes from his tries (fields that keep the caret, checked by a sweep of every field in the app; a binding's command picked in the command browser). Every spec correction went on the branch before its code (0a4456d, f9b264d, 795f591); `area/settings` merged into `main` with `--no-ff` (94a3ffe), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Owed: the soak, which Area 21's block makes its first measuring run. The black box's launch-only sinks came with Area 7; its edit checks run in the engine since Area 18 filled them. |
+| 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, after his answers to the brief took every recommendation and what they asked for was built on the branch: labeled timer and popup slots, the windows moving only on Keep, Spec 4 §2's clock chosen at launch; with the fixes from his tries (fields that keep the caret, checked by a sweep of every field in the app; a binding's command picked in the command browser). Every spec correction went on the branch before its code (0a4456d, f9b264d, 795f591); `area/settings` merged into `main` with `--no-ff` (94a3ffe), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. The soak it owed ran with Area 21 (2026-12-21). The black box's launch-only sinks came with Area 7; its edit checks run in the engine since Area 18 filled them. |
 | 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, given after he tried the lock by hand in the try-out app built from the branch, with the brief's readings as built; Spec 10 §3, §11 and §12 corrected on the branch before the code (9db1ec4), the bench-run gate lifted on `main` (2081a74); `area/lock` merged into `main` with `--no-ff` (f83da7b), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
 | 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-12-05 with the brief's recommended answers (the two missed targets accepted, the divider's left to Area 22, whose block now says so), after his try of the Release build; the fix from that try first (f8588d7: the strip moves at once when a taller tab comes in); Spec 10 §6, §18 and Spec 11 §13 corrected on the branch before the code (8845a02); `area/ui-performance` merged into `main` with `--no-ff` (622e5a0), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | brief waiting for approval | Its brief is the final message of its session (2026-12-22), the code on `area/output-performance` at a3d0163 with `scripts/ci-local.sh` and the branch's full hosted run green: the measuring, the six fixes he picked, the GPU judged by work done in time, the heavier show, and two memory fixes from its soak. The soak ran two hours, which he took in place of three, and stands on his answer of 2026-12-22 (Now). Nothing is on `main`. |
+| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | merged | Adam's `approved` on 2026-12-22 ("Approved."), as built, with the brief's recommended answers to its readings (G-221 to G-240); a two-hour soak of its heavier show on both screens, which he took in place of three, stands on his answer; every spec correction on the branch before its code (acca44e, 7060e8b, c297e5c, 10f6482, e8e0c11, e3eb86a, 82f7cb6); `area/output-performance` merged into `main` with `--no-ff` (9d2ba3f), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | merged | Adam's `approved` on 2026-12-06 with every recommended answer ("Rec all, approved"), after his look at the brief found the spacing sloppy and the spacing round answered it on the branch; Spec 10 §4 (the design reference, the spacing rule, the radio button, switch and overlay rows), §7, §15, §18 and Spec 11 §2, §9, §10, §13 corrected on the branch before the code (b1a0709, 73d8ecf, fec848a); `area/look` merged into `main` with `--no-ff` (4ee68d5), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-06 ("consider this overall approved"), given with one last change built first (G-72: the default's words alone, with no line), after his tries of the Release build at each round: the brief's (G-55 to G-61), round two (G-62 to G-66) and round three (G-67 to G-71); every Spec 11 correction went on the branch before its code (35aa591, 02aa1dd, 688b5ea, 1f3b5a3); `area/lanes` merged into `main` with `--no-ff` (cdbb662), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | merged | Adam's `approved` on 2026-12-06 ("Looks good, approved."), after his try of the branch with `main` (Area 23) merged into it on his word, with the brief's recommended answers: ⌘= beside ⌘+ for Larger Cues and Spec 10 §6's "+N" example quoting the app, on the branch first (8f8c036, ff6b958), the slider's 19.6 ms step accepted for now, the readings as built; every spec correction on the branch before its code (5c46eee, 1aecad5, 82f50b7, 8f8c036); `area/cue-tiles` merged into `main` with `--no-ff` (59c981a), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
@@ -50,37 +50,43 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Area 21, output performance and quality, its brief waiting for approval** (2026-12-22) on
-`area/output-performance` at a3d0163, `scripts/ci-local.sh` and the branch's full hosted run
-green on it; nothing is on `main`. The brief is the final message of its session. Its first
-two stops (2026-12-15 and 2026-12-19) are on this page as it stood at 0928c6d: the
-measuring, fixes 1 to 5, a tick's GPU time counted once, and the soak of 2026-12-19 that
-failed. Since then, each on Adam's answer. On 2026-12-20 `main` and the branch ran half an
-hour each on both screens and passed over frames at the same rate (10 and 3 on `main`, 11
-and 2 on the branch, once the windows were open), so fix 6 went in: a display takes its
-drawables from a `CAMetalDisplayLink` and never waits for one (10f6482, 673ce86), and reads
-its master at the link's deadline, 50 ms from tick to glass at 60 Hz (e8e0c11, 3269b6c). On
-2026-12-21 the GPU came to be judged by whether each tick's work is done in time, never by
-its busy time, since this iMac's GPU slows its own clock when it isn't busy (82f7cb6,
-85c97b8, 584ac8b); previews and channel pictures read their pixels in pairs (048689a); and
-the soak got a heavier show, five layers on the main stack and three on the confidence over
-clips at a real service's sizes (`tests/soak/heavy.json`, `tests/fixtures/heavy/`, c9d8892).
+**No area is live**: every v1 area is merged (Next).
 
-The soak of the heavier show ran on both screens on 2026-12-21, from 12:18 to 14:22, when
-the Mac was needed and restarted; Adam took the two hours as enough. The GPU was never two
-ticks behind, and there was no audio underrun, no late text after the first minute and no
-watchdog event. Two lines failed. Output 1 lost 68 frames and output 2 lost 96 against 24
-allowed: 43 and 65 in the last minute as the Mac was taken back, 16 and 14 as
-ScreenConnect's ten-second screen captures started and stopped (four of the six confirmed in
-the system log, the first two by the same pattern), 9 and 8 as the windows opened, and none
-and 9 otherwise. The memory it judges rose from 977 to 1515 MB after minute ten and was flat
-from minute 50, for two causes `main` has as well: every load of a still left its decoded
-copy in CoreGraphics' cache, the last 32 of each size, and a stack switch remade an output's
-last-good copy at the other stack's size. On his answer ("Fix both, then the brief") both
-are fixed, tests first (47e4c1b, a3d0163), and this run stands as the soak. The heavier
+**Area 21, output performance and quality, merged** (9d2ba3f, 2026-12-22) on Adam's
+`approved` ("Approved."), as built, with the brief's recommended answers: its readings as
+they are (Spec interpretations, G-221 to G-240), the last-good copies nothing reads left for
+a later engine session (Spec corrections proposed), and ScreenConnect quit on the show Mac
+during services (Housekeeping). Every spec correction went on the branch before its code.
+`main` now has: the engine recording every frame a display holds or loses and why, only a
+late video frame counted as a repeat, and the channels that showed a new video frame each
+tick; the display's and the master clock's threads real-time; a display taking its drawables
+from a `CAMetalDisplayLink`, never waiting for one, each frame on the glass 50 ms after its
+tick at 60 Hz; a video drawn at less than two-thirds of its size averaged over a grid of
+samples; a channel whose picture is unchanged not drawn again; previews and channel pictures
+reading their pixels in pairs; the GPU judged by whether each tick's work is done in time,
+never by its busy time, in what the engine sheds and in what the soak fails; the soak's
+heavier show, five layers on the main stack and three on the confidence
+(`tests/soak/heavy.json`, `tests/fixtures/heavy/`); a still loaded without leaving a decoded
+copy behind; and an output's last-good copy keeping its memory through a stack switch.
+`scripts/ci-local.sh` was green on the merged tree, and all four hosted jobs on the branch
+at a3d0163, the same code. On the merge itself the Linux job and one Mac test job passed;
+the app view tests and the app's build were cancelled twice in GitHub's Mac queue before
+they ran a step (2026-12-22), and are being rerun. The branch and its worktree are removed,
+its records kept in the main folder's `.build/area-output-scratch/`, and `main`'s Release
+build is rebuilt with the merge.
+
+Its soak ran the heavier show on both screens on 2026-12-21, from 12:18 to 14:22, when the
+Mac was needed and restarted; Adam took the two hours as enough. The GPU was never two ticks
+behind, and there was no audio underrun, no late text after the first minute and no watchdog
+event. Two lines failed, and the run stands on his answer. Output 1 lost 68 frames and
+output 2 lost 96 against 24 allowed: 43 and 65 in the last minute as the Mac was taken back,
+16 and 14 as ScreenConnect's ten-second screen captures started and stopped (four of the six
+confirmed in the system log, the first two by the same pattern), 9 and 8 as the windows
+opened, and none and 9 otherwise. The memory it judges rose from 977 to 1515 MB after minute
+ten and was flat from minute 50, for two causes since fixed with tests: decoded copies of
+stills (47e4c1b) and the last-good copy remade at a stack switch (a3d0163). The heavier
 show, headless, now holds 511 to 525 MB over four passes where it had climbed from 522 to
-622; the fixes have not been soaked on the screens. The records and their readers are in the
-worktree's `.build/area-output-scratch/`.
+622; the fixes have not been soaked on the screens.
 
 **A docs session, 2026-12-19: the GitHub page cleaned up** (3cca765, pushed on Adam's
 word). He asked for the page to read as someone landing on it would want, with no internal
@@ -340,11 +346,9 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-**Area 21's** (the final message of its session, 2026-12-22), the code on
-`area/output-performance` at a3d0163. It asks for his `approved` and for: its readings,
-G-221 to G-240, the first rows of the table below (recommended: as built); and the last-good
-copies nothing reads, found and left (Spec corrections proposed; recommended: a later engine
-session).
+None. Area 21's brief (the final message of its session, 2026-12-22) was answered
+"Approved.": approved as built, with the recommended answer to each of its readings, which
+follow under Spec interpretations, and to its two other points; Area 21 merged (9d2ba3f).
 
 The cue size session's brief (the final message of its session, 2026-12-13) was
 answered "Looks good, approved." after Adam's try of its Release build: approved as built,
@@ -362,7 +366,7 @@ readings, which follow under Spec interpretations; Area 27 merged (6904de4). Are
 his try of its build, approved once the cue thumbnails that went stale after a thumbnail
 frame or a grade were fixed (8b0ac2e, c6f9f37), with every recommended answer; Area 26
 merged (9df2984). The fix made readings of its own after that approval, which he hasn't seen:
-they wait for his word as the first rows of the table below, and the drawing revision
+they wait for his word in the table below, and the drawing revision
 among them, which departs from Spec 4 §10's letter, is under Spec corrections proposed.
 Area 25's brief (the final message of its session, 2026-12-07) was answered after his
 try of the branch's Release build, approved once View ▸ Section Names was built (G-86),
@@ -382,30 +386,6 @@ corrections it recommended (fec848a). Area 20's was answered on 2026-12-05 (622e
 fix's on 2026-11-30.
 
 ### Decisions
-
-- **ScreenConnect on a Mac running a service.** It captures this Mac's screen for ten
-  seconds about every twenty minutes, day and night, and in Area 21's soak of 2026-12-21
-  each capture's start and stop cost a screen up to four frames (its soak of 2026-12-19 lost
-  frames to them too). Recommended: quit it on the show Mac for services, a line for the
-  pilot's setup notes. Alternative: leave it, and lose a frame or two each time.
-
-- **Output 2's watchdog lines** (Adam's try of the A/V clock fix, 2026-11-30, no card in
-  the machine): the external screen presenting nothing for 41 to 49 ms, about a dozen
-  times in forty-five minutes, no recovery. They are the kind every soak since 2026-11-02
-  has counted a few of. Area 7's one-hour run counted none and its ten minutes at 2160p30
-  one. His second screen's repeats beside the card, which he chose to have traced with
-  them, were the display waiting on the card's 4K encode, fixed with Area 7 (38d97d9).
-  Area 21's fix 6 ends the whole-refresh waits it found behind lost frames, and its soak of
-  2026-12-21 counted no watchdog event in two hours on both screens; it leaves with Area
-  21's `approved`.
-
-- **The soak Area 17 owes.** It touched the frame path (the encode pass, the sinks, the
-  frame plan), so the definition of done wants a green soak; Adam delayed it to a graphics
-  fix session he is planning and had the merge not wait for it (2026-11-29). Area 21's
-  block, added 2026-12-02, makes its first measuring run that soak. It ran on his word on
-  Area 21's branch, which carries all of `main`: on 2026-12-19, failing its display and GPU
-  lines, and on 2026-12-21, the two hours he took as the soak (Now); it leaves with Area
-  21's `approved`. Area 18 is off the frame path and owes none.
 
 - **Where the mockups of Areas 22 to 26 are kept.** Their blocks put each mockup in the
   main checkout's `nimbalyst-local/mockups/`, which git doesn't track, while Spec 11 §14
@@ -473,8 +453,8 @@ fix's on 2026-11-30.
   of 2026-11-16 showed it capping on this Mac: it grew from 23 MB to 57 MB over the first
   hour and a half and stood at 57 MB for the rest. So no attended run is wanted unless the
   bench record differs. The heavier show's soak of 2026-12-21 did differ, growing to 764 MB
-  before it capped, and the cause was found without one: decoded copies of stills, fixed on
-  Area 21's branch (47e4c1b). The quick external check stays on `main`:
+  before it capped, and the cause was found without one: decoded copies of stills, fixed with
+  Area 21 (47e4c1b). The quick external check stays on `main`:
   `scripts/soak-memory-sample.sh`, with `--minutes 1 --at "0.25 0.75"` for a smoke run.
 
 ### Housekeeping
@@ -553,6 +533,15 @@ fix's on 2026-11-30.
   silent; both outputs at the fixture's 1920 by 1080, not the LED wall's format. The script
   removes its clone of the roots at the end, and the engine's own logs with it, so a copy
   of `machine/logs` was taken every two minutes while it ran.
+- **How the heavier show's soak was run** (2026-12-21): `scripts/soak.sh
+  tests/soak/heavy.json` with the same three options, output 2 at the iMac's native size,
+  started detached. The script finds the roots named for the scenario and writes any of
+  their media that is missing. A run that is cut has no verdict of its own: `oengine
+  evaluate --blackbox <folder> --display 1,2` judges its black box by the soak's rules.
+- **The show Mac during services** (Adam, 2026-12-22, for the pilot's setup): ScreenConnect
+  quit. It captures the screen for ten seconds about every twenty minutes, day and night,
+  and in Area 21's soak of 2026-12-21 each capture's start and stop cost a screen up to four
+  frames.
 - **An app test that timed out once.** `ScriptedEngineTests`' test that sends events to
   every client waited its five seconds for a client that never connected, once, in one run
   of the app's tests on 2026-11-17. It passed in twelve reruns of its suites and in every
@@ -562,7 +551,7 @@ fix's on 2026-11-30.
   `xcodebuild -project app/ProjectO.xcodeproj -scheme "Project O" -configuration Release -derivedDataPath .build/xcode build`),
   on his roots in `~/Project O`, with his own motion backgrounds, which are licensed and
   never in the repository. It is built from `main` in the main checkout's `.build/xcode`,
-  rebuilt after each merge (Area 27's on 2026-12-08); its engine reads and writes the real
+  rebuilt after each merge (Area 21's on 2026-12-22); its engine reads and writes the real
   login keychain. The app carries the release engine either way, and no performance
   reading is taken from a debug one. A branch's own build, for a try before its merge, is
   in its worktree's `.build/xcode`, which goes with the worktree when its branch merges.
@@ -727,8 +716,9 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
-Area 21's wait for its `approved`: they are the first rows below, numbered G-221 to G-240
-here only. His answers at its stops are in the specs' text on its branch.
+Area 21's were answered with its `approved` on 2026-12-22, as built, with the brief's
+recommended answers; they are the first rows below, numbered G-221 to G-240 here only. His
+answers at its stops are in the specs' text as merged.
 The cue size session's (2026-12-13, `tweak/cue-columns`) were answered with its `approved`
 the same day, as built, with the brief's recommended answers; they follow,
 numbered G-216 to G-220 here only, beside Spec 11 §14's G-215, which holds his answer.
@@ -789,26 +779,26 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
-| Spec 4 §13 as corrected 2026-12-15, a display's record (G-221) | What a display's record carries beside the sink's own refresh | macOS's report of when each drawable reached the screen too: one later than the one before counts shown late, one that never arrived never shown, kept as they happen and judged in the display line (Area 21, its brief of 2026-12-22) | The sink's refresh record alone, blind to a frame lost after it left the engine |
-| Spec 4 §13 and §15, a window's first frames (G-222) | Whether what macOS reports as a window opens counts | Counted like any others: the frames a new window's first second costs, 9 and 8 in the soak of 2026-12-21, count toward its allowance (Area 21, its brief of 2026-12-22) | Leave out the first second after a sink starts or resumes |
-| Spec 4 §10 as corrected 2026-12-19, the frames ring (G-223) | Whether a display reading frames ticks behind needs a deeper ring | Three frames as before, each slot marked before it is rewritten, so a read that overlaps a rewrite takes the frame as gone, a repeat; the sink's encode must finish within about a tick before its slot comes round (Area 21, its brief of 2026-12-22) | A ring of four: one more stack texture per output (about 16 MB at 1080) for a tick more margin |
-| Spec 4 §10 as corrected 2026-12-19, no reference time (G-224) | Where the master stands when a frame carries no reference | The newest frame stands for the master's place, as a display-link master's does; every clock gives a reference, so only frames made by hand in tests take it (Area 21, its brief of 2026-12-22) | The old latch, one behind, until a reference arrives |
-| Spec 4 §7 as corrected 2026-12-19, the grid of taps (G-225) | How many taps, from what, and under pressure | Per axis from that axis's own ratio, rounded up, at most eight; exactly two-thirds one tap; from the bound texture's own size, so a blurred source's half-size scratch takes one; kept under GPU pressure, §12 dropping only blur and mips (Area 21, its brief of 2026-12-22) | One count for both axes, or the taps dropped under pressure |
-| Spec 4 §7, the color plane (G-226) | Whether a video's color plane takes the taps | The same taps as its brightness plane, each tap converted to linear light whole (Area 21, its brief of 2026-12-22) | Color at one tap, about half the cost, kept in reserve as a §7 correction |
-| Spec 4 §2 as corrected 2026-12-19, an unchanged picture (G-227) | What makes a channel's picture the same as last drawn | The same decoded frame of the same video, into the same texture, under the same grade, size, mips and pressure, no transition running, the last draw finished without an error; anything else draws, a still included (Area 21, its brief of 2026-12-22) | A hash of the channel's whole plan entry, broader and costlier every tick |
-| Spec 4 §13 as corrected 2026-12-19, `videoNew` (G-228) | What `videoNew` marks | Per channel, only on a tick that picked a newly decoded frame, never for a still; a channel mid-dissolve reads new when either clip does (Area 21, its brief of 2026-12-22) | Per decoder, a wider record |
-| Spec 4 §3 as corrected 2026-12-19, the real-time numbers (G-229) | The time-constraint policy's period for the clock and display threads | The screen's refresh as the period, a quarter of it to compute and half as the constraint, as the render thread has with the tick (Area 21, its brief of 2026-12-22) | The tick's period for them too, wrong on a screen faster than the tick |
-| Spec 4 §10 as corrected 2026-12-20, the link's rate (G-230) | The rate a display's link runs at | The screen's current mode's rate (59.94 when it runs at 59.94), else the fastest macOS reports for it (the iMac's own screen reports no mode rate), else 60 (Area 21, its brief of 2026-12-22) | The link's own default range, which macOS may lower on a screen that varies its rate |
-| Spec 4 §10 and §13 as corrected 2026-12-21, one call's vsync (G-231) | When a link call is for a vsync already presented, and how missed vsyncs are counted | A drawable shown within half a refresh of the previous call's is for the same vsync and does nothing; the vsyncs with no call come from the gap between two calls' shown vsyncs; a call with no deadline takes the vsync a refresh before the shown one (Area 21, its brief of 2026-12-22) | Count the link's calls against a clock of the engine's own, which drifts from the screen's |
-| Spec 4 §13 as corrected 2026-12-21, behind and done (G-232) | How "how far behind the GPU was" and "when it had done the tick before" are read | At the tick's start, without waiting: the previous tick's buffers not yet reported complete is one behind, the tick before that too two or more; by the completion report, which comes a moment after the GPU's end, so a tick that ended just before counts behind; done is that tick's last buffer's end from its start, recorded only when it was done (Area 21, its brief of 2026-12-22) | End times compared with tick starts after the fact, exact but too late to shed work for the tick |
-| Spec 4 §4 step 5 as corrected 2026-12-21, the pressure other threads read (G-233) | How long the thumbnail job, the media worker and the API's previews wait or skip | While the last tick started with the GPU behind and the GPU still runs that tick's work; once it has done it they go on with no tick since, as the next tick would decide (Area 21, its brief of 2026-12-22) | Until the next tick, which never comes when the ticks stop (a harness, an engine stopping), or a timeout |
-| Spec 4 §16 as corrected 2026-12-21, what reads in pairs (G-234) | Which passes read their source pixels in pairs | Previews and channel pictures, which read finished pictures in linear light; a video's taps still read one sample each, each converted to linear light on its own (Area 21, its brief of 2026-12-22) | Pairs for the video's taps too, half their cost, averaging encoded values first (darker at high contrast) |
-| Spec 4 §13 as corrected 2026-12-21, the lower third (G-235) | How the heavier show's lower third, text on a bar, is drawn | One still of words on a bar (`stills/lower-third.png`), written up and cleared by cue with a half-second dissolve: a preset's boxes have no fill behind live text, and a bar on its own layer would make six (Area 21, its brief of 2026-12-22) | A bar still and a text box on two channels |
-| Spec 4 §13 as corrected 2026-12-21, the clips' bit rates (G-236) | How the heavier show's synthetic clips stand for real media | Grain over the bars, 10 Mb/s for 1080 HEVC and 40 for 2160, ProRes 422 at its own rate; without grain the 4K clip compressed to about 1 Mb/s and the decoders idled (Area 21, its brief of 2026-12-22) | Flat bars at the encoder's defaults, as the spike's clips are |
-| Spec 4 §13 as corrected 2026-12-21, the notes (G-237) | How the confidence stack shows the cue's notes | A channel of their own whose preset draws a static `[Cue Note]` box; every cue has a note (Area 21, its brief of 2026-12-22) | The notes in the lyrics' preset, one layer fewer |
-| Spec 4 §15, the soak script's roots (G-238) | Which roots `scripts/soak.sh` runs a scenario on, and where it writes media | The fixture roots named for the scenario (`heavy.json` on `tests/fixtures/heavy/`, others on the spike's), writing fixture media only into the repository's own fixture libraries (Area 21, its brief of 2026-12-22) | Always the spike's roots unless told |
-| Spec 4 §6, a still's memory (G-239) | How a still becomes the channel's pixels, and what is left behind | Converted by vImage at its own size, nothing kept, the picture as it was: colors outside sRGB held at its edge, within one step of a half float for Adobe RGB. A still over the channel's size is still drawn smaller by CoreGraphics, which keeps the last 32 of those (Area 21, its brief of 2026-12-22) | Every still drawn as before, up to half a gigabyte kept for each size, or every still through vImage with its own scaler, a slightly different picture when scaled |
-| Spec 4 §12, a last-good copy's memory (G-240) | What an output's CPU copy does when a stack switch changes its size | It takes the new size in the memory it has, so it holds as much as the largest stack the output has shown (258 MB for a 5K stack) (Area 21, its brief of 2026-12-22) | Let go at each switch, which macOS stopped taking back after the fourth, or copied at the output's own size, a scaling step more |
+| Spec 4 §13 as corrected 2026-12-15, a display's record (G-221) | What a display's record carries beside the sink's own refresh | macOS's report of when each drawable reached the screen too: one later than the one before counts shown late, one that never arrived never shown, kept as they happen and judged in the display line (Area 21, approved as built 2026-12-22) | The sink's refresh record alone, blind to a frame lost after it left the engine |
+| Spec 4 §13 and §15, a window's first frames (G-222) | Whether what macOS reports as a window opens counts | Counted like any others: the frames a new window's first second costs, 9 and 8 in the soak of 2026-12-21, count toward its allowance (Area 21, approved as built 2026-12-22) | Leave out the first second after a sink starts or resumes |
+| Spec 4 §10 as corrected 2026-12-19, the frames ring (G-223) | Whether a display reading frames ticks behind needs a deeper ring | Three frames as before, each slot marked before it is rewritten, so a read that overlaps a rewrite takes the frame as gone, a repeat; the sink's encode must finish within about a tick before its slot comes round (Area 21, approved as built 2026-12-22) | A ring of four: one more stack texture per output (about 16 MB at 1080) for a tick more margin |
+| Spec 4 §10 as corrected 2026-12-19, no reference time (G-224) | Where the master stands when a frame carries no reference | The newest frame stands for the master's place, as a display-link master's does; every clock gives a reference, so only frames made by hand in tests take it (Area 21, approved as built 2026-12-22) | The old latch, one behind, until a reference arrives |
+| Spec 4 §7 as corrected 2026-12-19, the grid of taps (G-225) | How many taps, from what, and under pressure | Per axis from that axis's own ratio, rounded up, at most eight; exactly two-thirds one tap; from the bound texture's own size, so a blurred source's half-size scratch takes one; kept under GPU pressure, §12 dropping only blur and mips (Area 21, approved as built 2026-12-22) | One count for both axes, or the taps dropped under pressure |
+| Spec 4 §7, the color plane (G-226) | Whether a video's color plane takes the taps | The same taps as its brightness plane, each tap converted to linear light whole (Area 21, approved as built 2026-12-22) | Color at one tap, about half the cost, kept in reserve as a §7 correction |
+| Spec 4 §2 as corrected 2026-12-19, an unchanged picture (G-227) | What makes a channel's picture the same as last drawn | The same decoded frame of the same video, into the same texture, under the same grade, size, mips and pressure, no transition running, the last draw finished without an error; anything else draws, a still included (Area 21, approved as built 2026-12-22) | A hash of the channel's whole plan entry, broader and costlier every tick |
+| Spec 4 §13 as corrected 2026-12-19, `videoNew` (G-228) | What `videoNew` marks | Per channel, only on a tick that picked a newly decoded frame, never for a still; a channel mid-dissolve reads new when either clip does (Area 21, approved as built 2026-12-22) | Per decoder, a wider record |
+| Spec 4 §3 as corrected 2026-12-19, the real-time numbers (G-229) | The time-constraint policy's period for the clock and display threads | The screen's refresh as the period, a quarter of it to compute and half as the constraint, as the render thread has with the tick (Area 21, approved as built 2026-12-22) | The tick's period for them too, wrong on a screen faster than the tick |
+| Spec 4 §10 as corrected 2026-12-20, the link's rate (G-230) | The rate a display's link runs at | The screen's current mode's rate (59.94 when it runs at 59.94), else the fastest macOS reports for it (the iMac's own screen reports no mode rate), else 60 (Area 21, approved as built 2026-12-22) | The link's own default range, which macOS may lower on a screen that varies its rate |
+| Spec 4 §10 and §13 as corrected 2026-12-21, one call's vsync (G-231) | When a link call is for a vsync already presented, and how missed vsyncs are counted | A drawable shown within half a refresh of the previous call's is for the same vsync and does nothing; the vsyncs with no call come from the gap between two calls' shown vsyncs; a call with no deadline takes the vsync a refresh before the shown one (Area 21, approved as built 2026-12-22) | Count the link's calls against a clock of the engine's own, which drifts from the screen's |
+| Spec 4 §13 as corrected 2026-12-21, behind and done (G-232) | How "how far behind the GPU was" and "when it had done the tick before" are read | At the tick's start, without waiting: the previous tick's buffers not yet reported complete is one behind, the tick before that too two or more; by the completion report, which comes a moment after the GPU's end, so a tick that ended just before counts behind; done is that tick's last buffer's end from its start, recorded only when it was done (Area 21, approved as built 2026-12-22) | End times compared with tick starts after the fact, exact but too late to shed work for the tick |
+| Spec 4 §4 step 5 as corrected 2026-12-21, the pressure other threads read (G-233) | How long the thumbnail job, the media worker and the API's previews wait or skip | While the last tick started with the GPU behind and the GPU still runs that tick's work; once it has done it they go on with no tick since, as the next tick would decide (Area 21, approved as built 2026-12-22) | Until the next tick, which never comes when the ticks stop (a harness, an engine stopping), or a timeout |
+| Spec 4 §16 as corrected 2026-12-21, what reads in pairs (G-234) | Which passes read their source pixels in pairs | Previews and channel pictures, which read finished pictures in linear light; a video's taps still read one sample each, each converted to linear light on its own (Area 21, approved as built 2026-12-22) | Pairs for the video's taps too, half their cost, averaging encoded values first (darker at high contrast) |
+| Spec 4 §13 as corrected 2026-12-21, the lower third (G-235) | How the heavier show's lower third, text on a bar, is drawn | One still of words on a bar (`stills/lower-third.png`), written up and cleared by cue with a half-second dissolve: a preset's boxes have no fill behind live text, and a bar on its own layer would make six (Area 21, approved as built 2026-12-22) | A bar still and a text box on two channels |
+| Spec 4 §13 as corrected 2026-12-21, the clips' bit rates (G-236) | How the heavier show's synthetic clips stand for real media | Grain over the bars, 10 Mb/s for 1080 HEVC and 40 for 2160, ProRes 422 at its own rate; without grain the 4K clip compressed to about 1 Mb/s and the decoders idled (Area 21, approved as built 2026-12-22) | Flat bars at the encoder's defaults, as the spike's clips are |
+| Spec 4 §13 as corrected 2026-12-21, the notes (G-237) | How the confidence stack shows the cue's notes | A channel of their own whose preset draws a static `[Cue Note]` box; every cue has a note (Area 21, approved as built 2026-12-22) | The notes in the lyrics' preset, one layer fewer |
+| Spec 4 §15, the soak script's roots (G-238) | Which roots `scripts/soak.sh` runs a scenario on, and where it writes media | The fixture roots named for the scenario (`heavy.json` on `tests/fixtures/heavy/`, others on the spike's), writing fixture media only into the repository's own fixture libraries (Area 21, approved as built 2026-12-22) | Always the spike's roots unless told |
+| Spec 4 §6, a still's memory (G-239) | How a still becomes the channel's pixels, and what is left behind | Converted by vImage at its own size, nothing kept, the picture as it was: colors outside sRGB held at its edge, within one step of a half float for Adobe RGB. A still over the channel's size is still drawn smaller by CoreGraphics, which keeps the last 32 of those (Area 21, approved as built 2026-12-22) | Every still drawn as before, up to half a gigabyte kept for each size, or every still through vImage with its own scaler, a slightly different picture when scaled |
+| Spec 4 §12, a last-good copy's memory (G-240) | What an output's CPU copy does when a stack switch changes its size | It takes the new size in the memory it has, so it holds as much as the largest stack the output has shown (258 MB for a 5K stack) (Area 21, approved as built 2026-12-22) | Let go at each switch, which macOS stopped taking back after the fourth, or copied at the output's own size, a scaling step more |
 | Spec 10 §6 as corrected 2026-12-13, the number at first (G-216) | How many a row at first, now that the size is a number | Four a row: 184 points at 1440 by 900, the width nearest the old 212 (the cue size session, approved as built 2026-12-13) | Three a row, as many as 212 points showed at 1440 by 900, at 249 |
 | Spec 10 §4 as corrected 2026-12-13, the slider's marks (G-217) | How the marks look and where they stand | 2 points wide and 4 high, 2 under the track, in the faint text color, each under the head's middle at its number, a half head in from the slider's sides (the cue size session, approved as built 2026-12-13) | AppKit's own tick marks, in the system's gray at the bar's ends, a half head off where the head stops |
 | Spec 10 §6 as corrected 2026-12-13, a pinch (G-218) | How far a pinch moves the number | One number for each quarter it opens or closes, its travel counted from the gesture's start (the cue size session, approved as built 2026-12-13) | A fifth, nearer the old Smaller Cues step |
@@ -958,15 +948,16 @@ on 2026-11-03, and Area 4's in 7032182.
 
 ### Spec corrections proposed
 
-Area 21's corrections are on its branch, each made before the code it governs, on Adam's
+Area 21's corrections were made on its branch before the code they govern, on Adam's
 answers: Spec 4 §6, §10, §12, §13, §15 and §16 with Spec 9 §2 (acca44e); §2, §3, §7, §10,
-§13 and §16 for fixes 1 to 5 (7060e8b) and §13's GPU time counted once (c297e5c); §10, §13
-and §16 for a display that never waits (10f6482), then its frame read at the link's deadline
-(e8e0c11), with §2 and §16 brought level (e3eb86a); and §2, §4, §12, §13, §15 and §16 with
-Spec 10 §18 for the GPU judged by work done in time and the heavier show (82f7cb6). The two
-memory fixes left the spec's words standing.
+§13 and §16 for the five fixes he picked first (7060e8b) and §13's GPU time counted once
+(c297e5c); §10, §13 and §16 for a display that never waits (10f6482), then its frame read at
+the link's deadline (e8e0c11), with §2 and §16 brought level (e3eb86a); and §2, §4, §12,
+§13, §15 and §16 with Spec 10 §18 for the GPU judged by work done in time and the heavier
+show (82f7cb6). The two memory fixes left the spec's words standing. They are on `main` with
+its merge (9d2ba3f).
 
-Found by Area 21 (2026-12-22), not fixed there:
+Found by Area 21, left for a later engine session on Adam's `approved` (2026-12-22):
 
 - Spec 4 §12 has a GPU failure hold every sink's last frame "from CPU copies kept for this
   purpose". The engine keeps the copies, and nothing reads them: a failed command buffer
@@ -1096,15 +1087,14 @@ Found while planning Area 24 (2026-12-06), not fixed there:
 
 ## Next
 
-**Area 21's merge**, on Adam's `approved` in its own session, whose brief waits (Briefs
-waiting for approval). It is the one v1 area not yet merged, and none comes after it, so no
-prompt follows here; its own is in `docs/build-order.md`.
-
-**Beside it**, each on Adam's word:
+**No v1 area is left**: Areas 1 to 29 are merged, so no prompt follows here. What comes next
+is Adam's pick, each on his word:
 
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
   the system's accessibility audit, with Area 17's panels and Area 18's Forgot Passcode….
 - **The real-file check** of the decoder fix (Housekeeping), with his own files.
+- **The heavier show's soak again**, if he wants every line green: the two memory fixes have
+  not run on the screens, and ScreenConnect should be off for it.
 - **v1.5** waits for the pilot to be scheduled: each of its rows needs a spec first.
 - **Spec 5 has no area of its own.** Its engine side landed with Area 9 (the edit path, the
   writer and changes on disk), Area 8 (the media edits and the defaults edits), Area 12
