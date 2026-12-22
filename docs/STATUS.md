@@ -68,12 +68,11 @@ never by its busy time, in what the engine sheds and in what the soak fails; the
 heavier show, five layers on the main stack and three on the confidence
 (`tests/soak/heavy.json`, `tests/fixtures/heavy/`); a still loaded without leaving a decoded
 copy behind; and an output's last-good copy keeping its memory through a stack switch.
-`scripts/ci-local.sh` was green on the merged tree, and all four hosted jobs on the branch
-at a3d0163, the same code. On the merge itself the Linux job and one Mac test job passed;
-the app view tests and the app's build were cancelled twice in GitHub's Mac queue before
-they ran a step (2026-12-22), and are being rerun. The branch and its worktree are removed,
-its records kept in the main folder's `.build/area-output-scratch/`, and `main`'s Release
-build is rebuilt with the merge.
+`scripts/ci-local.sh` was green on the merged tree, and `main`'s full hosted run on the
+merge, once GitHub's Mac queue, which cancelled two of its jobs again and again before they
+ran a step, gave them machines that evening. The branch and its worktree are removed, its
+records kept in the main folder's `.build/area-output-scratch/`, and `main`'s Release build
+is rebuilt with the merge.
 
 Its soak ran the heavier show on both screens on 2026-12-21, from 12:18 to 14:22, when the
 Mac was needed and restarted; Adam took the two hours as enough. The GPU was never two ticks
