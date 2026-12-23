@@ -1,6 +1,6 @@
 # Spec 13: Optimize on import, and audio sets
 
-2026-12-23 · @Adam Granby · Status: accepted 2026-12-23, with Adam's answers in §13 · Builds on Spec 1 (§3 machine settings, §4 identity, §6 media writes, §7 the media index), Spec 2 (§2 to §4, §6, §8), Spec 3 (§2 and §4 media instances and transport), Spec 4 (§6 sources, seeking and end of media, §7 color, §11 audio, §12 failures), Spec 5 (§3, §4, §6 edits), Spec 8 (§2 to §7, import, the walk, replace), Spec 9 (§4 the last state, §6 restores), Spec 10 (§3, §6, §7, §11) and Spec 11 (§2, §4); written from Adam's answers of 2026-12-23 and the tests on his Mac that day (§3)
+2026-12-23 · @Adam Granby · Status: accepted 2026-12-23, with Adam's answers in §13; corrected the same day on his word from the media fixes (§5, where a sound ends) · Builds on Spec 1 (§3 machine settings, §4 identity, §6 media writes, §7 the media index), Spec 2 (§2 to §4, §6, §8), Spec 3 (§2 and §4 media instances and transport), Spec 4 (§6 sources, seeking and end of media, §7 color, §11 audio, §12 failures), Spec 5 (§3, §4, §6 edits), Spec 8 (§2 to §7, import, the walk, replace), Spec 9 (§4 the last state, §6 restores), Spec 10 (§3, §6, §7, §11) and Spec 11 (§2, §4); written from Adam's answers of 2026-12-23 and the tests on his Mac that day (§3)
 
 Area 33 builds it.
 
@@ -122,7 +122,7 @@ The library keeps the converted file only, on Adam's answer. His original stays 
 
 `from` is the original's id. `for` holds §2's reasons, and is empty when a file was converted by hand with none. `silenceMs` is how much silence was added after the sound, left out when none was. `by` is the number of the conversion that made it, 1 in Area 33, so a later one can tell which files an earlier one made. The key is written only on a converted file, so no schema number changes (Spec 1 §8). A copy of the fixture library with this entry and §9's in it was loaded and saved by `main`'s code of 2026-12-23 and came back unchanged.
 
-**What the check read** is about the file and this Mac, so it is kept with the file's record in `machine/media-cache.json`, on every Mac, and never in the library: the color, the turn, the fields, the shape of the pixels, the picture's bit rate, where the sound and the picture end, and whether this Mac has a hardware decoder for it. The walk reads it, once, for the videos already there.
+**What the check read** is about the file and this Mac, so it is kept with the file's record in `machine/media-cache.json`, on every Mac, and never in the library: the color, the turn, the fields, the shape of the pixels, the picture's bit rate, where the sound and the picture end, and whether this Mac has a hardware decoder for it. The walk reads it, once, for the videos already there. Where a sound ends is judged by the sound it decodes to, not by the length its track lists: four of Adam's clips list their sound 44 ms short of the picture and decode to 19 to 22 ms short (added 2026-12-23 on his word, from the media fixes).
 
 **One at a time.** Files that need converting wait in line, in the order they came. Files that don't are copied past them. An import on its way doesn't stop when the station is locked, as it doesn't today.
 
