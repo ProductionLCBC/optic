@@ -363,13 +363,13 @@ public final class EngineProcess: @unchecked Sendable {
         // Spec 4 §13 — the minute record's breakdown: "the resource table's texture bytes, the decoder pools' bytes,
         // the text cache's bytes and the readback buffers' bytes".
         let sources = BlackBoxRecorder.MinuteSources(
-            decoderSessions: { engine.sources.liveCount },
+            decoderSessions: { engine.decoderSessions },
             textCacheHitRate: { textCache.statistics.hitRate },
             audioUnderruns: { Int(audio?.underruns ?? 0) },
             watchdogEvents: { engine.watchdog.events },
             watchdogRecoveries: { engine.watchdog.recoveries },
             textureBytes: { Int(engine.backend.resources.allocatedBytes) },
-            decoderPoolBytes: { engine.sources.poolBytes },
+            decoderPoolBytes: { engine.decoderPoolBytes },
             textCacheBytes: { textCache.statistics.bytes },
             readbackBytes: { ((engine.backend as? MetalBackend)?.lastGoodStagingBytes ?? 0) + deckLinks.reduce(0) { $0 + $1.readbackBytes } },
             // Spec 4 §12, §13 (Area 5) — the thumbnail cache's hit rate, the substitutions, the thermal and memory-pressure states.

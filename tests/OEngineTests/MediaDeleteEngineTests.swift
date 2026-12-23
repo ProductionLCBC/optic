@@ -129,13 +129,16 @@ final class MediaDeleteEngineTests: XCTestCase {
         XCTAssertEqual(media.trash.moveCount, 0)
     }
 
-    /// "... or a reader holds it prefetched".
+    /// "... or a reader holds it prefetched": the next cue's clip, open and waiting on no channel yet (Spec 4 §6).
     func test_anItemAPrefetchedReaderHoldsIsOnAir() throws {
-        let cross = try XCTUnwrap(entry(MediaFixture.announcement))
-        let url = media.url(.machineMedia, "announcement.png")
-        media.engine.fakeSources?.prefetch(SourceRequest(url: url, entry: cross, inMs: 0, outMs: nil, loop: false, handle: InstanceHandle(rawValue: 0)))
-        XCTAssertEqual(media.run("media delete \(MediaFixture.announcement)")?.reason, .onAir)
-        XCTAssertTrue(media.exists(.machineMedia, "announcement.png"))
+        XCTAssertNil(media.run("list 42 cue 2"))
+        XCTAssertNil(media.run("channel 1 clear"))
+        XCTAssertNil(media.run("edit list 42 cue \(E.list42Cues[2].uuidString.lowercased()) channel 1 write media \(E.dawn)"))
+        media.engine.tick(count: 2)
+        XCTAssertNil(media.engine.state.channels[1]?.content.media, "on no channel")
+        XCTAssertEqual(media.engine.fakeSources?.prefetchedIDs, [E.dawn])
+        XCTAssertEqual(media.run("media delete \(E.dawn)")?.reason, .onAir)
+        XCTAssertTrue(media.exists(.mediaRoot, "backgrounds/dawn.mp4"))
     }
 
     // MARK: - Moves that fail

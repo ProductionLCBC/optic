@@ -20,6 +20,11 @@ public final class MediaSourceFactory: SourceFactory, @unchecked Sendable {
         self.log = log
     }
 
+    /// A decode thread runs until its source is released, whoever holds it.
+    deinit {
+        for source in prefetched.values { source.release() }
+    }
+
     public func open(_ request: SourceRequest) -> any ContentSource {
         lock.lock()
         openedCount += 1
@@ -53,8 +58,21 @@ public final class MediaSourceFactory: SourceFactory, @unchecked Sendable {
 
     public func adoptPrefetched(_ request: SourceRequest) -> (any ContentSource)? {
         lock.lock()
+        let waiting = prefetched.removeValue(forKey: request.prefetchKey)
+        lock.unlock()
+        // A file that couldn't be opened ahead is tried again by the write, as one never opened ahead is.
+        if let failed = waiting as? VideoFileSource, failed.isFailed {
+            failed.release()
+            return nil
+        }
+        return waiting
+    }
+
+    /// Spec 4 §13 — the sources waiting.
+    public var prefetchedSources: [any ContentSource] {
+        lock.lock()
         defer { lock.unlock() }
-        return prefetched.removeValue(forKey: request.prefetchKey)
+        return Array(prefetched.values)
     }
 
     /// Spec 8 §6 — the items a prefetched reader holds open.
@@ -64,7 +82,7 @@ public final class MediaSourceFactory: SourceFactory, @unchecked Sendable {
         return Set(prefetched.keys.map(SourceRequest.id(ofPrefetchKey:)))
     }
 
-    /// Prefetched sources nobody adopted: released, so decoders do not pile up.
+    /// Spec 4 §6 — prefetched sources the next cue no longer writes: released, so decoders do not pile up.
     public func dropPrefetched(except keep: Set<String>) {
         lock.lock()
         let stale = prefetched.filter { !keep.contains($0.key) }

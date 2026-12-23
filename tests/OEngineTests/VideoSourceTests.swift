@@ -637,6 +637,34 @@ final class MediaSourceFactoryTests: XCTestCase {
         XCTAssertEqual(factory.openedCount, 2)
         fresh.release()
     }
+
+    /// Spec 4 §6 — a clip the next cue no longer writes is let go; one whose file couldn't be opened ahead isn't handed to
+    /// its write, which tries the file again; and an engine's end leaves no decoder of a waiting clip running.
+    func test_whatIsNoLongerWantedIsReleasedAndAFailedReaderIsNotAdopted() throws {
+        let backend = try MetalHarness.backend()
+        var factory: MediaSourceFactory? = MediaSourceFactory(backend: backend, log: EngineLog(category: "test"))
+        let url = try ClipFixtures.url(for: ClipFixtures.h264)
+        let entry = MediaEntry(id: "sha256:test", path: "h264.mov", kind: .video, size: 1, durationMs: 2000, width: 320, height: 180, codec: "avc1")
+        func request(_ url: URL, inMs: Double) -> SourceRequest {
+            SourceRequest(url: url, entry: entry, inMs: inMs, outMs: nil, loop: false, handle: InstanceHandle(rawValue: -1), channel: 1)
+        }
+        factory?.prefetch(request(url, inMs: 0))
+        factory?.prefetch(request(url, inMs: 500))
+        let sources = try XCTUnwrap(factory?.prefetchedSources.compactMap { $0 as? VideoFileSource }.sorted { $0.inMs < $1.inMs })
+        XCTAssertEqual(sources.map(\.inMs), [0, 500])
+        factory?.dropPrefetched(except: [request(url, inMs: 500).prefetchKey])
+        XCTAssertEqual(sources.map(\.isReleased), [true, false])
+
+        let absent = request(ClipFixtures.folder.appendingPathComponent("absent.mov"), inMs: 0)
+        factory?.prefetch(absent)
+        let failing = try XCTUnwrap(factory?.prefetchedSources.compactMap { $0 as? VideoFileSource }.first { $0.url == absent.url })
+        XCTAssertTrue(waitUntil(15) { failing.isFailed })
+        XCTAssertNil(factory?.adoptPrefetched(absent))
+        XCTAssertTrue(failing.isReleased)
+
+        factory = nil
+        XCTAssertEqual(sources.map(\.isReleased), [true, true])
+    }
 }
 
 /// The synthetic clips themselves: what the generator wrote reads back as

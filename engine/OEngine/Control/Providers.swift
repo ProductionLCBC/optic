@@ -16,8 +16,12 @@ public struct SourceRequest: Equatable, Sendable {
     /// Spec 4 §6 as corrected 2026-11-30, Seeking — the reader's first pass starts here, past the in-point; nil
     /// starts at the in-point.
     public var startMs: Double?
+    /// The channel it is opened for: a clip waiting for the next cue waits for its own channel, whose decoder it takes
+    /// (Spec 4 §6, Decoder count).
+    public var channel: Int?
 
-    public init(url: URL, entry: MediaEntry, inMs: Double, outMs: Double?, loop: Bool, handle: InstanceHandle, startMs: Double? = nil) {
+    public init(url: URL, entry: MediaEntry, inMs: Double, outMs: Double?, loop: Bool, handle: InstanceHandle, startMs: Double? = nil,
+                channel: Int? = nil) {
         self.url = url
         self.entry = entry
         self.inMs = inMs
@@ -25,10 +29,12 @@ public struct SourceRequest: Equatable, Sendable {
         self.loop = loop
         self.handle = handle
         self.startMs = startMs
+        self.channel = channel
     }
 
-    /// Spec 4 §6 — a prefetch matches a write by media and in-point.
-    public var prefetchKey: String { entry.id + "@" + String(inMs) }
+    /// Spec 4 §6 — a prefetch matches a write by media, trim and channel: the reader starts at its in-point and ends
+    /// at its out-point for good, where the end action is the write's to set (`setLoop`).
+    public var prefetchKey: String { "\(entry.id)@\(channel ?? 0):\(inMs)-\(outMs.map { String($0) } ?? "end")" }
 }
 
 /// Spec 4 §6 — "Sessions are created on the decode thread when a write is
@@ -41,8 +47,13 @@ public protocol SourceFactory: AnyObject, Sendable {
     func open(_ request: SourceRequest) -> any ContentSource
     /// Spec 4 §6 — "the control thread prefetches the media of the next cue".
     func prefetch(_ request: SourceRequest)
-    /// A prefetched source for the same media and in-point, if one is waiting.
+    /// The source prefetched for the same write (`prefetchKey`), if one is waiting and its file could be read.
     func adoptPrefetched(_ request: SourceRequest) -> (any ContentSource)?
+    /// Let go every prefetched source but those under these keys: the next cue no longer writes them, or their
+    /// channel needs the decoder.
+    func dropPrefetched(except keep: Set<String>)
+    /// Spec 4 §13 — the sources waiting, whose decoders and pools the minute record counts. Any thread.
+    var prefetchedSources: [any ContentSource] { get }
     /// Spec 8 §6 — the items whose files a prefetched reader holds open: "An
     /// item on air is refused with `onAir` ... one whose file a channel has
     /// open, for its content, an outgoing transition or a prefetched reader".
@@ -51,10 +62,12 @@ public protocol SourceFactory: AnyObject, Sendable {
 
 public extension SourceFactory {
     var prefetchedIDs: Set<String> { [] }
+    var prefetchedSources: [any ContentSource] { [] }
+    func dropPrefetched(except keep: Set<String>) {}
 }
 
 extension SourceRequest {
-    /// The item a prefetch key names: its id, before the `@` and in-point.
+    /// The item a prefetch key names: its id, before the `@`.
     static func id(ofPrefetchKey key: String) -> String {
         key.split(separator: "@", maxSplits: 1).first.map(String.init) ?? key
     }

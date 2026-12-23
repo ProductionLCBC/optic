@@ -134,6 +134,21 @@ public final class FakeSourceFactory: SourceFactory, @unchecked Sendable {
         return prefetched.removeValue(forKey: request.prefetchKey)
     }
 
+    /// Spec 4 §6 — the sources the next cue no longer writes, let go.
+    public func dropPrefetched(except keep: Set<String>) {
+        lock.lock()
+        let stale = prefetched.filter { !keep.contains($0.key) }
+        for key in stale.keys { prefetched[key] = nil }
+        lock.unlock()
+        for source in stale.values { source.release() }
+    }
+
+    public var prefetchedSources: [any ContentSource] {
+        lock.lock()
+        defer { lock.unlock() }
+        return Array(prefetched.values)
+    }
+
     /// Spec 8 §6 — the items a prefetched reader holds open.
     public var prefetchedIDs: Set<String> {
         lock.lock()
