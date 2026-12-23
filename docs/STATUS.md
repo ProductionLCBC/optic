@@ -674,10 +674,10 @@ fix's on 2026-11-30.
   the row reads "the sync-offset UI and the strip's split transition bar"; to align in a
   docs session. The tracker's Plan items aren't tasks: Nimbalyst reads them from the header
   (`planStatus` or `trackerStatus`) of the files in the main checkout's untracked
-  `nimbalyst-local/plans/`, so one is closed in its file, the tracker following at its next
-  scan of the folder, and deleting it in the tracker doesn't last. Areas 28's and 29's, left
-  open when they merged, were closed on 2026-12-23, and `/wrap-up` step 7 now closes an
-  area's plan when it ships.
+  `nimbalyst-local/plans/`, so deleting one in the tracker doesn't last: it goes when its
+  file loses the header, and the list runs one edit behind the file. Areas 28's and 29's
+  headers were taken off on 2026-12-23, and `/wrap-up` step 7 now does the same when an area
+  ships.
 - **Interaction limit expires 2027-04-30** (16:00 UTC). Until then only collaborators can
   open issues and pull requests or comment on the public repository. Renew it before that
   date (Settings, Moderation options, Interaction limits: collaborators only, six months),
