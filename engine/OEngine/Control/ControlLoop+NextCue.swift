@@ -10,8 +10,9 @@ extension ControlLoop {
     /// writes it: one that changes lets it go, and so does a channel with no decoder to spare.
     ///
     /// Spec 4 §6, Decoder count — "The channel's decoder cap (2 or 3) bounds concurrent sessions per channel". The waiting
-    /// clip is one of them and the first to give way: during a dissolve between two clips, or a seek, on a channel capped
-    /// at two, none waits, and it opens when that ends. So a channel never holds more than a dissolve on it does.
+    /// clip is one of them and the first to give way: during a dissolve between two clips on a channel capped at two, none
+    /// waits, and it opens when that ends. A seek's reader isn't counted, as it isn't when a clip is written (Adam,
+    /// 2026-11-30: "it lives only until its first frame"), so the waiting clip stays through one.
     ///
     /// Spec 4 §12 — memory pressure "never touches decoder pools during playback", and a waiting clip's is one: it stays.
     /// The control thread, in each build that draws a stack.
@@ -54,14 +55,12 @@ extension ControlLoop {
         max(1, library.channel(channel)?.decoderCap ?? machine.decoderCapDefault)
     }
 
-    /// The video decoders a channel holds now: its live clip, one it is dissolving from, and a seek's.
+    /// The video decoders a channel's clips hold now: its live clip's, and that of one it is dissolving from.
     private func decoders(onChannel channel: Int) -> Int {
         guard let rt = model.channels[channel] else { return 0 }
         var held = [rt.live.media]
         if case .content(let outgoing)? = rt.outgoing { held.append(outgoing.media) }
-        return held.compactMap { $0 }.reduce(0) { count, m in
-            count + (m.source?.isVideo == true ? 1 : 0) + (m.pendingSeek?.source.isVideo == true ? 1 : 0)
-        }
+        return held.filter { $0?.source?.isVideo == true }.count
     }
 }
 

@@ -161,14 +161,15 @@ final class NextCueMediaTests: XCTestCase {
         engine.tick()
         XCTAssertTrue(ahead.released)
         XCTAssertEqual(sources.liveSources.count, 2)
-        // And so does a seek, whose reader opens beside the one playing.
+        // A seek doesn't: its reader, which lives only until its first frame, isn't counted (Adam, 2026-11-30).
         engine.tick(count: 45)
-        XCTAssertEqual(waiting(engine).count, 1, "open again after the dissolve")
+        let again = try XCTUnwrap(waiting(engine).first, "open again after the dissolve")
         XCTAssertNil(engine.send("channel 1 seek 1.0"))
         engine.tick()
-        XCTAssertEqual(sources.liveSources.count, 2)
+        XCTAssertEqual(sources.liveSources.count, 3, "the clip playing, the seek's reader and the clip waiting")
         engine.tick(count: 8)
-        XCTAssertEqual(waiting(engine).count, 1, "and after the seek")
+        XCTAssertEqual(sources.liveSources.count, 2)
+        XCTAssertTrue(waiting(engine).first === again, "the same reader all along")
 
         // At three there is room for all of them.
         let (roomy, more) = try self.engine(cues: cues, cap: 3)
