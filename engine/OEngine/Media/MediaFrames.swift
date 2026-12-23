@@ -31,10 +31,12 @@ public protocol MediaFrames: Sendable {
 /// the engine stands it in for when a write lands before its first decoded
 /// frame (Spec 4 §6)". Playback pre-rolls to the in-point and publishes the
 /// first frame whose time is at or after it (`VideoFileSource`); so does
-/// this, decoding with AVAssetReader from playback's pre-roll point to that
+/// this, decoding with AVAssetReader from just before the in-point to that
 /// frame. Behind a bounded wait, as the probe is (Spec 4 §12).
 public struct AVMediaFrames: MediaFrames {
     public var timeout: Double
+    /// How far before the in-point the reader starts, a quarter of a second as `GradeFrameReader`'s does.
+    static let leadMs = 250.0
 
     public init(timeout: Double = 20) {
         self.timeout = timeout
@@ -63,9 +65,9 @@ public struct AVMediaFrames: MediaFrames {
         output.alwaysCopiesSampleData = false
         guard reader.canAdd(output) else { return nil }
         reader.add(output)
-        // As playback reads (`AVAssetReaderDemuxer`): from its pre-roll before the in-point, so every frame
-        // near the in-point keeps its own time (the reader stamps the first frame of a range with the range's start).
-        let start = max(0, Double(inMs) - AVAssetReaderDemuxer.prerollMs)
+        // From just before the in-point, so every frame at or after it keeps its own time: the reader stamps the first
+        // decoded frame of a range with the range's start. Playback needs no such lead: compressed samples keep theirs.
+        let start = max(0, Double(inMs) - AVMediaFrames.leadMs)
         reader.timeRange = CMTimeRange(start: CMTime(value: CMTimeValue(start), timescale: 1000), duration: .positiveInfinity)
         guard reader.startReading() else { return nil }
         defer { reader.cancelReading() }

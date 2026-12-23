@@ -16,7 +16,11 @@ import Synchronization
 /// the next pass's reader is opened on a queue of its own while the current
 /// one still decodes, so the swap at the out-point waits on nothing. (Until
 /// the soak of 2026-11-27 it was opened only once the current one ran out,
-/// and a reopen slower than the ring's 250 ms left the device short.)
+/// and a reopen slower than the ring's 250 ms left the device short.) As
+/// corrected 2026-12-23, "a pass whose sound ends before its picture is
+/// filled with silence to the picture's length, so sound and picture stay
+/// together however many passes play": every pass, looping or not, puts as
+/// many frames in the rings as its picture lasts.
 ///
 /// One ring per device the instance reaches (Area 16): each device's
 /// callback consumes its own ring, every ring gets every sample, and the
@@ -84,7 +88,14 @@ public final class AudioFileDecoder: @unchecked Sendable {
         loopFlag.store(loop, ordering: .relaxed)
     }
 
-    private func openReader(from start: Double? = nil) throws -> (AVAssetReader, AVAssetReaderTrackOutput, Double) {
+    /// One pass's reader, and how long the pass lasts, in milliseconds: from where it starts to the out-point.
+    private struct Pass {
+        var reader: AVAssetReader
+        var output: AVAssetReaderTrackOutput
+        var lengthMs: Double
+    }
+
+    private func openReader(from start: Double? = nil) throws -> Pass {
         let asset = try AssetLoading.loaded(url)
         guard let track = asset.tracks(withMediaType: .audio).first else { throw DemuxError.noVideoTrack }
         let reader = try AVAssetReader(asset: asset)
@@ -103,10 +114,12 @@ public final class AudioFileDecoder: @unchecked Sendable {
         output.alwaysCopiesSampleData = false
         reader.add(output)
         let end = outMs ?? asset.duration.seconds * 1000
+        // A file that doesn't say how long it lasts gives no pass to read or to fill.
+        guard end.isFinite else { throw DemuxError.cannotStart("\(url.lastPathComponent) has no known length") }
         let begin = min(start ?? inMs, max(inMs, end - 1))
         reader.timeRange = CMTimeRange(start: CMTime(value: Int64(begin), timescale: 1000), end: CMTime(value: Int64(end), timescale: 1000))
         guard reader.startReading() else { throw DemuxError.cannotStart(reader.error.map { "\($0)" } ?? "unknown") }
-        return (reader, output, end)
+        return Pass(reader: reader, output: output, lengthMs: max(0, end - begin))
     }
 
     /// The channel layout the decoded sound is read in: mono, stereo, or that many channels in order.
@@ -123,15 +136,15 @@ public final class AudioFileDecoder: @unchecked Sendable {
     /// A reader opened for the next pass of a loop, on a queue of its own.
     private final class Standby: @unchecked Sendable {
         private let lock = NSLock()
-        private var opened: Result<(AVAssetReader, AVAssetReaderTrackOutput, Double), Error>?
+        private var opened: Result<Pass, Error>?
 
-        func set(_ result: Result<(AVAssetReader, AVAssetReaderTrackOutput, Double), Error>) {
+        func set(_ result: Result<Pass, Error>) {
             lock.lock()
             opened = result
             lock.unlock()
         }
 
-        var result: Result<(AVAssetReader, AVAssetReaderTrackOutput, Double), Error>? {
+        var result: Result<Pass, Error>? {
             lock.lock()
             defer { lock.unlock() }
             return opened
@@ -149,7 +162,7 @@ public final class AudioFileDecoder: @unchecked Sendable {
     }
 
     private func decodeLoop() {
-        var current: (AVAssetReader, AVAssetReaderTrackOutput, Double)
+        var current: Pass
         do {
             current = try openReader(from: startMs)
         } catch {
@@ -162,13 +175,17 @@ public final class AudioFileDecoder: @unchecked Sendable {
         var next = loop ? prepareNext() : nil
         defer {
             // A reader opened for a pass that won't come is let go.
-            if case .success(let unused)? = next?.result { unused.0.cancelReading() }
+            if case .success(let unused)? = next?.result { unused.reader.cancelReading() }
         }
         var pending: [Float] = []
         // Frames of `pending` each ring has taken.
         var cursors = [Int](repeating: 0, count: rings.count)
         // Each ring's frame count where the pass being read began, while the device may still be playing the one before.
         var passStarts: [Int64]?
+        // Spec 4 §11 as corrected 2026-12-23 — the frames made so far, and how many the picture lasts by this pass's end,
+        // kept as a sum so a length that isn't a whole number of frames never adds up over the passes.
+        var made = 0
+        var due = current.lengthMs * 48
         while running.load(ordering: .relaxed) {
             // Spec 4 §6 as corrected 2026-12-08, Loops — the next pass's reader, opened once the sound loops, so a
             // change to Loop during the pass still swaps without a gap.
@@ -203,14 +220,24 @@ public final class AudioFileDecoder: @unchecked Sendable {
                 pending = []
                 for i in cursors.indices { cursors[i] = 0 }
             }
-            guard let sample = autoreleasepool(invoking: { current.1.copyNextSampleBuffer() }) else {
+            let left = max(0, Int(due.rounded()) - made)
+            // A pass as long as its picture reads no further: the reader can give a frame or two over.
+            guard left > 0, let sample = autoreleasepool(invoking: { current.output.copyNextSampleBuffer() }) else {
+                // "a pass whose sound ends before its picture is filled with silence to the picture's length".
+                if left > 0 {
+                    let silent = min(left, AudioFileDecoder.silenceFrames)
+                    pending = [Float](repeating: 0, count: silent * channels)
+                    made += silent
+                    continue
+                }
                 if loop, let standby = next {
-                    current.0.cancelReading()
+                    current.reader.cancelReading()
                     // Ready already, unless the pass was shorter than an open takes.
                     while running.load(ordering: .relaxed), standby.result == nil { Thread.sleep(forTimeInterval: 0.002) }
                     switch standby.result {
-                    case .success(let reader)?:
-                        current = reader
+                    case .success(let pass)?:
+                        current = pass
+                        due += pass.lengthMs * 48
                         next = prepareNext()
                         // Everything before this pass is written: where it starts in each ring.
                         passStarts = rings.map(\.framesWritten)
@@ -226,17 +253,22 @@ public final class AudioFileDecoder: @unchecked Sendable {
                 for ring in rings { ring.markEnded() }
                 // Spec 4 §6 as corrected 2026-12-08, Loops — at its end the reader waits, so Hold to Loop before the
                 // picture reaches the out-point goes on into the next pass with it; a failed reopen ends for good.
-                current.0.cancelReading()
+                current.reader.cancelReading()
                 while running.load(ordering: .relaxed), !loop || isFailed { Thread.sleep(forTimeInterval: 0.005) }
                 guard running.load(ordering: .relaxed) else { break }
                 for ring in rings { ring.resume() }
                 continue
             }
             pending = autoreleasepool { AudioFileDecoder.samples(of: sample) }
+            if pending.count > left * channels { pending.removeLast(pending.count - left * channels) }
+            made += pending.count / channels
             framesDecoded.add(Int64(pending.count / channels), ordering: .relaxed)
         }
-        current.0.cancelReading()
+        current.reader.cancelReading()
     }
+
+    /// The silence written at a time after a pass's sound ends: 100 ms.
+    static let silenceFrames = 4_800
 
     /// The interleaved float samples of a PCM sample buffer.
     static func samples(of sample: CMSampleBuffer) -> [Float] {

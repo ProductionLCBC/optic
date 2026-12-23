@@ -380,6 +380,39 @@ final class VideoSourceTests: XCTestCase {
         XCTAssertEqual(source.decodeErrors, 0)
     }
 
+    /// The bench check of how long real files take to start partway, on files kept out of the repository (licensed media):
+    /// `O_START_FILES=<paths, one a line> swift test --filter VideoSourceTests/test_realFilesStartPartway`. For each file,
+    /// the time from opening its reader to its first frame, and the frames decoded before that one, at the start and a
+    /// third and two thirds of the way in (within its first thirty seconds): the median of three. A file is named by its
+    /// codec and size alone.
+    func test_realFilesStartPartway() throws {
+        guard let list = ProcessInfo.processInfo.environment["O_START_FILES"], !list.isEmpty else {
+            throw XCTSkip("set O_START_FILES to video files to time their starts")
+        }
+        for path in list.split(separator: "\n").map(String.init) {
+            let url = URL(fileURLWithPath: path)
+            let stream = try AVAssetReaderDemuxer().open(url, startMs: 0)
+            let (length, name) = (min(30_000, stream.description.durationMs), "\(stream.description.codec) \(stream.description.size.width) x " +
+                "\(stream.description.size.height), \(String(format: "%.2f", stream.description.rate)) fps")
+            stream.close()
+            var line = "start: \(name):"
+            for start in [0, (length / 3).rounded(), (length * 2 / 3).rounded()] {
+                let times = try (0..<3).map { _ -> (ms: Double, before: Int) in
+                    let source = VideoFileSource(url: url, inMs: 0, outMs: nil, loop: false, device: nil, startMs: start)
+                    let began = DispatchTime.now().uptimeNanoseconds
+                    source.start()
+                    defer { source.release() }
+                    while !source.isReady, !source.isFailed, DispatchTime.now().uptimeNanoseconds - began < 30_000_000_000 { usleep(200) }
+                    let (ms, decoded) = (Double(DispatchTime.now().uptimeNanoseconds - began) / 1e6, source.decodedFrames)
+                    XCTAssertTrue(source.isReady, name)
+                    return (ms, max(0, Int(decoded) - 1))
+                }.sorted { $0.ms < $1.ms }
+                line += String(format: " at %.1f s %.0f ms (%d frames first);", start / 1000, times[1].ms, times[1].before)
+            }
+            print(line)
+        }
+    }
+
     // MARK: - A start past the in-point (Spec 4 §6 as corrected 2026-11-30, Seeking)
 
     /// "The first frame the reader publishes is the one showing at the position, the latest at or before it": a
@@ -398,6 +431,60 @@ final class VideoSourceTests: XCTestCase {
             let shown = indicesPerTick(source, ticks: 20, startMs: 1510 + 1000 / 60)
             XCTAssertEqual(shown.compactMap { $0 }, shown.compactMap { $0 }.sorted(), "\(clip.name): on in order")
             XCTAssertGreaterThan(shown.last.flatMap { $0 } ?? 0, expected, "\(clip.name): and on")
+        }
+    }
+
+    /// Spec 4 §6, Trims — "seeks the reader to the preceding keyframe and decodes forward to the in-point": from that
+    /// keyframe and no earlier. Every frame of a ProRes clip is a keyframe, so a start at 10 s decodes a few frames; a
+    /// clip with one every 60 decodes from the one before, 46 frames, never from the one before that. The reader had
+    /// started 3 s early, 90 frames more. Counted once the queue is full: what is decoded beside what is published.
+    func test_aStartPartwayDecodesFromTheKeyframeBeforeItAndNoEarlier() throws {
+        for (clip, at, keyframe) in [(ClipFixtures.proResLong, 10_000.0, 300), (ClipFixtures.h264LongGOP, 3_500.0, 60)] {
+            let url = try ClipFixtures.url(for: clip)
+            let first = Int((at * Double(clip.fps) / 1000).rounded())
+            for asSeek in [false, true] {
+                let source = VideoFileSource(url: url, inMs: asSeek ? 0 : at, outMs: nil, loop: false, device: nil,
+                                             log: EngineLog(category: "test-video"), startMs: asSeek ? at : nil)
+                source.start()
+                defer { source.release() }
+                let what = "\(clip.name) \(asSeek ? "sought to" : "in at") \(Int(at)) ms"
+                XCTAssertTrue(waitUntil(15) { !source.queue.hasRoom || source.queue.isEnded }, what)
+                Thread.sleep(forTimeInterval: 0.05)
+                XCTAssertEqual(index(source, at: at).1, first, what)
+                let before = Int(source.decodedFrames) - Int(source.queue.pushed)
+                XCTAssertLessThanOrEqual(before, first - keyframe + 4, "\(what): \(before) frames decoded beside those published")
+            }
+        }
+    }
+
+    /// The frame a start shows, at every kind of point of every kind of file: on a keyframe, a frame either side of it,
+    /// between two frames and near the end; with B-frames and with an edit list. An in-point starts on the first frame
+    /// at or after it, a seek on the frame showing there, and both go on frame by frame.
+    func test_aStartAnywhereShowsTheRightFrameAndGoesOn() throws {
+        for clip in [ClipFixtures.h264LongGOP, .init(name: "prores-2s", codec: .proRes422Proxy, seconds: 2), ClipFixtures.h264BFrames,
+                     ClipFixtures.hevcBFrames, ClipFixtures.h264LeadIn, ClipFixtures.h264BFramesLeadIn] {
+            let url = try ClipFixtures.url(for: clip)
+            let (frameMs, count) = (1000 / Double(clip.fps), clip.frameCount)
+            for frame in [1, clip.keyframeInterval - 1, clip.keyframeInterval, clip.keyframeInterval + 1, count / 2, count - 9] where frame > 0 && frame < count - 8 {
+                for (offset, name) in [(0.0, "on"), (frameMs / 2, "past")] {
+                    let at = (Double(frame) * frameMs + offset).rounded(.up)
+                    for asSeek in [false, true] {
+                        let source = VideoFileSource(url: url, inMs: asSeek ? 0 : at, outMs: nil, loop: false, device: nil,
+                                                     log: EngineLog(category: "test-video"), startMs: asSeek ? at : nil)
+                        source.start()
+                        defer { source.release() }
+                        XCTAssertTrue(waitUntil(15) { source.isReady || source.isFailed })
+                        let first = asSeek || offset == 0 && at <= Double(frame) * frameMs + 0.001 ? frame : frame + 1
+                        var shown: [Int] = []
+                        for step in 0..<5 {
+                            _ = waitUntil(2) { source.queueDepth > 0 || source.queue.isEnded }
+                            if let read = index(source, at: Double(first + step) * frameMs + frameMs * 0.6).1 { shown.append(read) }
+                        }
+                        XCTAssertEqual(shown, (first..<first + 5).map { $0 }, "\(clip.name) \(asSeek ? "sought" : "in") \(name) frame \(frame), \(Int(at)) ms")
+                        XCTAssertEqual(source.decodeErrors, 0, clip.name)
+                    }
+                }
+            }
         }
     }
 
@@ -549,6 +636,34 @@ final class MediaSourceFactoryTests: XCTestCase {
         let fresh = factory.open(request)
         XCTAssertEqual(factory.openedCount, 2)
         fresh.release()
+    }
+
+    /// Spec 4 §6 — a clip the next cue no longer writes is let go; one whose file couldn't be opened ahead isn't handed to
+    /// its write, which tries the file again; and an engine's end leaves no decoder of a waiting clip running.
+    func test_whatIsNoLongerWantedIsReleasedAndAFailedReaderIsNotAdopted() throws {
+        let backend = try MetalHarness.backend()
+        var factory: MediaSourceFactory? = MediaSourceFactory(backend: backend, log: EngineLog(category: "test"))
+        let url = try ClipFixtures.url(for: ClipFixtures.h264)
+        let entry = MediaEntry(id: "sha256:test", path: "h264.mov", kind: .video, size: 1, durationMs: 2000, width: 320, height: 180, codec: "avc1")
+        func request(_ url: URL, inMs: Double) -> SourceRequest {
+            SourceRequest(url: url, entry: entry, inMs: inMs, outMs: nil, loop: false, handle: InstanceHandle(rawValue: -1), channel: 1)
+        }
+        factory?.prefetch(request(url, inMs: 0))
+        factory?.prefetch(request(url, inMs: 500))
+        let sources = try XCTUnwrap(factory?.prefetchedSources.compactMap { $0 as? VideoFileSource }.sorted { $0.inMs < $1.inMs })
+        XCTAssertEqual(sources.map(\.inMs), [0, 500])
+        factory?.dropPrefetched(except: [request(url, inMs: 500).prefetchKey])
+        XCTAssertEqual(sources.map(\.isReleased), [true, false])
+
+        let absent = request(ClipFixtures.folder.appendingPathComponent("absent.mov"), inMs: 0)
+        factory?.prefetch(absent)
+        let failing = try XCTUnwrap(factory?.prefetchedSources.compactMap { $0 as? VideoFileSource }.first { $0.url == absent.url })
+        XCTAssertTrue(waitUntil(15) { failing.isFailed })
+        XCTAssertNil(factory?.adoptPrefetched(absent))
+        XCTAssertTrue(failing.isReleased)
+
+        factory = nil
+        XCTAssertEqual(sources.map(\.isReleased), [true, true])
     }
 }
 

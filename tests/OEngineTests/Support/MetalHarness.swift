@@ -111,12 +111,27 @@ enum ClipFixtures {
         return try result.get()
     }
 
+    /// A WAV of silence, 48 kHz 16-bit stereo, with a click of a millisecond: sound with no picture.
+    static func wav(_ name: String, seconds: Double, clickAtMs: Double) throws -> URL {
+        let url = folder.appendingPathComponent(name + ".wav")
+        let samples = FixtureMedia.audioSamples(.click(atMs: clickAtMs), seconds: seconds).map { Int16(($0 * 32_767).rounded()) }
+        func le<T: FixedWidthInteger>(_ value: T) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
+        let size = UInt32(samples.count * 2)
+        var file = Data("RIFF".utf8) + le(36 + size) + Data("WAVEfmt ".utf8) + le(UInt32(16)) + le(UInt16(1)) + le(UInt16(2))
+        file += le(UInt32(48_000)) + le(UInt32(192_000)) + le(UInt16(4)) + le(UInt16(16)) + Data("data".utf8) + le(size)
+        for sample in samples { file += le(sample) }
+        try file.write(to: url)
+        return url
+    }
+
     static let h264 = FixtureMedia.Clip(name: "h264-2s", codec: .h264, seconds: 2)
     static let h264Loop = FixtureMedia.Clip(name: "h264-1s", codec: .h264, seconds: 1)
     static let h264LongGOP = FixtureMedia.Clip(name: "h264-4s-gop60", codec: .h264, seconds: 4, keyframeInterval: 60)
     static let hevc = FixtureMedia.Clip(name: "hevc-2s", codec: .hevc, seconds: 2)
     static let hevc10 = FixtureMedia.Clip(name: "hevc10-2s", codec: .hevc10, seconds: 2)
     static let proRes = FixtureMedia.Clip(name: "prores-2s", codec: .proRes422Proxy, seconds: 2)
+    /// Every frame a keyframe, and long enough to start ten seconds in.
+    static let proResLong = FixtureMedia.Clip(name: "prores-12s", codec: .proRes422Proxy, seconds: 12)
     static let proRes4444 = FixtureMedia.Clip(name: "prores4444-2s", codec: .proRes4444, seconds: 2)
     static let clapper = FixtureMedia.Clip(name: "clapper", codec: .h264, seconds: 3, audio: .click(atMs: 1000), flashFrame: 30)
     // The playback found 2026-11-30: B-frames, and an edit list cutting the file's first frames, as in Adam's media.
@@ -128,6 +143,8 @@ enum ClipFixtures {
     /// Adam's baptism clip's sound, 2026-11-30: 16-bit integer stereo, its stereo layout padded to 64 bytes.
     static let clapperWithLayout = FixtureMedia.Clip(name: "clapper-layout", codec: .h264, seconds: 3, audio: .click(atMs: 1000), flashFrame: 30,
                                                       paddedStereoLayout: true)
+    /// One second of picture with 900 ms of sound, a click at 200 ms: looped, its sound must not gain on its picture.
+    static let shortSound = FixtureMedia.Clip(name: "short-sound-1s", codec: .h264, seconds: 1, audio: .click(atMs: 200), soundSeconds: 0.9)
     static let h264BFramesLeadIn = FixtureMedia.Clip(name: "h264-bframes-leadin20-60p-2s", codec: .h264, fps: 60, seconds: 2,
                                                      keyframeInterval: 30, frameReordering: true, leadInFrames: 20)
 }

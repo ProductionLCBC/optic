@@ -104,10 +104,13 @@ public final class FakeSourceFactory: SourceFactory, @unchecked Sendable {
         }
     }
 
+    /// Sound with no picture has no first frame to wait for, as `SoundOnlySource` has none.
+    private func ticks(for entry: MediaEntry) -> Int { entry.kind.isSoundOnly ? 0 : readyAfterTicks }
+
     public func open(_ request: SourceRequest) -> any ContentSource {
         let source = FakeSource(request: request, layout: FakeSourceFactory.layout(for: request.entry),
                                 size: PixelSize(width: request.entry.width ?? 1920, height: request.entry.height ?? 1080),
-                                readyAfterTicks: readyAfterTicks)
+                                readyAfterTicks: ticks(for: request.entry))
         lock.lock()
         opened.append(source)
         lock.unlock()
@@ -120,7 +123,7 @@ public final class FakeSourceFactory: SourceFactory, @unchecked Sendable {
         guard prefetched[request.prefetchKey] == nil else { return }
         let source = FakeSource(request: request, layout: FakeSourceFactory.layout(for: request.entry),
                                 size: PixelSize(width: request.entry.width ?? 1920, height: request.entry.height ?? 1080),
-                                readyAfterTicks: readyAfterTicks)
+                                readyAfterTicks: ticks(for: request.entry))
         prefetched[request.prefetchKey] = source
         opened.append(source)
     }
@@ -129,6 +132,21 @@ public final class FakeSourceFactory: SourceFactory, @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return prefetched.removeValue(forKey: request.prefetchKey)
+    }
+
+    /// Spec 4 §6 — the sources the next cue no longer writes, let go.
+    public func dropPrefetched(except keep: Set<String>) {
+        lock.lock()
+        let stale = prefetched.filter { !keep.contains($0.key) }
+        for key in stale.keys { prefetched[key] = nil }
+        lock.unlock()
+        for source in stale.values { source.release() }
+    }
+
+    public var prefetchedSources: [any ContentSource] {
+        lock.lock()
+        defer { lock.unlock() }
+        return Array(prefetched.values)
     }
 
     /// Spec 8 §6 — the items a prefetched reader holds open.

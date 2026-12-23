@@ -1536,9 +1536,7 @@ public final class ControlLoop: @unchecked Sendable {
             let entry = resolved?.entry
             // Spec 8 §9 — "video, stills and audio open at the resolved location, not under the media root alone".
             let url = resolved?.location.flatMap { media.url(for: $0) }
-            let inMs = Double(m.inMs ?? 0)
-            let duration = entry?.durationMs.map(Double.init) ?? .infinity
-            let outMs = m.outMs.map(Double.init) ?? duration
+            let (inMs, outMs) = ControlLoop.span(of: m, entry: entry)
             // Spec 9 §4 as corrected 2026-12-08 (G-170) — a restore's media picks up at its kept playhead, "as a seek
             // puts them there (Spec 4 §6)": "A position past the end is held a millisecond short of the out-point".
             // Stopped media shows its poster, and a still has no playhead.
@@ -1572,7 +1570,8 @@ public final class ControlLoop: @unchecked Sendable {
                 return .media(runtime)
             }
             let request = SourceRequest(url: url, entry: entry, inMs: inMs,
-                                        outMs: outMs.isFinite ? outMs : nil, loop: m.endBehavior == .loop, handle: handle, startMs: start)
+                                        outMs: outMs.isFinite ? outMs : nil, loop: m.endBehavior == .loop, handle: handle, startMs: start,
+                                        channel: channel)
             // A prefetched reader starts at the in-point: one opened at a kept playhead is the restore's own.
             let source = (start == nil ? sourceFactory.adoptPrefetched(request) : nil) ?? sourceFactory.open(request)
             // A reader prefetched under another end action takes this write's (Spec 4 §6, Loops).
@@ -1771,7 +1770,8 @@ public final class ControlLoop: @unchecked Sendable {
     }
 
     func binding(for content: ContentRuntime, at frame: Int64) -> SourceBinding? {
-        guard case .media(let m) = content, !m.missing else { return nil }
+        // Sound alone has nothing to bind: its channel draws what a cleared one would.
+        guard case .media(let m) = content, !m.missing, !m.isSoundOnly else { return nil }
         // Spec 4 §6 as corrected 2026-11-30, Seeking — "the channel keeps what it showed, the instance held at its
         // media time or a stopped one's poster, until the new reader's first frame".
         let holdsPoster = m.pendingSeek?.holdsPoster ?? false
@@ -1855,6 +1855,8 @@ public final class ControlLoop: @unchecked Sendable {
             plan.stackPasses.append(stackPass(stack, frame: frame, auxOnly: auxOnlyStacks.contains(stack.number), resolving: resolving,
                                               scratch: &scratch))
         }
+        // Spec 4 §6 — "prefetches the media of the next cue (from the same lookahead run ...)", on the ticks that fold it.
+        if !rendering.isEmpty { openNextCueMedia(lookaheadState(1, frame: frame, scratch: &scratch)) }
         // Spec 10 §2, choice U-3 — the channel pictures, while a client holds the Mach channel, on preview ticks:
         // "a channel with pixel content that no stack pass has sampled since the last one runs its channel pass as aux
         // work"; "A channel whose media is missing gets a black picture"; "Text gets no picture".
@@ -1863,7 +1865,7 @@ public final class ControlLoop: @unchecked Sendable {
             for channel in library.channels.map(\.number).sorted() {
                 guard let targets = pictureSurfaces[channel], targets.count == FrameRing.depth, let texture = channelTextures[channel] else { continue }
                 // Spec 10 §18 — "text and audio alone get none": sound with no picture has nothing to show, missing or not.
-                if let kind = model.channels[channel]?.live.media?.entry?.kind, kind == .audio || kind == .audioSet { continue }
+                if model.channels[channel]?.live.media?.isSoundOnly == true { continue }
                 let missing = model.state.channels[channel]?.content.media?.missing == true
                 var drawn = false
                 if !missing {

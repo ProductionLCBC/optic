@@ -84,6 +84,8 @@ public struct MediaRuntime: Sendable {
     public var passOffsetMs: Double = 0
 
     public var isStill: Bool { entry?.kind == .image }
+    /// Spec 4 §6 — an audio-only source "contributes no texture".
+    public var isSoundOnly: Bool { entry?.kind.isSoundOnly == true }
     public var loops: Bool { endBehavior == .loop && outMs.isFinite }
 }
 
@@ -115,10 +117,11 @@ public enum ContentRuntime: Sendable {
     }
 
     /// Spec 4 §7 — "One pass per channel with pixel content": media that is
-    /// not missing. Text has no channel pass; slides are v2, inputs v1.5.
+    /// not missing and has a picture. Text has no channel pass, nor has sound
+    /// alone; slides are v2, inputs v1.5.
     public var hasPixels: Bool {
         guard let m = media else { return false }
-        return !m.missing
+        return !m.missing && !m.isSoundOnly
     }
 }
 

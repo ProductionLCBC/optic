@@ -1,4 +1,4 @@
-// OEngine — Spec 4 §6, the v1 `SourceFactory`: video files and stills.
+// OEngine — Spec 4 §6, the v1 `SourceFactory`: video files, stills and sound with no picture.
 
 import Foundation
 import OCore
@@ -6,7 +6,7 @@ import OCore
 /// Spec 4 §6 — "Sessions are created on the decode thread when a write is
 /// prefetched or lands, never on the render thread." Video opens its own
 /// decode thread; a still decodes on a utility queue; both report ready when
-/// their first picture exists.
+/// their first picture exists. Sound with no picture is ready at once.
 public final class MediaSourceFactory: SourceFactory, @unchecked Sendable {
     private let backend: MetalBackend
     private let log: EngineLog
@@ -18,6 +18,11 @@ public final class MediaSourceFactory: SourceFactory, @unchecked Sendable {
     public init(backend: MetalBackend, log: EngineLog) {
         self.backend = backend
         self.log = log
+    }
+
+    /// A decode thread runs until its source is released, whoever holds it.
+    deinit {
+        for source in prefetched.values { source.release() }
     }
 
     public func open(_ request: SourceRequest) -> any ContentSource {
@@ -33,6 +38,7 @@ public final class MediaSourceFactory: SourceFactory, @unchecked Sendable {
             }
             return still
         }
+        if request.entry.kind.isSoundOnly { return SoundOnlySource() }
         let source = VideoFileSource(url: request.url, inMs: request.inMs, outMs: request.outMs, loop: request.loop,
                                      device: backend.device, log: log, startMs: request.startMs)
         source.start()
@@ -52,8 +58,21 @@ public final class MediaSourceFactory: SourceFactory, @unchecked Sendable {
 
     public func adoptPrefetched(_ request: SourceRequest) -> (any ContentSource)? {
         lock.lock()
+        let waiting = prefetched.removeValue(forKey: request.prefetchKey)
+        lock.unlock()
+        // A file that couldn't be opened ahead is tried again by the write, as one never opened ahead is.
+        if let failed = waiting as? VideoFileSource, failed.isFailed {
+            failed.release()
+            return nil
+        }
+        return waiting
+    }
+
+    /// Spec 4 §13 — the sources waiting.
+    public var prefetchedSources: [any ContentSource] {
+        lock.lock()
         defer { lock.unlock() }
-        return prefetched.removeValue(forKey: request.prefetchKey)
+        return Array(prefetched.values)
     }
 
     /// Spec 8 §6 — the items a prefetched reader holds open.
@@ -63,7 +82,7 @@ public final class MediaSourceFactory: SourceFactory, @unchecked Sendable {
         return Set(prefetched.keys.map(SourceRequest.id(ofPrefetchKey:)))
     }
 
-    /// Prefetched sources nobody adopted: released, so decoders do not pile up.
+    /// Spec 4 §6 — prefetched sources the next cue no longer writes: released, so decoders do not pile up.
     public func dropPrefetched(except keep: Set<String>) {
         lock.lock()
         let stale = prefetched.filter { !keep.contains($0.key) }

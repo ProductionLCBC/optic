@@ -13,10 +13,11 @@ import OCore
 /// The fault Adam reported (2026-11-24): a media change with the Dissolve
 /// rider (`{"ref":2,"scope":"track"}`) on a channel whose default is Cut
 /// always cuts. The existing dissolve tests write onto a source that is ready
-/// on the tick it lands (the fake factory's default); a real decoder never is,
-/// and the engine opens no source ahead of a write, so every real media write
-/// is a cold one (Spec 4 §6), and a cold write whose poster is already loaded
-/// is the case these tests drive.
+/// on the tick it lands (the fake factory's default); a real decoder never is
+/// unless the write is the next cue's, whose clip has been opened ahead since
+/// 2026-12-23 (`NextCueMediaTests`). Any other real media write is a cold one
+/// (Spec 4 §6), and a cold write whose poster is already loaded is the case
+/// these tests drive.
 final class MediaDissolveEngineTests: XCTestCase {
     /// The plan side, over the fakes: the source is three ticks from its first
     /// frame, as a real decoder is, and the poster is loaded, as the lookahead

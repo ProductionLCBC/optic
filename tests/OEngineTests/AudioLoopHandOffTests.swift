@@ -3,7 +3,7 @@ import OCore
 import XCTest
 @testable import OEngine
 
-/// Spec 4 §11, "Transport" — "Looping audio uses the same two-reader hand-off as video so loops are gapless." Found
+/// Spec 4 §11, "Transport" — "Looping audio uses the same two-reader hand-off as video so loops are gapless". Found
 /// on the soak of 2026-11-27: the decoder opened a loop's next reader only once the current one had run out, so a
 /// reopen slower than the ring's 250 ms (a busy disk, a busy Mac) left the device short of samples at the loop point.
 /// Here every reopen is made 400 ms slow, and a one-second loop is pulled at the device's pace across three loop

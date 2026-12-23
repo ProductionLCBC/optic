@@ -74,18 +74,20 @@ final class MediaFramesTests: XCTestCase {
     /// frame `VideoFileSource` publishes are one frame.
     func test_thePosterMatchesTheFirstFramePlaybackPublishes() throws {
         try MetalHarness.skipOnHostedRunner("AVFoundation decoding")
-        let url = try ClipFixtures.url(for: ClipFixtures.h264LongGOP)
-        for inMs in [0, 1510, 1999, 2010] {
+        // Around a keyframe (frame 60, at 2000 ms), and in a file with B-frames and an edit list.
+        for (clip, inMs) in [(ClipFixtures.h264LongGOP, 0), (ClipFixtures.h264LongGOP, 1510), (ClipFixtures.h264LongGOP, 1999), (ClipFixtures.h264LongGOP, 2010),
+                             (ClipFixtures.h264BFramesLeadIn, 0), (ClipFixtures.h264BFramesLeadIn, 480), (ClipFixtures.h264BFramesLeadIn, 1001)] {
+            let url = try ClipFixtures.url(for: clip)
             let source = VideoFileSource(url: url, inMs: Double(inMs), outMs: nil, loop: false, device: nil, log: EngineLog(category: "test-frames"))
             source.start()
             defer { source.release() }
             XCTAssertTrue(waitUntil(15) { source.isReady || source.isFailed })
-            // Picked within the first published frame's own 33 ms, which starts at or after the in-point.
+            // Picked within a frame of the in-point, where the first frame published starts.
             var picked = PickedFrame()
-            _ = source.pick(mediaTimeMs: Double(inMs) + 33, into: &picked)
+            _ = source.pick(mediaTimeMs: Double(inMs) + 1000 / Double(clip.fps) - 0.5, into: &picked)
             let played = try XCTUnwrap(source.queue.displayedFrame?.pixelBuffer).map(FixtureMedia.frameIndex(in:))
             let poster = try XCTUnwrap(AVMediaFrames().frame(of: url, atMs: inMs, alpha: false)?.image)
-            XCTAssertEqual(Self.frameIndex(of: poster), played, "at \(inMs) ms")
+            XCTAssertEqual(Self.frameIndex(of: poster), played, "\(clip.name) at \(inMs) ms")
         }
     }
 
