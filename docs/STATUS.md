@@ -48,38 +48,37 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 30 | Timecode in, and files that follow it: LTC through a reader app of its own, following per file, song starts, the readout and Settings, then MTC | `specs/12-timecode.md` | not started | Next. Its spec was accepted on 2026-12-23 with Adam's answers, and its corrections to Specs 1 to 11 are on `main`. Its first stage starts with three tests that need his clicks. |
 | 31 | The timecode timeline (edit mode): cues that fire at a time, times typed, grabbed or recorded, the internal clock | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
 | 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
-| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | not started | Its spec was accepted on 2026-12-23 with Adam's answers, and its corrections to Specs 1 to 12 are on `main`. Waits for the media fixes on `fix/media-starts` and for Area 30. |
+| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | not started | Its spec was accepted on 2026-12-23 with Adam's answers, and its corrections to Specs 1 to 12 are on `main`. Waits for Area 30; the media fixes it also waited for are merged. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, matching loudness, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02; Optimize on import became Area 33, and matching loudness a row, on 2026-12-23. |
 | v2 | Slide designer, Art-Net timecode and the playlist timeline, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
 
 **No area is live.** Every v1 area is merged, and **Area 30, timecode in and files that
-follow it, is next** (Next): its spec is on `main` and no code is written. **Four engine
-fixes wait for Adam's `approved` first**, on `fix/media-starts` (Needs Adam), to merge before
-Area 30 starts.
+follow it, is next** (Next): its spec is on `main` and no code is written. The four
+engine fixes that were to land before it are merged, so nothing holds it.
 
-**The media fixes, in review** on `fix/media-starts` (a85bd94), Part 1 of the plan Adam had
-built on 2026-12-23. Nothing of them is on `main`. On the branch: the next cue's video is
-open and decoded to its in-point before the cue fires, so its first frame shows on the fire's
+**The media fixes, merged** (cc95d37, 2026-12-23) on Adam's `approved` ("Approved."), as
+built, with the brief's recommended answers: the six readings as they are (Spec
+interpretations, G-241 to G-246), and no soak of their own, the next one he sets aside taking
+them in. They were Part 1 of the plan he had built that day. `main` now has: the next cue's
+video open and decoded to its in-point before the cue fires, so its first frame shows on the fire's
 own frame; a start partway through a clip, by an in-point or a seek, decodes from the keyframe
 before it, where it had decoded three seconds more; every pass of a clip's sound lasts as long
 as its picture, silence filling what is short, so a loop no longer drifts; and a sound with no
 picture plays as any timed media does, its position moving, a seek landing, its loop and its
 end action working. Each began as a failing test, on the real decoder where a fake would have
-hidden it. One spec sentence changed, before its code (9fdb6c0, Spec 4 §11). `main`,
-with Specs 12 and 13, is taken into the branch (c48a5a1, documents only), Spec 4's status line
-keeping every clause, so the merge meets no conflict. On his
+hidden it. One spec sentence changed, before its code (9fdb6c0, Spec 4 §11). On his
 clips, started ten and twenty seconds in, before and after by turns under the same load: 4K
 H.264 from about 330 to 440 ms down to 53 to 95; ProRes 4444 from 125 to about 15; 59.94 HEVC
 from 145 to 28; 1080 H.264 whose keyframes are 8 to 10 seconds apart up to 0.6 s, as before,
 where the start falls late between two. The engine benchmark reads the same before and after,
 with no late frame; and cues dissolving between two of his 4K clips every four seconds each
 fired on their own frame, with no late frame, two decoders open each time it was read.
-`scripts/ci-local.sh` and the branch's full hosted run are green on a85bd94, whose code
-c48a5a1 leaves as it was. No soak and no
-run on the screens. The session's probes, timings and logs are in the worktree's untracked
-`.build/media-starts/`.
+`scripts/ci-local.sh` was green on the merged tree, and so was the branch's full hosted run; on
+`main`'s merge both hosted test jobs are green and the app's build waits in GitHub's Mac
+queue. No soak and no run on the screens. The branch and its worktree are removed, the session's probes, timings and logs kept, uncommitted, in the main checkout's
+`.build/media-starts-scratch/`, and `main`'s Release build is rebuilt with the merge.
 
 **A docs session, 2026-12-23: Spec 13, optimize on import and audio sets, accepted**
 (b0d0e87). Adam asked for a plan for the v1.5 row, answered a form, and then the draft's
@@ -404,11 +403,9 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-**The media fixes** (`fix/media-starts`, a85bd94): the brief is the final message of their
-session, 2026-12-23. It asks for his `approved` on the four fixes as built, with their
-readings (G-241 to G-246, the first rows under Spec interpretations; recommended: as they
-are), and whether they want a soak of their own before the merge (recommended: no; they
-change nothing on the render thread, and the next soak he sets aside takes them in).
+None. The media fixes' brief (the final message of their session, 2026-12-23) was answered
+"Approved.": approved as built, with the recommended answer to each of the six readings,
+which follow under Spec interpretations, and no soak before the merge; merged (cc95d37).
 
 Area 21's brief (the final message of its session, 2026-12-22) was answered
 "Approved.": approved as built, with the recommended answer to each of its readings, which
@@ -625,7 +622,7 @@ fix's on 2026-11-30.
   `xcodebuild -project app/ProjectO.xcodeproj -scheme "Project O" -configuration Release -derivedDataPath .build/xcode build`),
   on his roots in `~/Project O`, with his own motion backgrounds, which are licensed and
   never in the repository. It is built from `main` in the main checkout's `.build/xcode`,
-  rebuilt after each merge (Area 21's on 2026-12-22); its engine reads and writes the real
+  rebuilt after each merge (the media fixes' on 2026-12-23); its engine reads and writes the real
   login keychain. The app carries the release engine either way, and no performance
   reading is taken from a debug one. A branch's own build, for a try before its merge, is
   in its worktree's `.build/xcode`, which goes with the worktree when its branch merges.
@@ -687,7 +684,7 @@ fix's on 2026-11-30.
   file before a service. The session's tools for reading a file's sample order, decode
   times and lead are kept, uncommitted, in the main checkout's
   `.build/decode-order-scratch/`.
-- **The real-file start check** (on `fix/media-starts` until it merges).
+- **The real-file start check** (since the media fixes).
   `O_START_FILES=<paths, one a line> swift test --filter VideoSourceTests/test_realFilesStartPartway`
   times how long each file takes to its first frame, from the start and partway in, and how
   many frames it decodes first, naming a file by its codec and size alone. Read from a release
@@ -803,8 +800,9 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
-The media fixes' (2026-12-23, `fix/media-starts`) wait for Adam's word with their brief: the
-first rows below, numbered G-241 to G-246 here only.
+The media fixes' (2026-12-23, `fix/media-starts`) were answered with their `approved` the same
+day, as built, with the brief's recommended answers: the first rows below, numbered G-241 to
+G-246 here only.
 The docs session of 2026-12-23 left none: Spec 12's choices were answered before it was
 committed and are in its §13. Area 21's were answered with its `approved` on 2026-12-22, as built, with the brief's
 recommended answers; they are the first rows below, numbered G-221 to G-240 here only. His
@@ -869,12 +867,12 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
-| Spec 4 §6, Decoder count (G-241) | Whether the next cue's clip, open and waiting, counts against its channel's decoder cap | It counts and gives way first: at a cap of two none waits while two clips dissolve, and it opens as the dissolve ends; a cue fired before then opens its clip as it fires, as before. A seek's reader isn't counted, as approved 2026-11-30, so the clip stays through one (the media fixes, waits for Adam) | Outside the cap: open during a dissolve too, a third decoder and about 115 MB more on a 4K channel, twice that at 10 bits |
-| Spec 4 §12, memory pressure (G-242) | Whether a waiting clip is let go when macOS runs short of memory | Kept: §12 has pressure shrink the text and thumbnail caches and never touch decoder pools, and the cue needs the clip moments later (the media fixes, waits for Adam) | Let go at a warning and opened again after, a cue fired meanwhile starting late |
-| Spec 4 §6, "the media of the next cue" (G-243) | Which media are opened ahead | Videos, as the plan he approved has it; a still and a sound open as the cue fires, a sound in 4 to 8 ms on his files (the media fixes, waits for Adam) | Stills too, about 71 MB for each 4K still waiting |
-| Spec 4 §6, a next cue that writes the clip already playing (G-244) | Whether it is opened ahead | A second reader waits at the in-point beside the one playing, so the restart shows on its own frame (the media fixes, waits for Adam) | Not opened ahead, the restart a few ticks late as before |
-| Spec 4 §11 as corrected 2026-12-23, the silence (G-245) | Which passes are filled, and what becomes of a sound a frame or two over | Every pass, looping or not, so Hold changed to Loop goes on where the picture does; what runs past the pass's length is left out (the media fixes, waits for Adam) | A loop's passes alone |
-| Spec 4 §6 and §7, a sound with no picture (G-246) | What its channel shows | Nothing, as a cleared channel: a picture it replaces goes out under the transition, and a fade through a color shows no color on an empty channel (the media fixes, waits for Adam) | The picture before it held until another write, as the fault had it |
+| Spec 4 §6, Decoder count (G-241) | Whether the next cue's clip, open and waiting, counts against its channel's decoder cap | It counts and gives way first: at a cap of two none waits while two clips dissolve, and it opens as the dissolve ends; a cue fired before then opens its clip as it fires, as before. A seek's reader isn't counted, as approved 2026-11-30, so the clip stays through one (the media fixes, approved as built 2026-12-23) | Outside the cap: open during a dissolve too, a third decoder and about 115 MB more on a 4K channel, twice that at 10 bits |
+| Spec 4 §12, memory pressure (G-242) | Whether a waiting clip is let go when macOS runs short of memory | Kept: §12 has pressure shrink the text and thumbnail caches and never touch decoder pools, and the cue needs the clip moments later (the media fixes, approved as built 2026-12-23) | Let go at a warning and opened again after, a cue fired meanwhile starting late |
+| Spec 4 §6, "the media of the next cue" (G-243) | Which media are opened ahead | Videos, as the plan he approved has it; a still and a sound open as the cue fires, a sound in 4 to 8 ms on his files (the media fixes, approved as built 2026-12-23) | Stills too, about 71 MB for each 4K still waiting |
+| Spec 4 §6, a next cue that writes the clip already playing (G-244) | Whether it is opened ahead | A second reader waits at the in-point beside the one playing, so the restart shows on its own frame (the media fixes, approved as built 2026-12-23) | Not opened ahead, the restart a few ticks late as before |
+| Spec 4 §11 as corrected 2026-12-23, the silence (G-245) | Which passes are filled, and what becomes of a sound a frame or two over | Every pass, looping or not, so Hold changed to Loop goes on where the picture does; what runs past the pass's length is left out (the media fixes, approved as built 2026-12-23) | A loop's passes alone |
+| Spec 4 §6 and §7, a sound with no picture (G-246) | What its channel shows | Nothing, as a cleared channel: a picture it replaces goes out under the transition, and a fade through a color shows no color on an empty channel (the media fixes, approved as built 2026-12-23) | The picture before it held until another write, as the fault had it |
 | Spec 4 §13 as corrected 2026-12-15, a display's record (G-221) | What a display's record carries beside the sink's own refresh | macOS's report of when each drawable reached the screen too: one later than the one before counts shown late, one that never arrived never shown, kept as they happen and judged in the display line (Area 21, approved as built 2026-12-22) | The sink's refresh record alone, blind to a frame lost after it left the engine |
 | Spec 4 §13 and §15, a window's first frames (G-222) | Whether what macOS reports as a window opens counts | Counted like any others: the frames a new window's first second costs, 9 and 8 in the soak of 2026-12-21, count toward its allowance (Area 21, approved as built 2026-12-22) | Leave out the first second after a sink starts or resumes |
 | Spec 4 §10 as corrected 2026-12-19, the frames ring (G-223) | Whether a display reading frames ticks behind needs a deeper ring | Three frames as before, each slot marked before it is rewritten, so a read that overlaps a rewrite takes the frame as gone, a repeat; the sink's encode must finish within about a tick before its slot comes round (Area 21, approved as built 2026-12-22) | A ring of four: one more stack texture per output (about 16 MB at 1080) for a tick more margin |
@@ -1045,9 +1043,9 @@ on 2026-11-03, and Area 4's in 7032182.
 ### Spec corrections proposed
 
 Spec 12's corrections (its §10) were applied on Adam's acceptance, on `main` (167d769). The
-branch `fix/media-starts` corrects Spec 4 §11 too, on the plan Adam approved (9fdb6c0,
-before its code): a pass whose sound ends before its picture is filled with silence to the
-picture's length. The page's status line, where the two met, is settled on the branch (c48a5a1).
+media fixes' one correction was made on their branch before its code, on the plan Adam approved
+(9fdb6c0), and is on `main` with their merge (cc95d37): Spec 4 §11, a pass whose sound ends
+before its picture filled with silence to the picture's length.
 
 Area 21's corrections were made on its branch before the code they govern, on Adam's
 answers: Spec 4 §6, §10, §12, §13, §15 and §16 with Spec 9 §2 (acca44e); §2, §3, §7, §10,
@@ -1238,8 +1236,8 @@ unmuting it, and put it back). The tests' code is in the main checkout's untrack
 BlackHole. Nothing in engine/ or core/ runs unattended.
 ```
 
-The media fixes on `fix/media-starts` land before it, since files that follow timecode start
-partway through all the time. **Area 33, optimize on import and audio sets, follows Area 30**
+The media fixes that were to land before it, since files that follow timecode start partway
+through all the time, are merged (cc95d37). **Area 33, optimize on import and audio sets, follows Area 30**
 (branch `area/optimize`; its prompt is in `docs/build-order.md`). Areas 31 and 32 wait for Area
 30 and for a page of their own each. Beside it, on Adam's word:
 
