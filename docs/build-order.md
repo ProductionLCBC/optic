@@ -57,6 +57,14 @@ Adam asked for timecode next on 2026-12-22, and accepted Spec 12 on 2026-12-23. 
 | 31 | The timecode timeline (edit mode): cues that fire at a time, times typed, grabbed or recorded, the internal clock | `specs/12-timecode.md` §12 | spec needed |
 | 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | spec needed |
 
+## Optimize on import and audio sets — after Area 30
+
+Adam accepted Spec 13 on 2026-12-23. Order, on his answers: the media fixes of `fix/media-starts`, Area 30, then this. Areas 30 and 33 change the same files, so they never run side by side.
+
+| # | Area | Spec | Status |
+| --- | --- | --- | --- |
+| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | not started |
+
 ## v1.5 — after the pilot
 
 | Area | Status |
@@ -67,7 +75,7 @@ Adam asked for timecode next on 2026-12-22, and accepted Spec 12 on 2026-12-23. 
 | Live inputs: SDI, NDI and camera sources, freeze, no-signal | spec needed |
 | Audio transitions: the sync-offset UI and the strip's split transition bar | spec needed |
 | Pre-flight report | spec needed |
-| Optimize on import: transcode, sync check, audio sets | spec needed |
+| Matching loudness on import, off unless turned on | spec needed |
 | Macro guards and the scheduler | spec needed |
 | Lookahead and multiviewer polish: negative offsets, ring buffer | spec needed |
 | Distribution: Syncthing run by Project O, the folder layout, pausing a location's updates, local-copy reports | spec needed |
@@ -836,6 +844,36 @@ window on his screens, runs only on his word, with BlackHole (muted on his Mac: 
 unmuting it, and put it back). The tests' code is in the main checkout's untracked
 .build/timecode-scratch/: src/ltc.swift writes and reads LTC, dev/level opens and restores
 BlackHole. Nothing in engine/ or core/ runs unattended.
+```
+
+**Area 33 — Optimize on import, and audio sets** (branch `area/optimize`)
+
+```
+Area: 33, optimize on import, and audio sets. Spec: docs/specs/13-optimize-and-audio-sets.md,
+with its corrections in the specs it names (Spec 1 §3, §4, §6 and §7; Spec 2 §2, §3, §6, §8
+and §9; Spec 3 §4, §6 and rows 52 to 54 of §9; Spec 4 §3, §6, §7, §11, §12 and §14; Spec 5
+§3, §4, §6 and §7; Spec 8 §2 to §4, §6 and §7; Spec 9 §6; Spec 10 §3, §6, §7, §11 and §15;
+Spec 11 §4; Spec 12 §5) and docs/decisions/0010-converting-in-a-process-of-its-own.md. Starts
+after the media fixes of fix/media-starts and Area 30 are merged: a set plays on the
+sound-only source those fixes add, and Area 30 changes the same files, so the two never run
+side by side. On main: an import copies a file in as it is and refuses what the engine
+doesn't take; the engine reads neither a file's color nor its rotation; audio sets are only a
+kind, tracks and crossfadeMs in the index, and channel N skip and back parse and do nothing.
+It builds on MediaImport and MediaResolver (core/Media/), MediaWorker.importFile with its
+seams and AVMediaProbe (engine/OEngine/Media/), AudioFileDecoder, ControlLoop+Seek.swift, and
+the app's MediaImports.swift, whose Replace with… already imports and then replaces. Four
+stages (§12), stopping for review after each. Stage 1, core/: §2's reasons from what a file
+says, the commands, a set and its timeline, skip and back. Stage 2, the engine converting:
+first the files §3 lists as not tested, one of Adam's own iPhone clips among them (ask him for
+one; read it where it is and never copy it into the repository); if one of them doesn't
+convert right, stop and say so before building on it. Then the check, oengine convert, the
+pause, the import, the check of the new file, and Optimize. Stage 3, the engine's audio sets.
+Stage 4, the app, from the approved drawing, docs/mockups/optimize-and-sets.mockup.html, on
+Spec 10 §4's reference. Tests first (§12). The tests of 2026-12-23 are in the main checkout's
+untracked .build/optimize-scratch/: results.md, src/make.swift makes the clips,
+src/convert.swift and src/tonemap.swift convert them, src/verify.swift checks every frame.
+The heavy show beside a conversion runs headless; a soak, or anything on his screens, runs
+only on his word. Nothing in core/ or engine/ runs unattended.
 ```
 
 **Areas marked `spec needed`**: open Cowork with this repo folder connected and ask for the spec first; it is written in `docs/specs/` and reviewed before its prompt is added here.

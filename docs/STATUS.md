@@ -48,13 +48,33 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 30 | Timecode in, and files that follow it: LTC through a reader app of its own, following per file, song starts, the readout and Settings, then MTC | `specs/12-timecode.md` | not started | Next. Its spec was accepted on 2026-12-23 with Adam's answers, and its corrections to Specs 1 to 11 are on `main`. Its first stage starts with three tests that need his clicks. |
 | 31 | The timecode timeline (edit mode): cues that fire at a time, times typed, grabbed or recorded, the internal clock | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
 | 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
-| v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02. |
+| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | not started | Its spec was accepted on 2026-12-23 with Adam's answers, and its corrections to Specs 1 to 12 are on `main`. Waits for the media fixes on `fix/media-starts` and for Area 30. |
+| v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, matching loudness, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02; Optimize on import became Area 33, and matching loudness a row, on 2026-12-23. |
 | v2 | Slide designer, Art-Net timecode and the playlist timeline, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
 
 **No area is live.** Every v1 area is merged, and **Area 30, timecode in and files that
-follow it, is next** (Next): its spec is on `main` and no code is written.
+follow it, is next** (Next): its spec is on `main` and no code is written. Four engine fixes
+are under way first, in a session of their own on `fix/media-starts`: the next cue's video
+opened before it fires, a start partway through that decodes no more than it needs, a loop
+whose sound is shorter than its picture staying in sync, and a sound-only item's position and
+end action. That session ends with its own brief.
+
+**A docs session, 2026-12-23: Spec 13, optimize on import and audio sets, accepted**
+(b0d0e87). Adam asked for a plan for the v1.5 row, answered a form, and then the draft's
+thirteen choices (Spec 13 §13), every one as drafted. A file that wouldn't play right, such as
+an HDR or a sideways phone clip, or that is very large, is converted as it is imported, by a
+background process that gives way to the show, and the library keeps only the converted file.
+A folder of songs can come in as one set that plays them in order, each crossing into the
+next. Its corrections to Specs 1 to 12 and `ARCHITECTURE.md` are applied, with ADR 0010
+(06223b2), and Area 33 is in `docs/build-order.md` with its prompt and its task. The
+conversion was tried first on ten made-up clips: every frame came through at its own time,
+upright, with its sound in place, and the engine's own decoder played a result whole. macOS's
+own HDR conversion came out too dim, so the spec has one of its own, by the published
+standards. Still untried, and first in Area 33's second stage: a real iPhone clip, wide color
+without HDR, interlaced and non-square files, and AV1, DV and MPEG-2. No code changed on
+`main`. The tests are in the main checkout's untracked `.build/optimize-scratch/`.
 
 **A docs session, 2026-12-23: Spec 12, timecode, accepted** (7a9317f). Adam asked for
 timecode next and answered two forms, then the draft's choices (Spec 12 §13): every
@@ -1178,7 +1198,10 @@ unmuting it, and put it back). The tests' code is in the main checkout's untrack
 BlackHole. Nothing in engine/ or core/ runs unattended.
 ```
 
-Areas 31 and 32 wait for Area 30 and for a page of their own each. Beside it, on Adam's word:
+The media fixes on `fix/media-starts` land before it, since files that follow timecode start
+partway through all the time. **Area 33, optimize on import and audio sets, follows Area 30**
+(branch `area/optimize`; its prompt is in `docs/build-order.md`). Areas 31 and 32 wait for Area
+30 and for a page of their own each. Beside it, on Adam's word:
 
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
   the system's accessibility audit, with Area 17's panels and Area 18's Forgot Passcode….
