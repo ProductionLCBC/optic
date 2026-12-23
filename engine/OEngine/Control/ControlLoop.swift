@@ -1771,7 +1771,8 @@ public final class ControlLoop: @unchecked Sendable {
     }
 
     func binding(for content: ContentRuntime, at frame: Int64) -> SourceBinding? {
-        guard case .media(let m) = content, !m.missing else { return nil }
+        // Sound alone has nothing to bind: its channel draws what a cleared one would.
+        guard case .media(let m) = content, !m.missing, !m.isSoundOnly else { return nil }
         // Spec 4 §6 as corrected 2026-11-30, Seeking — "the channel keeps what it showed, the instance held at its
         // media time or a stopped one's poster, until the new reader's first frame".
         let holdsPoster = m.pendingSeek?.holdsPoster ?? false
@@ -1863,7 +1864,7 @@ public final class ControlLoop: @unchecked Sendable {
             for channel in library.channels.map(\.number).sorted() {
                 guard let targets = pictureSurfaces[channel], targets.count == FrameRing.depth, let texture = channelTextures[channel] else { continue }
                 // Spec 10 §18 — "text and audio alone get none": sound with no picture has nothing to show, missing or not.
-                if let kind = model.channels[channel]?.live.media?.entry?.kind, kind == .audio || kind == .audioSet { continue }
+                if model.channels[channel]?.live.media?.isSoundOnly == true { continue }
                 let missing = model.state.channels[channel]?.content.media?.missing == true
                 var drawn = false
                 if !missing {

@@ -1,4 +1,4 @@
-// OEngine — Spec 4 §6, the v1 `SourceFactory`: video files and stills.
+// OEngine — Spec 4 §6, the v1 `SourceFactory`: video files, stills and sound with no picture.
 
 import Foundation
 import OCore
@@ -6,7 +6,7 @@ import OCore
 /// Spec 4 §6 — "Sessions are created on the decode thread when a write is
 /// prefetched or lands, never on the render thread." Video opens its own
 /// decode thread; a still decodes on a utility queue; both report ready when
-/// their first picture exists.
+/// their first picture exists. Sound with no picture is ready at once.
 public final class MediaSourceFactory: SourceFactory, @unchecked Sendable {
     private let backend: MetalBackend
     private let log: EngineLog
@@ -33,6 +33,7 @@ public final class MediaSourceFactory: SourceFactory, @unchecked Sendable {
             }
             return still
         }
+        if request.entry.kind.isSoundOnly { return SoundOnlySource() }
         let source = VideoFileSource(url: request.url, inMs: request.inMs, outMs: request.outMs, loop: request.loop,
                                      device: backend.device, log: log, startMs: request.startMs)
         source.start()

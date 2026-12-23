@@ -104,10 +104,13 @@ public final class FakeSourceFactory: SourceFactory, @unchecked Sendable {
         }
     }
 
+    /// Sound with no picture has no first frame to wait for, as `SoundOnlySource` has none.
+    private func ticks(for entry: MediaEntry) -> Int { entry.kind.isSoundOnly ? 0 : readyAfterTicks }
+
     public func open(_ request: SourceRequest) -> any ContentSource {
         let source = FakeSource(request: request, layout: FakeSourceFactory.layout(for: request.entry),
                                 size: PixelSize(width: request.entry.width ?? 1920, height: request.entry.height ?? 1080),
-                                readyAfterTicks: readyAfterTicks)
+                                readyAfterTicks: ticks(for: request.entry))
         lock.lock()
         opened.append(source)
         lock.unlock()
@@ -120,7 +123,7 @@ public final class FakeSourceFactory: SourceFactory, @unchecked Sendable {
         guard prefetched[request.prefetchKey] == nil else { return }
         let source = FakeSource(request: request, layout: FakeSourceFactory.layout(for: request.entry),
                                 size: PixelSize(width: request.entry.width ?? 1920, height: request.entry.height ?? 1080),
-                                readyAfterTicks: readyAfterTicks)
+                                readyAfterTicks: ticks(for: request.entry))
         prefetched[request.prefetchKey] = source
         opened.append(source)
     }
