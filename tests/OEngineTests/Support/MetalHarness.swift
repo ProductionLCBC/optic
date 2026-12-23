@@ -117,6 +117,8 @@ enum ClipFixtures {
     static let hevc = FixtureMedia.Clip(name: "hevc-2s", codec: .hevc, seconds: 2)
     static let hevc10 = FixtureMedia.Clip(name: "hevc10-2s", codec: .hevc10, seconds: 2)
     static let proRes = FixtureMedia.Clip(name: "prores-2s", codec: .proRes422Proxy, seconds: 2)
+    /// Every frame a keyframe, and long enough to start ten seconds in.
+    static let proResLong = FixtureMedia.Clip(name: "prores-12s", codec: .proRes422Proxy, seconds: 12)
     static let proRes4444 = FixtureMedia.Clip(name: "prores4444-2s", codec: .proRes4444, seconds: 2)
     static let clapper = FixtureMedia.Clip(name: "clapper", codec: .h264, seconds: 3, audio: .click(atMs: 1000), flashFrame: 30)
     // The playback found 2026-11-30: B-frames, and an edit list cutting the file's first frames, as in Adam's media.

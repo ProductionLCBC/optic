@@ -43,11 +43,6 @@ public final class AVAssetReaderDemuxer: Demuxer, @unchecked Sendable {
 
     public init() {}
 
-    /// Spec 4 §6 — "A write with an in-point seeks the reader to the preceding
-    /// keyframe": the reader starts a GOP's worth before the in-point and the
-    /// decode thread drops frames until the in-point.
-    public static let prerollMs: Double = 3000
-
     /// Spec 4 §12 — opening runs on a worker the caller waits on with a
     /// bound: the reader's own calls are synchronous and a stalled media
     /// service must fail the open, never hang the decode thread or a test.
@@ -91,8 +86,10 @@ final class AVAssetReaderSession: DemuxSession, @unchecked Sendable {
         output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
         output.alwaysCopiesSampleData = false
         reader.add(output)
-        let start = max(0, startMs - AVAssetReaderDemuxer.prerollMs)
-        reader.timeRange = CMTimeRange(start: CMTime(value: Int64(start), timescale: 1000), duration: .positiveInfinity)
+        // Spec 4 §6 — "A write with an in-point seeks the reader to the preceding keyframe": in passthrough the reader
+        // backs up by itself, to the keyframe the frame showing at `startMs` decodes from, and hands every sample on
+        // under its own time. It had been started three seconds earlier, every frame of which was decoded and dropped.
+        reader.timeRange = CMTimeRange(start: CMTime(value: Int64(max(0, startMs)), timescale: 1000), duration: .positiveInfinity)
         let size = track.naturalSize
         let codec = (track.formatDescriptions.first.map { $0 as! CMFormatDescription }).map { CMFormatDescriptionGetMediaSubType($0) }
         formatDescription = track.formatDescriptions.first.map { $0 as! CMFormatDescription }
