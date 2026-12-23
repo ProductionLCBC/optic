@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Optimize on import, and audio sets (Area 33)</title>
+<style>
+/* The mockup's own chrome: the switches over the drawing. Not part of the design. */
+html, body { margin: 0; background: #000; }
+body { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; color: #ECEEF2; }
+.mk-bar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: #2a2d33;
+          border-bottom: 1px solid #3a3e46; font-size: 13px; }
+.mk-bar b { font-weight: 600; }
+.mk-bar .mk-sw { display: inline-flex; background: #15171B; border-radius: 6px; padding: 2px; gap: 2px; }
+.mk-bar .mk-sw > span { padding: 4px 10px; border-radius: 4px; color: #9AA0AB; cursor: pointer; white-space: nowrap; }
+.mk-bar .mk-sw > span.on { background: #4a4f5a; color: #fff; font-weight: 600; }
+.mk-bar .mk-note { color: #9AA0AB; font-size: 12px; margin-left: auto; text-align: right; }
+body.mode-asis .proposed, body.mode-proposed .asis { display: none !important; }
+body.mode-asis .only-proposed { visibility: hidden; }
+.mk-page { padding: 16px; }
+.mk-h { font-size: 15px; font-weight: 600; margin: 20px 0 8px; color: #ECEEF2; }
+.mk-h:first-child { margin-top: 0; }
+.mk-p { font-size: 13px; color: #b9bec7; margin: 0 0 12px; max-width: 980px; line-height: 1.45; }
+.mk-cap { font-size: 12px; color: #9AA0AB; margin: 6px 0 14px; }
+.fit { position: relative; width: 100%; overflow: hidden; }
+.fit > * { position: absolute; left: 0; top: 0; transform-origin: top left; }
+.mk-shot { display: block; max-width: 100%; height: auto; border: 1px solid #2a2d33; }
+.mk-shots { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.mk-shots figure { margin: 0; }
+.mk-shots figcaption { font-size: 12px; color: #9AA0AB; margin-top: 6px; max-width: 520px; }
+
+/* Area 22 — the proposed design reference (draft Spec 10 §4) as CSS, shared by the four look mockups. */
+:root {
+  --gut: #060708; --panel: #15171B; --raised: #1E2127; --raised-hover: #252830;
+  --strong: #282C34; --strong-hover: #2E323B; --strong-pressed: #343944;
+  --well: #08090B; --picture: #000000;
+  --hairline: rgba(255,255,255,0.07); --hairline-strong: rgba(255,255,255,0.13);
+  --text: #ECEEF2; --dim: #9AA0AB; --faint: #626975;
+  --red: #F2453D; --red-tint: rgba(242,69,61,0.14); --red-edge: rgba(242,69,61,0.5); --red-text: #FF8D87;
+  --green: #30C36B; --green-tint: rgba(48,195,107,0.14); --green-edge: rgba(48,195,107,0.5); --green-text: #5BD88E;
+  --amber: #F5A623; --amber-tint: rgba(245,166,35,0.18); --amber-edge: rgba(245,166,35,0.5); --amber-text: #F3C06B;
+  --blue: #4C8DFF; --blue-tint: rgba(76,141,255,0.16); --blue-wash: rgba(76,141,255,0.06); --blue-text: #8DB6FF;
+  --s-verse: #2CB5A9; --s-chorus: #8B6CF6; --s-bridge: #D45DB5; --s-pre: #5B74E8; --s-tag: #9BC53D; --s-intro: #3BB6DE; --s-outro: #7A8BA8; --s-other: #B07CC6;
+  --r-sm: 4px; --r: 6px;
+  --h-lg: 40px; --h: 28px; --h-sm: 24px; --h-pill: 20px; --h-tag: 16px;
+  /* The recommended scale: macOS's own, body 13. */
+  --fs-small: 11px; --fs-sec: 12px; --fs-body: 13px; --fs-title: 16px; --fs-mark: 11px;
+}
+/* Adam's cue-grid drawing's scale: body 12, with 10 for marks that are not words. */
+body.scale-b { --fs-small: 11px; --fs-sec: 11px; --fs-body: 12px; --fs-title: 15px; --fs-mark: 10px; }
+/* Increase Contrast. */
+body.more-contrast { --hairline: rgba(255,255,255,0.20); --hairline-strong: rgba(255,255,255,0.28); }
+
+.k { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; font-size: var(--fs-body); line-height: 1.35; color: var(--text); }
+.k * { box-sizing: border-box; }
+.tnum { font-variant-numeric: tabular-nums; }
+.dim { color: var(--dim); } .faint { color: var(--faint); } .sec { font-size: var(--fs-sec); } .small { font-size: var(--fs-small); }
+.spacer { flex: 1; }
+.is-focus, .k :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Panels */
+.k-panel { background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--r); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.k-phead { height: 36px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--hairline); }
+.k-ptitle { font-weight: 600; white-space: nowrap; }
+.k-pbody { flex: 1; min-height: 0; overflow: auto; }
+.k-sect { font-size: var(--fs-small); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+
+/* Buttons */
+.k-btn { height: var(--h); display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; flex: none;
+         font-family: inherit; font-size: var(--fs-body); font-weight: 500; color: var(--text); background: var(--raised);
+         border: 1px solid var(--hairline); border-radius: var(--r); white-space: nowrap; cursor: default; }
+.k-btn:hover, .k-btn.is-hover { background: var(--raised-hover); }
+.k-btn:active, .k-btn.is-pressed { background: var(--strong); }
+.k-btn.strong { background: var(--strong); font-weight: 600; }
+.k-btn.strong:hover, .k-btn.strong.is-hover { background: var(--strong-hover); }
+.k-btn.strong:active, .k-btn.strong.is-pressed { background: var(--strong-pressed); }
+.k-btn.danger { background: var(--red-tint); border-color: var(--red-edge); color: var(--red-text); font-weight: 600; }
+.k-btn.danger:hover, .k-btn.danger.is-hover { background: rgba(242,69,61,0.22); }
+.k-btn.danger:active, .k-btn.danger.is-pressed { background: rgba(242,69,61,0.30); }
+.k-btn.amber { background: var(--amber-tint); border-color: transparent; color: var(--amber-text); }
+.k-btn.amber:hover, .k-btn.amber.is-hover { background: rgba(245,166,35,0.26); }
+.k-btn.amber:active, .k-btn.amber.is-pressed { background: rgba(245,166,35,0.34); }
+.k-btn.bare { background: none; border-color: transparent; }
+.k-btn.bare:hover, .k-btn.bare.is-hover { background: var(--raised); }
+.k-btn.bare:active, .k-btn.bare.is-pressed { background: var(--raised-hover); }
+.k-btn.lit { background: var(--red); border-color: var(--red); color: var(--gut); font-weight: 600; } /* a lit Clears tile: a state; gut words, 5.5:1 */
+.k-btn.some { border-color: var(--red); border-width: 1.5px; }
+.k-btn.icon { width: var(--h); padding: 0; }
+.k-btn.sm { height: var(--h-sm); padding: 0 10px; } .k-btn.sm.icon { width: var(--h-sm); padding: 0; }
+.k-btn.lg { height: var(--h-lg); padding: 0 20px; font-size: var(--fs-title); font-weight: 600; }
+.k-btn.lg.icon { width: var(--h-lg); padding: 0; }
+.k-btn.wide { padding: 0 20px; }
+.k-btn:disabled, .k-btn.is-disabled { color: var(--faint); border-color: transparent; background: var(--raised); }
+.k-btn.bare:disabled, .k-btn.bare.is-disabled { background: none; }
+.k-btn svg { display: block; }
+
+/* Segmented control: the tab bar, Show and Edit, the three-way control, the end behavior */
+.k-seg { height: var(--h); display: inline-flex; gap: 2px; padding: 2px; background: var(--well); border-radius: var(--r); flex: none; }
+.k-seg.sm { height: var(--h-sm); }
+.k-seg > span { display: grid; place-items: center; padding: 0 12px; border-radius: var(--r-sm); color: var(--dim); font-weight: 500; white-space: nowrap; cursor: default; }
+.k-seg > span:hover, .k-seg > span.is-hover { background: var(--raised); color: var(--text); }
+.k-seg > span.on { background: var(--strong); color: var(--text); font-weight: 600; }
+.k-seg > span.is-disabled { color: var(--faint); background: none; }
+.k-seg.fill { display: flex; width: 100%; } .k-seg.fill > span { flex: 1; padding: 0 6px; }
+
+/* Fields */
+.k-field { height: var(--h); display: flex; align-items: center; gap: 6px; padding: 0 8px; min-width: 0; background: var(--well);
+           border: 1px solid var(--hairline-strong); border-radius: var(--r); white-space: nowrap; overflow: hidden; }
+.k-field.sm { height: var(--h-sm); }
+.k-field .ph { color: var(--faint); }
+.k-field.num { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.k-field svg { color: var(--dim); flex: none; }
+.k-field.is-hover { border-color: rgba(255,255,255,0.22); }
+.k-field.is-disabled { color: var(--faint); border-color: var(--hairline); }
+.k-field.is-error { border-color: var(--red); }
+
+/* Picker button: the chosen value and a chevron */
+.k-picker { height: var(--h); display: inline-flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; background: var(--raised); border: 1px solid var(--hairline);
+            border-radius: var(--r); color: var(--text); font-weight: 500; white-space: nowrap; flex: none; justify-content: space-between; }
+.k-picker.sm { height: var(--h-sm); }
+.k-picker:hover, .k-picker.is-hover { background: var(--raised-hover); }
+.k-picker.is-pressed { background: var(--strong); }
+.k-picker.is-disabled { color: var(--faint); border-color: transparent; }
+.k-picker svg { color: var(--dim); flex: none; }
+
+/* Checkbox */
+.k-check { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.k-check i { width: 14px; height: 14px; flex: none; border-radius: var(--r-sm); background: var(--well); border: 1px solid var(--hairline-strong); display: grid; place-items: center; }
+.k-check.on i { background: var(--blue); border-color: var(--blue); }
+.k-check.on i::after { content: ""; width: 7px; height: 4px; border-left: 1.8px solid #fff; border-bottom: 1.8px solid #fff; transform: translateY(-1px) rotate(-45deg); }
+.k-check.is-hover i { border-color: rgba(255,255,255,0.28); }
+.k-check.is-disabled { color: var(--faint); } .k-check.is-disabled i { border-color: var(--hairline); }
+.k-check.is-focus { outline: none; } .k-check.is-focus i { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* The scrubber, and every slider */
+.k-scrub { position: relative; height: 24px; flex: 1; min-width: 60px; cursor: pointer; touch-action: none; }
+.k-scrub .track { position: absolute; left: 0; right: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--strong-pressed); }
+.k-scrub .played { position: absolute; left: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--text); }
+.k-scrub .head { position: absolute; top: 5px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--text);
+                 box-shadow: 0 0 0 2px var(--panel); transition: width .08s, height .08s, margin .08s, top .08s; }
+.k-scrub:hover .head, .k-scrub.is-hover .head, .k-scrub.held .head { width: 18px; height: 18px; margin-left: -9px; top: 3px; }
+.k-scrub.is-focus { outline: none; } .k-scrub.is-focus .head { outline: 2px solid var(--blue); outline-offset: 2px; }
+.k-scrub.is-disabled .played, .k-scrub.is-disabled .head { background: var(--faint); }
+.k-scrubrow { display: flex; align-items: center; gap: 10px; }
+.k-scrubrow .t { font-size: var(--fs-sec); color: var(--dim); font-variant-numeric: tabular-nums; flex: none; min-width: 38px; }
+.k-scrubrow .t.r { text-align: right; }
+
+/* List rows */
+.k-row { height: 26px; padding: 0 12px; display: flex; gap: 8px; align-items: center; white-space: nowrap; cursor: default; }
+.k-row:hover, .k-row.is-hover { background: var(--raised); }
+.k-row.sel { background: var(--blue-tint); box-shadow: inset 2px 0 0 var(--blue); }
+.k-row .num { color: var(--dim); font-variant-numeric: tabular-nums; }
+.k-row .tri { width: 10px; color: var(--dim); font-size: var(--fs-mark); flex: none; }
+.k-row.is-disabled { color: var(--faint); }
+
+/* Chips (Spec 10 §6's legend), pills, tags, dots */
+.k-chip { position: relative; height: var(--h-tag); min-width: 18px; padding: 0 4px; border-radius: var(--r-sm); display: inline-grid; place-items: center;
+          font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.k-chip.new { background: var(--blue); color: var(--gut); }
+.k-chip.held { border: 1px solid var(--dim); color: var(--dim); }
+.k-chip.redundant { background: repeating-linear-gradient(135deg, rgba(245,166,35,0.42) 0 3px, rgba(245,166,35,0.16) 3px 6px); color: var(--amber-text); }
+.k-chip.clear { border: 1px solid var(--dim); color: var(--dim); text-decoration: line-through; }
+.k-chip .attr { position: absolute; top: -2px; right: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 1px var(--raised); }
+.k-pill { height: var(--h-pill); display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; flex: none; border-radius: 999px; background: var(--raised);
+          color: var(--dim); font-size: var(--fs-small); font-weight: 500; white-space: nowrap; }
+.k-pill.set { color: var(--text); } .k-pill.live { background: var(--red-tint); color: var(--red-text); } .k-pill.ok { background: var(--green-tint); color: var(--green-text); }
+.k-tag { height: var(--h-tag); display: inline-flex; align-items: center; padding: 0 5px; border-radius: var(--r-sm); font-size: var(--fs-small); font-weight: 500;
+         white-space: nowrap; flex: none; background: var(--strong); color: var(--dim); }
+.k-tag.red { background: var(--red-tint); color: var(--red-text); }
+.k-tag.amber { background: var(--amber-tint); color: var(--amber-text); }
+.k-tag.dashed { background: rgba(242,69,61,0.10); color: var(--red-text); outline: 1px dashed var(--red); outline-offset: -1px; }
+.k-tag.btn:hover, .k-tag.is-hover { filter: brightness(1.25); }
+.k-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex: none; display: inline-block; }
+.k-dot.ok { background: var(--green); } .k-dot.blue { background: var(--blue); }
+.k-dot.hollow { background: none; box-shadow: inset 0 0 0 1.5px var(--red); }
+.k-dot.hollow.amber { box-shadow: inset 0 0 0 1.5px var(--amber); } .k-dot.hollow.gray { box-shadow: inset 0 0 0 1.5px var(--faint); }
+
+/* Meter and the transition bar */
+.k-meter { width: 4px; height: 36px; border-radius: 2px; background: var(--strong); position: relative; overflow: hidden; flex: none; }
+.k-meter i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, var(--green) 0 70%, var(--amber) 70% 90%, var(--red) 90%); }
+.k-tbar { position: absolute; left: 0; bottom: 0; height: 3px; background: rgba(236,238,242,0.6); border-radius: 0 2px 2px 0; }
+
+</style>
+</head>
+<body class="k">
+<div class="mk-bar"><b>Optimize on import, and audio sets (Area 33)</b><span class="mk-note">Spec 13. Drawn at the app's sizes; nothing here is built.</span></div>
+<style>
+  .shot { position: relative; }
+  .pool { width: 808px; }
+  .pool .ph { display: flex; align-items: center; gap: 8px; padding: 12px 12px 0; }
+  .pool .ph .k-sect { margin-right: 4px; }
+  .pool .ph .k-field { width: 150px; }
+  .jobs { padding: 12px 12px 0; display: flex; flex-direction: column; gap: 4px; }
+  .job { height: 28px; display: flex; align-items: center; gap: 8px; }
+  .job .w { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .job .w b { font-weight: 600; } .job .w span { color: var(--dim); }
+  .job .bar { position: relative; width: 96px; height: 4px; border-radius: 2px; background: var(--strong-pressed); flex: none; overflow: hidden; }
+  .job .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--text); } .job .bar.hold i { background: var(--faint); }
+  .det { padding: 12px 12px 0; color: var(--dim); font-size: var(--fs-sec); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pb { display: grid; grid-template-columns: 142px 1fr; padding: 12px 12px 12px 4px; gap: 8px; }
+  .rail .k-row { padding: 0 8px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 152px); gap: 12px; }
+  .tile { width: 152px; background: var(--raised); border-radius: var(--r); padding: 6px 6px 7px; }
+  .tile.sel { box-shadow: 0 0 0 2px var(--blue); background: var(--strong); }
+  .tile .pic { position: relative; height: 62px; border-radius: var(--r-sm); background: var(--picture); overflow: hidden; }
+  .tile .pic .k-tag { position: absolute; right: 4px; top: 4px; background: #3d2d10; }
+  .tile .pic .dur { position: absolute; right: 6px; bottom: 4px; font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
+  .tile .pic .turn { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+  .tile .n { margin: 4px 3px 0; font-weight: 500; font-size: var(--fs-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .d { margin: 0 3px; font-size: var(--fs-small); color: var(--dim); }
+  .glyph { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--dim); font-size: 26px; }
+  .stackn { position: absolute; left: 50%; top: 9px; width: 58px; height: 38px; margin-left: -29px; }
+  .stackn i { position: absolute; width: 44px; height: 32px; border-radius: 4px; border: 1px solid var(--hairline-strong); background: var(--raised); }
+  .stackn i:nth-child(1) { left: 12px; top: 0; opacity: .5; } .stackn i:nth-child(2) { left: 7px; top: 4px; opacity: .75; }
+  .stackn i:nth-child(3) { left: 1px; top: 9px; display: grid; place-items: center; font-style: normal; color: var(--text); font-size: 18px; }
+  .tile .pic.g1 { background: linear-gradient(180deg, #2a2f38, #595b5e 55%, #3c3d3f); } .tile .pic.g2 { background: linear-gradient(160deg, #19324a, #3d7f93 60%, #cfe3d0); }
+  .tile .pic.g3 { background: radial-gradient(circle at 30% 40%, #e9a14b, #6b2d3e 55%, #150d1c); } .tile .pic.g4 { background: linear-gradient(180deg, #0f2a1c, #3c7a4b); }
+  .menu { width: 220px; background: #26282D; border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 5px; box-shadow: 0 10px 30px rgba(0,0,0,.5); font-size: 13px; }
+  .menu > div { height: 22px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; border-radius: 4px; }
+  .menu > div.hot { background: var(--blue); color: #fff; } .menu > div.off { color: var(--faint); } .menu > hr { border: 0; height: 1px; background: rgba(255,255,255,.12); margin: 5px 10px; }
+  .pop { background: #101216; border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .pop .h { font-size: var(--fs-title); font-weight: 600; margin: 0 2px 12px; }
+  .frm { display: grid; grid-template-columns: 90px 1fr; row-gap: 12px; align-items: center; } .frm > .l { color: var(--dim); padding-left: 2px; }
+  .frm .r { display: flex; gap: 8px; align-items: center; }
+  .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; align-items: center; } .foot .tot { margin-right: auto; padding-left: 2px; color: var(--dim); }
+  .songs { background: var(--well); border: 1px solid var(--hairline); border-radius: var(--r); overflow: hidden; margin-bottom: 12px; }
+  .song { height: 28px; display: grid; grid-template-columns: 22px 20px 1fr auto 24px; gap: 8px; align-items: center; padding: 0 4px 0 10px; }
+  .song .p { color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; } .song .t { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .song .grip { color: var(--faint); letter-spacing: -2px; } .song:hover, .song.sel { background: var(--raised); } .song .x { text-align: center; color: var(--dim); }
+  .song.add { color: var(--dim); grid-template-columns: 22px 1fr; } .song.gone { color: var(--faint); }
+  .ccell { position: relative; width: 184px; background: var(--raised); border-radius: var(--r); padding: 8px 8px 8px 11px; }
+  .ccell .pic { position: relative; height: 93px; border-radius: var(--r-sm); background: #000; }
+  .ccell .note { position: absolute; inset: 0; padding: 8px; display: flex; flex-direction: column; justify-content: center; gap: 6px; background: rgba(0,0,0,.72); border-radius: var(--r-sm); font-size: var(--fs-small); }
+  .ccell .note .bt { display: flex; gap: 4px; } .ccell .note .k-btn { height: 20px; padding: 0 6px; font-size: 11px; }
+  .ccell .note .bar { height: 3px; border-radius: 2px; background: var(--strong-pressed); position: relative; } .ccell .note .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 42%; background: var(--text); border-radius: 2px; }
+  .ccell .lb { display: flex; justify-content: space-between; margin-top: 8px; font-weight: 600; font-size: var(--fs-sec); } .ccell .lb span { color: var(--dim); font-weight: 400; }
+  .set { width: 700px; padding: 16px; } .set .rw { display: grid; grid-template-columns: 192px 1fr; align-items: center; min-height: 41px; border-bottom: 1px solid var(--hairline); }
+  .set .rw .l { color: var(--dim); } .sw { width: 32px; height: 18px; border-radius: 9px; background: var(--blue); position: relative; } .sw::after { content: ""; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+  .set .rw.two { padding: 8px 0; } .set .rw .u { font-size: var(--fs-sec); color: var(--dim); margin-top: 4px; }
+  .scell { width: 350px; height: 78px; position: relative; background: var(--raised); border-radius: var(--r); }
+  .scell .pic { position: absolute; left: 8px; top: 8px; width: 96px; height: 54px; background: #000; border-radius: var(--r-sm); }
+  .scell .num { position: absolute; left: 114px; top: 8px; height: 20px; min-width: 24px; border: 1px solid var(--hairline-strong); border-radius: 5px; display: grid; place-items: center; font-weight: 600; font-size: 12px; }
+  .scell .lab { position: absolute; left: 146px; top: 8px; line-height: 20px; font-weight: 600; } .scell .kind { position: absolute; right: 22px; top: 8px; line-height: 20px; font-size: var(--fs-sec); color: var(--dim); }
+  .scell .sub { position: absolute; left: 115px; right: 64px; top: 29px; line-height: 18px; font-size: var(--fs-sec); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .scell .tm { position: absolute; right: 22px; top: 29px; line-height: 18px; font-size: var(--fs-sec); color: var(--dim); }
+  .scell .bt { position: absolute; left: 114px; top: 49px; display: flex; gap: 4px; } .scell .ds { position: absolute; right: 22px; top: 57px; display: flex; gap: 12px; }
+  .scell .m { position: absolute; right: 8px; top: 8px; height: 60px; }
+  .tp { position: relative; width: 374px; height: 256px; }
+  .tp .tt { position: absolute; left: 14px; right: 14px; top: 52px; line-height: 20px; display: flex; gap: 12px; white-space: nowrap; } .tp .tt b { font-weight: 600; } .tp .tt span { margin-left: auto; color: var(--dim); font-size: var(--fs-sec); font-variant-numeric: tabular-nums; }
+  .tp .ab { position: absolute; } .tp .tm { font-size: var(--fs-sec); color: var(--dim); line-height: 28px; font-variant-numeric: tabular-nums; }
+  .tp .mk { position: absolute; top: 16px; width: 1.5px; height: 6px; background: var(--faint); }
+  .row3 { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .lblx { font-size: 12px; color: #9AA0AB; margin-bottom: 8px; }
+  .scell .m i { background-size: 100% 60px; background-position: bottom; background-repeat: no-repeat; }
+</style>
+<div class="mk-page">
+<h2 class="mk-h">1 · The pool while files convert (§8)</h2>
+<p class="mk-p">Each file’s row says what is happening, and why. Use the Original brings the file in as it is, for when it is wanted now. The amber tags are on items already in the library that wouldn’t play right.</p>
+<section class="k-panel pool shot" id="s-pool">
+  <div class="ph"><span class="k-sect">Media</span><span class="k-field">⌕ <span class="ph" style="padding:0">Search media</span></span><span class="k-picker">All <span class="faint">⌄</span></span><span class="k-picker">Name <span class="faint">⌄</span></span><span class="k-picker">Medium <span class="faint">⌄</span></span><span class="spacer"></span><span class="k-btn bare">Replaced</span><span class="k-btn">Import…</span></div>
+  <div class="jobs">
+    <div class="job"><span class="bar"><i style="width:42%"></i></span><span class="w"><b>Baptism.mov</b>: converting… 42%, about 14 s left <span>· HDR, rotated</span></span><span class="spacer"></span><span class="k-btn sm">Use the Original</span><span class="k-btn sm">Cancel</span></div>
+    <div class="job"><span class="bar"><i style="width:0"></i></span><span class="w"><b>Opener master.mov</b>: waiting to convert <span>· very large</span></span><span class="spacer"></span><span class="k-btn sm">Use the Original</span><span class="k-btn sm">Cancel</span></div>
+    <div class="job"><span class="bar" style="visibility:hidden"></span><span class="w"><b>Drone.mkv</b>: <span style="color:var(--red-text)">Project O can’t read this format</span></span><span class="spacer"></span><span class="k-btn sm">Dismiss</span></div>
+  </div>
+  <div class="det">Testimony.mov · 1080 × 1920 · 2:14 · hvc1 · sound · converted from HDR, rotated · sound ended 0.8 s before the picture, silence added</div>
+  <div class="pb">
+    <div class="rail"><div class="k-row sel">All Media</div><div class="k-row">backgrounds</div><div class="k-row">imports</div><div class="k-row">Walk-in</div></div>
+    <div class="tiles">
+      <div class="tile sel"><div class="pic g2"><span class="dur">2:14</span></div><div class="n">Testimony.mov</div><div class="d">Video</div></div>
+      <div class="tile"><div class="pic g1"><span class="k-tag amber">HDR</span><span class="dur">0:31</span></div><div class="n">Lobby phone.mov</div><div class="d">Video</div></div>
+      <div class="tile"><div class="pic g4"><span class="k-tag amber">Rotated</span><span class="dur">0:18</span></div><div class="n">Kids.mov</div><div class="d">Video</div></div>
+      <div class="tile"><div class="pic g3"><span class="dur">0:20</span></div><div class="n">Ocean loop.mp4</div><div class="d">Video</div></div>
+      <div class="tile"><div class="pic"><div class="stackn"><i></i><i></i><i>♪</i></div><span class="dur">48:12</span></div><div class="n">Walk-in</div><div class="d">Audio set · 12 songs</div></div>
+      <div class="tile"><div class="pic"><div class="stackn" style="margin-left:-62px"><i></i><i></i><i>♪</i></div><span class="k-tag amber">1 missing</span><span class="dur">31:40</span></div><div class="n">Christmas</div><div class="d">Audio set · 8 songs</div></div>
+      <div class="tile"><div class="pic"><span class="glyph">♪</span><span class="dur">4:02</span></div><div class="n">Ocean.m4a</div><div class="d">Audio</div></div>
+    </div>
+  </div>
+</section>
+<h2 class="mk-h">2 · Menus (§8, §9)</h2>
+<div class="row3 shot" id="s-menus">
+  <div><div class="lblx">A video</div><div class="menu"><div>Fire to Channel 1 Background</div><div>Fire to… <span>›</span></div><hr><div>Defaults…</div><div class="hot">Optimize</div><div>Replace with…</div><div>Reveal in Finder</div><hr><div>Delete…</div></div></div>
+  <div><div class="lblx">A converted one</div><div class="menu"><div>Fire to Channel 1 Background</div><div>Fire to… <span>›</span></div><hr><div>Defaults…</div><div class="off">Already Optimized</div><div>Replace with…</div><div>Reveal in Finder</div><hr><div>Delete…</div></div></div>
+  <div><div class="lblx">A song</div><div class="menu"><div>Fire to… <span>›</span></div><hr><div>Defaults…</div><div class="hot">Add to Set <span>›</span></div><div>Replace with…</div><div>Reveal in Finder</div><hr><div>Delete…</div></div></div>
+  <div style="margin:93px 0 0 -26px"><div class="menu" style="width:150px"><div>Christmas</div><div>Walk-in</div><hr><div>New Set…</div></div></div>
+  <div><div class="lblx">A set</div><div class="menu"><div>Fire to… <span>›</span></div><hr><div class="hot">Edit Set…</div><hr><div>Delete…</div></div></div>
+</div>
+<h2 class="mk-h">3 · A clip dropped on a cue, the folder’s question, and the setting (§8, §9)</h2>
+<div class="row3 shot" id="s-drop">
+  <div><div class="lblx">The cue waits for its file, as it does for an import now</div><div class="ccell"><div class="pic"><div class="note"><div>Baptism.mov: converting… 42%</div><div class="bar"><i></i></div><div class="bt"><span class="k-btn">Use the Original</span><span class="k-btn">Cancel</span></div></div></div><div class="lb">Baptism <span>Go</span></div></div></div>
+  <div><div class="lblx">A folder that holds only songs</div><div class="pop" style="width:340px"><div class="h">Walk-in: 12 songs</div><div class="dim" style="margin:0 2px 12px">One set plays them in order, each crossing into the next.</div><div class="foot" style="margin-top:0"><span class="k-btn bare">Cancel</span><span class="k-btn">Separate Files</span><span class="k-btn strong">One Set</span></div></div></div>
+  <div><div class="lblx">Settings ▸ Media</div><section class="k-panel set"><div style="font-size:16px;font-weight:600;margin-bottom:8px">Media</div>
+    <div class="rw"><span class="l">Default import folder</span><span class="k-field" style="width:320px">imports</span></div>
+    <div class="rw two"><span class="l" style="align-self:start">Optimize on import</span><div><div class="sw"></div><div class="u">Converts files that wouldn’t play right, and very large ones</div></div></div>
+    <div class="rw"><span class="l">Fallback font</span><span class="k-picker" style="width:320px;justify-content:space-between">HelveticaNeue <span class="faint">⌄</span></span></div></section></div>
+</div>
+<h2 class="mk-h">4 · Edit Set… (§9)</h2>
+<div class="row3 shot" id="s-edit">
+  <div class="pop" style="width:480px"><div class="h">Edit “Walk-in”</div>
+    <div class="frm" style="margin-bottom:12px"><span class="l">Name</span><span class="k-field">Walk-in</span></div>
+    <div class="songs">
+      <div class="song"><span class="grip">⋮⋮</span><span class="p">1</span><span>Morning Light</span><span class="t">3:48</span><span class="x">−</span></div>
+      <div class="song"><span class="grip">⋮⋮</span><span class="p">2</span><span>Harbor</span><span class="t">4:21</span><span class="x">−</span></div>
+      <div class="song sel"><span class="grip">⋮⋮</span><span class="p">3</span><span>Ocean</span><span class="t">4:02</span><span class="x">−</span></div>
+      <div class="song"><span class="grip">⋮⋮</span><span class="p">4</span><span>Still Waters</span><span class="t">5:10</span><span class="x">−</span></div>
+      <div class="song gone"><span class="grip">⋮⋮</span><span class="p">5</span><span>Evening Song <span class="k-tag dashed" style="margin-left:6px">missing</span></span><span class="t">3:33</span><span class="x">−</span></div>
+      <div class="song add"><span style="text-align:center">+</span><span>Add songs</span></div>
+    </div>
+    <div class="frm"><span class="l">Crossfade</span><span class="r"><span class="k-field num" style="width:72px">4.0</span><span class="dim">s</span><span class="k-scrub" style="margin-left:8px"><span class="track"></span><span class="played" style="width:27%"></span><span class="head" style="left:27%"></span></span></span>
+      <span class="l">At the end</span><span class="k-seg fill"><span class="on">Loop</span><span>Hold</span><span>Clear</span></span>
+      <span class="l">Gain</span><span class="r"><span class="k-field num" style="width:72px">0</span><span class="dim">dB</span></span>
+      <span class="l">Drop channel</span><span class="k-picker" style="justify-content:space-between">3 Music <span class="faint">⌄</span></span></div>
+    <div class="foot"><span class="tot">17:05 with crossfades</span><span class="k-btn">Cancel</span><span class="k-btn strong">Save</span></div></div>
+</div>
+<h2 class="mk-h">5 · A set playing, and a converted clip waiting for Go Live (§8, §9)</h2>
+<div class="row3 shot" id="s-play">
+  <div><div class="lblx">The strip</div><div class="scell"><div class="pic"><div class="stackn" style="top:7px"><i></i><i></i><i>♪</i></div></div><span class="num">3</span><span class="lab">Music</span><span class="kind">Audio set</span><span class="sub">Ocean · 3 of 12 · Walk-in</span><span class="tm">loops</span><span class="bt"><span class="k-btn sm icon"><svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor"><rect x="4.5" y="3" width="4" height="14" rx="1"/><rect x="11.5" y="3" width="4" height="14" rx="1"/></svg></span><span class="k-btn sm icon"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><g transform="translate(16,0) scale(-1,1)"><rect x="2" y="3" width="2.2" height="10" rx="0.6"/><path d="M14 3.4v9.2a.6.6 0 0 1-.9.5L5.6 8.5a.6.6 0 0 1 0-1l7.5-4.6a.6.6 0 0 1 .9.5z"/></g></svg></span><span class="k-btn sm icon"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg></span><span class="k-btn sm">Clear</span></span><span class="ds"><span class="k-dot hollow gray"></span><span class="k-dot hollow gray"></span></span><span class="k-meter m"><i style="height:52%"></i></span></div></div>
+  <div><div class="lblx">A clip dropped on a strip cell, once it is converted</div><div class="scell" style="box-shadow:inset 0 0 0 2px var(--amber-edge)"><div class="pic g2" style="background:linear-gradient(160deg,#19324a,#3d7f93 60%,#cfe3d0)"></div><span class="num">2</span><span class="lab">Foreground</span><span class="kind">Text</span><span class="sub" style="color:var(--amber-text);right:12px">Baptism.mov is ready</span><span class="bt"><span class="k-btn sm strong">Go Live</span><span class="k-btn sm">Dismiss</span></span></div></div>
+  <div><div class="lblx">The Transport tab: marks where the songs start, Previous Song in place of Start, Next Song after Ahead</div><section class="k-panel tp">
+    <span class="k-seg fill ab" style="left:12px;top:12px;width:314px"><span class="on">Transport</span><span>Clears</span><span>Macros</span><span>Popups</span></span><span class="k-btn bare icon ab" style="right:12px;top:12px">–</span>
+    <div class="tt"><b>3 Music · Walk-in</b><span>Ocean · 3 of 12 · −1:52</span></div>
+    <span class="ab tm" style="left:14px;top:84px">9:58</span><span class="ab tm" style="right:14px;top:84px">−38:14</span>
+    <div class="k-scrub ab" style="left:72px;top:86px;width:230px"><div class="track"></div><div class="played" style="width:20.7%"></div><div class="mk" style="left:7.8%"></div><div class="mk" style="left:16.7%"></div><div class="mk" style="left:25%"></div><div class="mk" style="left:35.6%"></div><div class="mk" style="left:43%"></div><div class="mk" style="left:51.8%"></div><div class="mk" style="left:60%"></div><div class="mk" style="left:68.9%"></div><div class="mk" style="left:77%"></div><div class="mk" style="left:85%"></div><div class="mk" style="left:93%"></div><div class="head" style="left:20.7%"></div></div>
+    <span class="k-btn lg icon ab" style="left:39px;top:124px"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="3" width="2.2" height="10" rx="0.6"/><path d="M14 3.4v9.2a.6.6 0 0 1-.9.5L5.6 8.5a.6.6 0 0 1 0-1l7.5-4.6a.6.6 0 0 1 .9.5z"/></svg></span><span class="k-btn lg icon ab" style="left:87px;top:124px"><svg width="20" height="20" viewBox="-1 -1 22 22"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 A8 8 0 1 1 4.34 4.34"/><path d="M11.6 -0.2 L9.3 2 L11.6 4.2"/></g><text x="10" y="13.3" text-anchor="middle" font-size="7.4" font-weight="700" fill="currentColor">10</text></svg></span><span class="k-btn lg icon strong ab" style="left:135px;top:124px;width:56px"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="4.5" y="3" width="4" height="14" rx="1"/><rect x="11.5" y="3" width="4" height="14" rx="1"/></svg></span><span class="k-btn lg icon ab" style="left:199px;top:124px"><svg width="20" height="20" viewBox="-1 -1 22 22"><g transform="translate(20,0) scale(-1,1)" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 A8 8 0 1 1 4.34 4.34"/><path d="M11.6 -0.2 L9.3 2 L11.6 4.2"/></g><text x="10" y="13.3" text-anchor="middle" font-size="7.4" font-weight="700" fill="currentColor">10</text></svg></span><span class="k-btn lg icon ab" style="left:247px;top:124px"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><g transform="translate(16,0) scale(-1,1)"><rect x="2" y="3" width="2.2" height="10" rx="0.6"/><path d="M14 3.4v9.2a.6.6 0 0 1-.9.5L5.6 8.5a.6.6 0 0 1 0-1l7.5-4.6a.6.6 0 0 1 .9.5z"/></g></svg></span><span class="k-btn lg icon ab" style="left:295px;top:124px"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg></span>
+    <span class="ab sec dim" style="left:14px;top:181px">At the end</span><span class="k-seg fill ab" style="left:92px;top:176px;width:270px"><span class="on">Loop</span><span>Hold</span><span>Clear</span></span>
+    <span class="k-picker is-disabled ab" style="left:12px;top:216px;width:350px;justify-content:space-between">Channel’s transition · from 48:11 <span class="faint">⌄</span></span></section></div>
+</div>
+</div>
+
+</body>
+</html>

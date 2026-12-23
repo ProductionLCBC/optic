@@ -1,6 +1,6 @@
 # Spec 7: Cues, lists and playlists
 
-2026-11-04 · @Adam Granby · Status: accepted 2026-11-07, with Adam's answers in §11; corrected 2026-12-07 on Adam's answers to the Area 25 plan and at its first stop (§2, sections; §9, §10 and §11 following), and at its second stop (§2, the sections either side of a removed one stay apart) · Builds on Spec 1 (§2 lists and cues, §3 playlists, §4 identity, §5 the file layout, §8 reloads), Spec 2 (§3 navigation, §6 feedback, §9 the fire record), Spec 3 (§5 the live pointer and triggers, §6 the projection), Spec 5 (editing) and Spec 6 (§5 context values); written from the scope gaps doc's answers (L1–L7) and its review (L3, L5, L7)
+2026-11-04 · @Adam Granby · Status: accepted 2026-11-07, with Adam's answers in §11; corrected 2026-12-07 on Adam's answers to the Area 25 plan and at its first stop (§2, sections; §9, §10 and §11 following), and at its second stop (§2, the sections either side of a removed one stay apart), and 2026-12-23 with Spec 12, timecode (§1 to §3) · Builds on Spec 1 (§2 lists and cues, §3 playlists, §4 identity, §5 the file layout, §8 reloads), Spec 2 (§3 navigation, §6 feedback, §9 the fire record), Spec 3 (§5 the live pointer and triggers, §6 the projection), Spec 5 (editing) and Spec 6 (§5 context values); written from the scope gaps doc's answers (L1–L7) and its review (L3, L5, L7)
 
 Area 9 builds it.
 
@@ -10,7 +10,7 @@ v1 runs a Sunday "from a linked playlist", and nothing yet creates one. This spe
 
 **In scope:** list folders on disk (L7); list edits; a playlist's identity, file and loading (L5); playlist items, their uuids and their edits (L3); the live pointer and the armed trigger when what they name changes (Spec 5 §2, L3); archive (L4); local items (L2); the live position and the countdown as feedback (L6); the share of Spec 5 that Area 9 builds (L1); fixtures; and the corrections this makes to Specs 1, 2, 3, 5 and 6 (§9).
 
-**Out of scope:** the screens. The Playlists and Library windows, the grid and the browsed-versus-live marker belong to Spec 10 (§5, §6), and the cue inspector and text editor to Spec 11 (§4, §5). Also out: detach, promote and relink, the Archive tab and detach-all (v1.5, with library mode); template playlists and their import (v1.5, choice Q-12); Timecode triggers and timelines (v2); pre-flight (v1.5); edit undo and the restore commands (Area 12, Spec 5 §8–§9); and arrangements, which are cut for v1, so a repeated chorus is two cues (UX spec).
+**Out of scope:** the screens. The Playlists and Library windows, the grid and the browsed-versus-live marker belong to Spec 10 (§5, §6), and the cue inspector and text editor to Spec 11 (§4, §5). Also out: detach, promote and relink, the Archive tab and detach-all (v1.5, with library mode); template playlists and their import (v1.5, choice Q-12); Timecode triggers and timelines (Area 31, Spec 12 §12); pre-flight (v1.5); edit undo and the restore commands (Area 12, Spec 5 §8–§9); and arrangements, which are cut for v1, so a repeated chorus is two cues (UX spec).
 
 ## 2. Lists and folders
 
@@ -39,7 +39,7 @@ A rename is refused with `duplicate` when the new path exists, ignoring case, un
 **List edits** are Spec 5's verbs on a list and its cues:
 
 - **Create.** `edit list 57 create` makes list 57 at the top of `lists/`, or in the folder it names: `edit list 57 create folder "Worship/Hymns"`. Without a body the list has no cues, `trackThrough` off and `version` 1; a body's fields win, its cues and `version` included, so a delete's inverse brings a list back whole. Without a number, `edit list create`, the engine picks one. A number the engine picks, for a list or any other type, is one more than the highest of that type in use or named by any reference, so a new object never takes over references meant for a deleted one (a Spec 5 §4 correction).
-- **Metadata.** `title`, `author`, `copyright`, `ccli` and `trackThrough` are set like any field.
+- **Metadata.** `title`, `author`, `copyright`, `ccli`, `trackThrough` and `timeline.start` (Spec 12 §4) are set like any field.
 - **Delete** removes the list's file. Linked items that name it stay, show as missing (choice Q-4) and are flagged by the reference report (Spec 5 §6's warning). The inverse puts the list back in its folder.
 - **Renumber and swap** rewrite the links in every playlist, archived ones included, along with every other reference (Spec 1 §4).
 - **Duplicate.** `edit list 42 duplicate`, or `… duplicate 57`, copies the list into the same folder with a new uuid for the list and every cue, the same title and `version` 1.
@@ -96,6 +96,7 @@ This departs from the UX spec's "Sections are labels only": a section has an ide
 | `edit playlist P insert items 3 {"kind": "linked", "list": 42}` | Inserts an item; the engine adds its `uuid` and `listUuid` and logs them (Spec 5 §4). A header is `{"kind": "header", "label": "Worship"}` |
 | `edit playlist P item I remove`, `… item I move 0` | Removes or moves an item |
 | `edit playlist P item I label "Worship"` | Renames a header |
+| `edit playlist P item I timecodeStart {"tc": "03:00:00:00"}` | Where the song starts in timecode here; `null` clears it (Spec 12 §4; added 2026-12-23, Spec 12). `duplicate` and `archive` copy it, as they do every field of an item |
 
 P is the playlist's uuid and I the item's (Spec 5 §3). The command bar takes `playlist "Sunday"` and `item 4` and expands them, as Spec 5 §3 says. An item inserted with a uuid already in the playlist is `duplicate`. The object form of `create`, `duplicate` and `archive` may carry the uuids they make; the engine picks any that are missing and logs them, so a redo makes the same ones.
 

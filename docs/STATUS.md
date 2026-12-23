@@ -45,12 +45,51 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | merged | Adam's `approved` on 2026-12-08 ("This looks good to me, approved."), as built, with the brief's recommended answers to its six readings; no soak, on his word at stop 2; every spec correction on the branch before its code (1c93719; Spec 11 §14's G-120 to G-131 and G-168); `area/end-actions` merged into `main` with `--no-ff` (6904de4), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | merged | Merged 2026-12-08 (230b2fa) on Adam's `approved` after his third try of its build, as built, with the recommended answers to its twelve readings (G-171 to G-180, G-183, G-184); the four faults his tries found fixed first (G-170, G-181, G-182). |
 | 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | shipped | Merged 4e09d6a on Adam's `approved` ("Ok approved.", 2026-12-13) after his try of round 2, as built, with the recommended answers to its five readings (G-209 to G-212, G-214). Built after his answers to its plan (G-185 to G-190) and at stop 1 (G-191 to G-208), the corrections on the branch before the code (90bd786), OCore's edit tables public (8e51aaa); round 2 after his first try made the forms' look consistent and built his answer, one edge (c8bba93, G-213 in 026fe19). |
-| v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02. |
-| v2 | Slide designer, timelines and clocks, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
+| 30 | Timecode in, and files that follow it: LTC through a reader app of its own, following per file, song starts, the readout and Settings, then MTC | `specs/12-timecode.md` | not started | Next. Its spec was accepted on 2026-12-23 with Adam's answers, and its corrections to Specs 1 to 11 are on `main`. Its first stage starts with three tests that need his clicks. |
+| 31 | The timecode timeline (edit mode): cues that fire at a time, times typed, grabbed or recorded, the internal clock | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
+| 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
+| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | not started | Its spec was accepted on 2026-12-23 with Adam's answers, and its corrections to Specs 1 to 12 are on `main`. Waits for the media fixes on `fix/media-starts` and for Area 30. |
+| v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, matching loudness, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02; Optimize on import became Area 33, and matching loudness a row, on 2026-12-23. |
+| v2 | Slide designer, Art-Net timecode and the playlist timeline, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
 
-**No area is live**: every v1 area is merged (Next).
+**No area is live.** Every v1 area is merged, and **Area 30, timecode in and files that
+follow it, is next** (Next): its spec is on `main` and no code is written. Four engine fixes
+are under way first, in a session of their own on `fix/media-starts`: the next cue's video
+opened before it fires, a start partway through that decodes no more than it needs, a loop
+whose sound is shorter than its picture staying in sync, and a sound-only item's position and
+end action. That session ends with its own brief.
+
+**A docs session, 2026-12-23: Spec 13, optimize on import and audio sets, accepted**
+(b0d0e87). Adam asked for a plan for the v1.5 row, answered a form, and then the draft's
+thirteen choices (Spec 13 §13), every one as drafted. A file that wouldn't play right, such as
+an HDR or a sideways phone clip, or that is very large, is converted as it is imported, by a
+background process that gives way to the show, and the library keeps only the converted file.
+A folder of songs can come in as one set that plays them in order, each crossing into the
+next. Its corrections to Specs 1 to 12 and `ARCHITECTURE.md` are applied, with ADR 0010
+(06223b2), and Area 33 is in `docs/build-order.md` with its prompt and its task. The
+conversion was tried first on ten made-up clips: every frame came through at its own time,
+upright, with its sound in place, and the engine's own decoder played a result whole. macOS's
+own HDR conversion came out too dim, so the spec has one of its own, by the published
+standards. Still untried, and first in Area 33's second stage: a real iPhone clip, wide color
+without HDR, interlaced and non-square files, and AV1, DV and MPEG-2. No code changed on
+`main`. The tests are in the main checkout's untracked `.build/optimize-scratch/`.
+
+**A docs session, 2026-12-23: Spec 12, timecode, accepted** (7a9317f). Adam asked for
+timecode next and answered two forms, then the draft's choices (Spec 12 §13): every
+recommendation, but the first slot's hour set for each Mac. A video or a sound file can be
+set to follow LTC or MTC: it starts with the song, comes up at the right spot when fired
+late, moves when timecode jumps, and freezes, runs on or keeps playing when it stops. Its
+corrections to Specs 1 to 11 and `ARCHITECTURE.md` are applied, with ADR 0009 (167d769), and
+Areas 30 to 32 are in `docs/build-order.md` before v1.5, each with its task. Before the spec
+was written, throwaway apps on his Mac tried its one real risk, whether macOS lets the engine
+listen to audio at all. It does, but it asks for the microphone whenever an app that declares
+it opens a device with inputs, even to play, holds that device up until someone answers, and
+asks again after every update; so LTC gets a small reader app of its own. LTC through
+BlackHole read back right at every rate, through jumps and dropouts. Still open, for Area
+30's first stage: macOS's orange dot, which may show on outputs that are screens. No code
+changed on `main`. The probes are in the main checkout's untracked `.build/timecode-scratch/`.
 
 **Area 21, output performance and quality, merged** (9d2ba3f, 2026-12-22) on Adam's
 `approved` ("Approved."), as built, with the brief's recommended answers: its readings as
@@ -458,6 +497,16 @@ fix's on 2026-11-30.
 
 ### Housekeeping
 
+- **macOS and the microphone** (tests of 2026-12-23, Spec 12 §3). Playing sound to a device
+  that also has inputs asks for the microphone, on macOS 26.3. Project O declares no
+  microphone use, so today it is refused without a question and plays as it should; adding
+  that declaration to `Project O.app` would make every Mac with an audio interface ask after
+  each update. While any app's question waits, others opening that device wait too, which is
+  probably why BlackHole once took fourteen seconds to open.
+- **BlackHole on the dev Mac is muted**, at volume 0, so sound played into it reads back as
+  silence. Adam allowed it opened for the tests of 2026-12-23, and it was put back.
+  `.build/timecode-scratch/dev/level` in the main checkout saves, opens and restores it; ask
+  him first.
 - **The engine writes to the roots it runs on.** Since Area 9 it writes edits; since Area 8
   every launch also walks the media and writes the hash cache (`machine/media-cache.json`),
   pool tiles (`machine/thumbnails/pool/`) and, on a writable machine, posters (`.posters/`)
@@ -636,11 +685,19 @@ fix's on 2026-11-30.
   checkout's `.build/tracker-check/` (`python3 -I check.py <build-order.md> <the Nimbalyst
   database> [area …]`); the v1.5 Distribution task carries the widened row, and Export and
   import has its own (v1.5, `spec needed`). Areas 28 and 29 have tasks since 2026-12-07
-  (`not started`, release v1, each depending on Area 22), proved verbatim by the same
-  script. The v1.5 Audio transitions task still has its
+  (release v1, each depending on Area 22), proved verbatim by the same script, `shipped`
+  since 2026-12-08 and 2026-12-13; Area 21's is `shipped` since 2026-12-22. Areas 30 to 32
+  have tasks since 2026-12-23 (release v1; 30 `not started`, proved verbatim, 31 and 32 `spec
+  needed`, both depending on it). The v1.5 Audio
+  transitions task still has its
   title of 2026-10-27 (crossfade, fade through silence, J and L offsets, sync offset), where
   the row reads "the sync-offset UI and the strip's split transition bar"; to align in a
-  docs session.
+  docs session. The tracker's Plan items aren't tasks: Nimbalyst reads them from the header
+  (`planStatus` or `trackerStatus`) of the files in the main checkout's untracked
+  `nimbalyst-local/plans/`, so deleting one in the tracker doesn't last: it goes when its
+  file loses the header, and the list runs one edit behind the file. Areas 28's and 29's
+  headers were taken off on 2026-12-23, and `/wrap-up` step 7 now does the same when an area
+  ships.
 - **Interaction limit expires 2027-04-30** (16:00 UTC). Until then only collaborators can
   open issues and pull requests or comment on the public repository. Renew it before that
   date (Settings, Moderation options, Interaction limits: collaborators only, six months),
@@ -715,7 +772,8 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
-Area 21's were answered with its `approved` on 2026-12-22, as built, with the brief's
+The docs session of 2026-12-23 left none: Spec 12's choices were answered before it was
+committed and are in its §13. Area 21's were answered with its `approved` on 2026-12-22, as built, with the brief's
 recommended answers; they are the first rows below, numbered G-221 to G-240 here only. His
 answers at its stops are in the specs' text as merged.
 The cue size session's (2026-12-13, `tweak/cue-columns`) were answered with its `approved`
@@ -947,6 +1005,10 @@ on 2026-11-03, and Area 4's in 7032182.
 
 ### Spec corrections proposed
 
+Spec 12's corrections (its §10) were applied on Adam's acceptance, on `main` (167d769). The
+branch `fix/media-starts` changes Spec 4 §6 and §11 too and meets them at the page's status
+line when it merges: both sides are kept.
+
 Area 21's corrections were made on its branch before the code they govern, on Adam's
 answers: Spec 4 §6, §10, §12, §13, §15 and §16 with Spec 9 §2 (acca44e); §2, §3, §7, §10,
 §13 and §16 for the five fixes he picked first (7060e8b) and §13's GPU time counted once
@@ -1086,8 +1148,60 @@ Found while planning Area 24 (2026-12-06), not fixed there:
 
 ## Next
 
-**No v1 area is left**: Areas 1 to 29 are merged, so no prompt follows here. What comes next
-is Adam's pick, each on his word:
+**Area 30, timecode in, and files that follow it** (branch `area/timecode`), in a worktree
+session of its own. Its prompt, the common preamble and then its block:
+
+```
+Read docs/STATUS.md, then CLAUDE.md. Work on exactly one area from
+docs/build-order.md, named below. Set its task in the Build tracker to "in
+progress". Read its spec in full and only the sections of other specs you need.
+Propose a plan before writing code and wait for my OK. Then tests first, then the
+implementation, in small commits that name the spec section. Every public function
+gets a doc comment quoting the spec section it implements. When the spec is silent
+or ambiguous, ask me before guessing. When scripts/ci-local.sh and the branch's full
+hosted run (gh workflow run ci.yml --ref <branch>) are green, run /wrap-up, which
+commits the CHANGELOG.md line, the area's "in review" status and docs/STATUS.md on
+main and leaves the code on the branch, then end with the brief as your final
+message under the four headings in CLAUDE.md. Then stop. Merge only when I write
+"approved".
+```
+
+```
+Area: 30, timecode in, and files that follow it. Spec: docs/specs/12-timecode.md, all but
+§12, with its corrections in the specs it names (Spec 1 §2 to §7; Spec 2 §2, §3, §6 and §8;
+Spec 3 §2, §4 to §6 and rows 39 to 51 of §9; Spec 4 §3, §6, §12 and §14; Spec 10 §3, §5,
+§7, §8 and §11; Spec 11 §4) and docs/decisions/0009-timecode-reader-app.md. Starts after
+Area 21 is merged. Adam's word of 2026-12-23: "For now I'd just like to have this per
+video tracking working". On main: nothing reads or follows timecode; a cue can store a
+timecode trigger, which nothing fires, and the list's timeline, machine/clocks.json, the
+timeline source and chase are reserved; Area 27's EndAction is the pattern for a per-file
+setting a cue can override, ControlLoop's seek for a second reader beside the one playing,
+HALOutputDevice for the audio input, and Area 28's opening of the app for opening the
+reader. Four stages (§9), stopping for review after the second and the third. Stage 1,
+LTC in: first, on Adam's word and with his clicks, the three things the tests of
+2026-12-23 left open, with a throwaway app: whether a reader that asks macOS before it
+opens the input leaves a sound output on the same device alone; whether an output already
+playing there plays on meanwhile; and whether macOS's orange dot shows over the engine's
+windows on either screen, with Apple's setting off and on. If the dot can't be hidden, or
+asking holds up the sound, stop and say so before building on it. Then the LTC decoder as
+plain Swift, the reader app with its copy outside the bundle, the TimecodeSource seam with
+a scripted source, the topic, the switch and the settings edits. Stage 2, files that
+follow: the fields and the start in core/, then §5 in the engine, each state under each
+event; stop for review. Stage 3, the app: draw the readout, the strip, the inspector's
+rows, Timecode Start… and the Settings page as Nimbalyst mockups in
+~/Developer/project-o/nimbalyst-local/mockups/ on Spec 10 §4's reference, stop for Adam's
+look, build them on his OK, and stop for review. Stage 4, MTC, from a virtual source.
+Tests first (§11). Tests open no audio or MIDI device; anything that does, or that shows a
+window on his screens, runs only on his word, with BlackHole (muted on his Mac: ask before
+unmuting it, and put it back). The tests' code is in the main checkout's untracked
+.build/timecode-scratch/: src/ltc.swift writes and reads LTC, dev/level opens and restores
+BlackHole. Nothing in engine/ or core/ runs unattended.
+```
+
+The media fixes on `fix/media-starts` land before it, since files that follow timecode start
+partway through all the time. **Area 33, optimize on import and audio sets, follows Area 30**
+(branch `area/optimize`; its prompt is in `docs/build-order.md`). Areas 31 and 32 wait for Area
+30 and for a page of their own each. Beside it, on Adam's word:
 
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
   the system's accessibility audit, with Area 17's panels and Area 18's Forgot Passcode….

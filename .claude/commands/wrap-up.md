@@ -107,6 +107,15 @@ a fragment after it, and no area numbers, spec sections, G-numbers or process wo
 (brief, branch, stop, pilot round). When an area ships, add what it made possible to "What
 works today" as one plain bullet. Nothing else in `README.md` changes in a wrap-up.
 
+When an area ships, take its plan off the tracker too (Adam, 2026-12-23): in the main
+checkout's `nimbalyst-local/plans/`, find the file whose header names the area
+(`planStatus`, or `trackerStatus` once Nimbalyst has rewritten it). Nimbalyst lists every
+file with that header as a Plan item beside the area's `shipped` task, and one deleted in
+the tracker comes back. Use two edits, in this order, because its list runs one edit
+behind the file: first remove the whole header, then add `Shipped <date> (<merge>).` under
+the title. Check with `tracker_list` (type `plan`, closed ones included) that it is gone.
+The folder isn't in git, so there is nothing to commit for it.
+
 ### 8. Commit on `main`
 
 Stage only status documents, by path, in the checkout step 4 chose: `docs/STATUS.md`,
