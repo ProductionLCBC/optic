@@ -86,10 +86,14 @@ public enum FixtureMedia {
         public var grain: Bool
         /// The H.264 or HEVC encoder's average bit rate, in bits a second; nil keeps the fixtures' own.
         public var bitRate: Int?
+        /// How long the sound runs; nil is as long as the picture. Shorter, the file's sound ends before its picture, as
+        /// four of Adam's clips' do by about 20 ms (Spec 4 §11, Transport; found 2026-12-23).
+        public var soundSeconds: Double?
 
         public init(name: String, codec: Codec, width: Int = 320, height: Int = 180, fps: Int = 30, seconds: Double = 2,
                     audio: Audio? = nil, flashFrame: Int? = nil, keyframeInterval: Int = 60, frameReordering: Bool = false,
-                    leadInFrames: Int = 0, paddedStereoLayout: Bool = false, grain: Bool = false, bitRate: Int? = nil) {
+                    leadInFrames: Int = 0, paddedStereoLayout: Bool = false, grain: Bool = false, bitRate: Int? = nil, soundSeconds: Double? = nil) {
+            self.soundSeconds = soundSeconds
             self.paddedStereoLayout = paddedStereoLayout
             self.grain = grain
             self.bitRate = bitRate
@@ -252,7 +256,7 @@ public enum FixtureMedia {
         }
 
         if let audioInput, let audio = clip.audio {
-            let samples = audioSamples(audio, seconds: clip.seconds)
+            let samples = audioSamples(audio, seconds: clip.soundSeconds ?? clip.seconds)
             let audioFrames = samples.count / 2
             let writtenFrames = Counter()
             let audioQueue = DispatchQueue(label: "o.fixture.audio")

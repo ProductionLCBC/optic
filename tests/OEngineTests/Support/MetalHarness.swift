@@ -130,6 +130,8 @@ enum ClipFixtures {
     /// Adam's baptism clip's sound, 2026-11-30: 16-bit integer stereo, its stereo layout padded to 64 bytes.
     static let clapperWithLayout = FixtureMedia.Clip(name: "clapper-layout", codec: .h264, seconds: 3, audio: .click(atMs: 1000), flashFrame: 30,
                                                       paddedStereoLayout: true)
+    /// One second of picture with 900 ms of sound, a click at 200 ms: looped, its sound must not gain on its picture.
+    static let shortSound = FixtureMedia.Clip(name: "short-sound-1s", codec: .h264, seconds: 1, audio: .click(atMs: 200), soundSeconds: 0.9)
     static let h264BFramesLeadIn = FixtureMedia.Clip(name: "h264-bframes-leadin20-60p-2s", codec: .h264, fps: 60, seconds: 2,
                                                      keyframeInterval: 30, frameReordering: true, leadInFrames: 20)
 }
