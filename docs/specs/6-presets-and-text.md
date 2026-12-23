@@ -1,6 +1,6 @@
 # Spec 6: Presets and text
 
-2026-11-04 · @Adam Granby · Status: accepted 2026-11-04, with Adam's answers in §12; corrected 2026-11-29 on his answer at Area 17's review (§6 and §7, labeled timer and popup slots) · Builds on Spec 1 (§2 presets, boxes and text styles; §3 stacks), Spec 3 (§2 provenance, §4 text writes, §7 lookahead) and Spec 4 (§8 text; §9 the stack pass); written from the scope gaps doc's answers (P1–P14, R3, R4, C4, C5) and its review (P13; P12 with P5; P14)
+2026-11-04 · @Adam Granby · Status: accepted 2026-11-04, with Adam's answers in §12; corrected 2026-11-29 on his answer at Area 17's review (§6 and §7, labeled timer and popup slots), and 2026-12-23 with Spec 12, timecode (§1, §5) · Builds on Spec 1 (§2 presets, boxes and text styles; §3 stacks), Spec 3 (§2 provenance, §4 text writes, §7 lookahead) and Spec 4 (§8 text; §9 the stack pass); written from the scope gaps doc's answers (P1–P14, R3, R4, C4, C5) and its review (P13; P12 with P5; P14)
 
 Areas 6 and 11 build it.
 
@@ -10,7 +10,7 @@ This spec finishes how a channel lands on a stack and how text gets its look and
 
 **In scope:** stacks and slots once the offset moves to the box (P13); presets, boxes and Preset 1; field boxes that fall back to the list's metadata (P12), and the provenance that tells them which list; the text style's vertical anchor, units and overflow (P1–P3); fonts, bundled and installed (P14); the variable language and the v1 set (P5–P7, P11); timers that count down and up (P8, R3); popups and captions (P10); the timer and remaining-time feedback; the first-run library and stacks (P13); and the corrections all this makes to Specs 1–5 (§10).
 
-**Out of scope:** the screens. The preset editor and text-style authoring belong to Spec 11 (§8, §9; Area 14, C4), and the Popups tab's timers group to Spec 10 §7 (P9). The first-run writer, which detects outputs and numbers them (S3), is Spec 10 §13's. Also out: popup templates (v1.5, S6); masks and negative offsets (v1.5); text-motion transitions and per-glyph animation (later; Spec 4 §8 keeps the door open); designed slides, whose text layers will resolve the same variables (v2); `[Timecode]` (v2); fonts from the media root (deferred, Spec 4 §8); and guards, which read some of the same values (v1.5, Spec 2 §7).
+**Out of scope:** the screens. The preset editor and text-style authoring belong to Spec 11 (§8, §9; Area 14, C4), and the Popups tab's timers group to Spec 10 §7 (P9). The first-run writer, which detects outputs and numbers them (S3), is Spec 10 §13's. Also out: popup templates (v1.5, S6); masks and negative offsets (v1.5); text-motion transitions and per-glyph animation (later; Spec 4 §8 keeps the door open); designed slides, whose text layers will resolve the same variables (v2); `[Timecode]` (Area 32, Spec 12 §12); fonts from the media root (deferred, Spec 4 §8); and guards, which read some of the same values (v1.5, Spec 2 §7).
 
 **Already settled, and kept as written** (C5):
 
@@ -96,7 +96,7 @@ The fonts and their licenses sit together in the engine's resources, and which f
 | `[CCLI]` | The list's `ccli` | — |
 | `[Service In]` | The time until the live playlist's service (below) | `m:ss` |
 
-"The cue" and "the list" are those of the state being drawn (below). `[Timecode]` is v2.
+"The cue" and "the list" are those of the state being drawn (below). `[Timecode]` is Area 32's (Spec 12 §12).
 
 **Formats** (P7) are a fixed set, so every campus renders alike:
 

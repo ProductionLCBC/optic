@@ -1,6 +1,6 @@
 # Spec 2: Commands
 
-2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-11-30 on Adam's word (§3 and §6, `channel N seek`, Spec 10 choice U-5), and 2026-12-07 on his answers for Area 25 (§3, the nearest section), and 2026-12-08 on his answers for Area 27 (§2, a media write's end action; §3, a clear's own transition and `channel N end`'s clear settings; §4, their object forms; §5, the end action's clear from the `engine`; §6, their OSC; §8, their checks) and for Area 28 (§3 and §6, `system crash` and `system hang`; §8, a refusal sent on the `commands` topic; §9, the fire record's `by`, `cue` and `label`, and the topic as the log's lines; §10, their tests) · Builds on Spec 1 (objects and format); Spec 3 (channel state and projection) defines what channel commands do to state
+2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-11-30 on Adam's word (§3 and §6, `channel N seek`, Spec 10 choice U-5), and 2026-12-07 on his answers for Area 25 (§3, the nearest section), and 2026-12-08 on his answers for Area 27 (§2, a media write's end action; §3, a clear's own transition and `channel N end`'s clear settings; §4, their object forms; §5, the end action's clear from the `engine`; §6, their OSC; §8, their checks) and for Area 28 (§3 and §6, `system crash` and `system hang`; §8, a refusal sent on the `commands` topic; §9, the fire record's `by`, `cue` and `label`, and the topic as the log's lines; §10, their tests), and 2026-12-23 with Spec 12, timecode (§1 to §3, §5, §6, §8) · Builds on Spec 1 (objects and format); Spec 3 (channel state and projection) defines what channel commands do to state
 
 ## 1. Purpose and scope
 
@@ -8,7 +8,7 @@ Everything an operator, a cue, a macro, a key, a console or a remote app does to
 
 **In scope:** the canonical text grammar; the full v1 runtime vocabulary; the mapping between text and command objects; sources and selection expansion; the OSC address scheme and feedback; macro guards; execution rules (validation, errors, lock, ordering); the log entry; the API envelope.
 
-**Out of scope:** library edit commands (Spec 5, Editing, defines their vocabulary, inverses and the edit log; this spec fixes only their shape), timeline and timecode commands (v2), and the UI's palette, which is a view over this vocabulary.
+**Out of scope:** library edit commands (Spec 5, Editing, defines their vocabulary, inverses and the edit log; this spec fixes only their shape), timeline commands and sending timecode (Spec 12 §12), and the UI's palette, which is a view over this vocabulary.
 
 **Rules every command obeys**
 
@@ -25,7 +25,7 @@ One command per line. Words are separated by spaces; case is ignored for keyword
 
 ```
 command   := target [number] verb [argument...] [rider...]
-target    := channel | stack | output | audio | timer | popup | macro | history | playlist | list | item | system | edit | media
+target    := channel | stack | output | audio | timer | popup | macro | history | playlist | list | item | system | edit | media | timecode
 verb      := a keyword from the vocabulary table
 argument  := integer | decimal | duration | string | ref | keyword | hash | json
 rider     := transition REF [DURATION] SCOPE | audiotransition REF [DURATION] SCOPE
@@ -49,7 +49,7 @@ Some verbs have no target number (`next`, `previous`, `undo`), and a few targets
 | json | a JSON object or array: a structured value (Spec 5 §4) or a recorded inverse (Spec 8 §2) | `{…}` |
 | keyword | an unquoted word from a fixed set | `on`, `off`, `toggle`, `loop`, `once`, `track` |
 
-**Content expressions** follow `write`: `media sha256:... [in DURATION] [out DURATION] [loop | end hold | end clear [transition REF [DURATION]] [offset DURATION]] [gain DECIBELS] [sync MS]` (the end action added 2026-12-08 for Area 27; Spec 3 §4), `text "..."` for a body-only write or `text body "..." title "..."` for several fields, `slide:<uuid> [build N]`, `input N`, or `empty`. Hashes may be abbreviated to their first 12 hex characters in the command bar and are expanded on parse; stored and logged forms are always full.
+**Content expressions** follow `write`: `media sha256:... [in DURATION] [out DURATION] [loop | end hold | end clear [transition REF [DURATION]] [offset DURATION]] [timecode song [offset DURATION] | timecode at TIMECODE [rate RATE] | timecode off] [onstop freeze | onstop runon DURATION | onstop play] [gain DECIBELS] [sync MS]` (the timecode clauses Spec 12 §6) (the end action added 2026-12-08 for Area 27; Spec 3 §4), `text "..."` for a body-only write or `text body "..." title "..."` for several fields, `slide:<uuid> [build N]`, `input N`, or `empty`. Hashes may be abbreviated to their first 12 hex characters in the command bar and are expanded on parse; stored and logged forms are always full.
 
 **Riders** sit at the end of a write in any order, each ending in its scope. `once` applies to this write only; `track` holds until something writes the attribute again. A rider without a scope is an error, not a default, so the two meanings never get confused in a cue. Inside a media write, `gain DECIBELS` with no scope after it is the content's gain override; with a scope it is the rider. Likewise `transition REF [DURATION]` right after `end clear`, with no scope after it, is the end action's transition; with a scope it is the rider, so `end clear transition 3 1.0 once` is a Clear with the channel's transition and a `once` rider (Area 27). A standalone attribute write (`channel N transition`, `audiotransition`, `grade`, `gain`) is always tracked (Spec 3 §3 rule 2): the parser accepts a trailing `track`, rejects `once`, and prints neither.
 
@@ -137,6 +137,7 @@ Also in the channel family: `channel N build K` (`channel.build`), which changes
 | `history jump N` | `history.jump` | Jumps to a point within the current filter. v1.5, with the history view; in v1 it is rejected with `notInV1` (Spec 5 §8) | passes | none |
 | `system clearall` | `system.clearAll` | Clear content and reset attributes on every channel; the panic button, no confirmation | passes | runtime |
 | `system preflight` | `system.preflight` | Runs the pre-flight report on the live playlist | passes | none |
+| `timecode follow on`, `off`, `toggle` | `timecode.follow` `{state}` | Files set to follow timecode follow it, or play by themselves (Spec 12 §5); `noop` on a Mac with no timecode input (added 2026-12-23, Spec 12) | passes | none |
 | `system snapshot` | `system.snapshot` | Writes a snapshot of both roots' documents now (Spec 9 §3) | passes | none |
 | `system crash engine` | `system.crash` `{target: "engine"}` | Ends the engine with a crash, to test the app's starting it again (Spec 10 §2): it answers `ok`, writes its line and sends it on the `commands` topic, and half a second later aborts on its control thread, never the render thread, so macOS writes a crash report and the run doesn't end clean (G-165). Added 2026-12-08 for Area 28, on Adam's answers: no setting guards it | passes | none |
 | `system crash app` | `system.crash` `{target: "app"}` | Has the operator app crash, to test the engine's opening it again (Spec 10 §2): the engine sends `crash` to each connection that named the app, and the app aborts at once; `noop` when no app is connected (G-167). Added 2026-12-08 for Area 28 | passes | none |
@@ -192,7 +193,7 @@ Every command enters through one of these paths and is tagged with its source fo
 | `midi`, `streamdeck` | The binding table with a device column; a note, CC or button maps to one command | MIDI is v1.5 if cheap |
 | `macro` | A macro's commands run in order; each inner command is logged with source `macro` and the macro number, or, in a macro a cue runs, with the cue's source and the macro number (Spec 3 §8) | A macro can call another macro; depth is capped at 8 and cycles are rejected at save (macro depth, below) |
 | `cue` | Firing a cue runs its commands in order with source `cue`, the list and cue uuid | Subject to channel lock |
-| `timeline` | v2; same rules as `cue` | Subject to channel lock |
+| `timeline` | Area 31 (Spec 12 §12); same rules as `cue` | Subject to channel lock |
 | `scheduler` | Time-of-day entries in the binding table | Runs with source `scheduler` |
 | `startup`, `shutdown` | The startup and shutdown macros from machine settings | Logged as such |
 | `commandbar` | Typed text, parsed, shown canonically before Enter | Off by default |
@@ -235,6 +236,7 @@ The OSC address is the text form with slashes: `/o/TARGET/NUMBER/VERB`, and the 
 | `system hang engine` | `/o/system/hang` `s:"engine"` |
 | `system restore list 42 version 16` | `/o/system/restore` `s:"list 42 version 16"` |
 | `media rebuild` | `/o/media/rebuild` |
+| `timecode follow on` | `/o/timecode/follow` `s:"on"` |
 
 **Argument rules.** Typed OSC arguments map positionally to the verb's arguments: integers for numbers and seconds, floats for decibels and decimal durations, strings for text and keywords. As an alternative for any command, a single string argument is parsed as the remainder of the text form, which is how a write with riders travels in one message; a single string is read as the remainder first and as the typed argument when that fails, so a caption's plain text still lands in `popup N set`. Both spellings reach the same command object; the log records the object. The address words are case-insensitive like keywords, and the `ch` and `tr` short forms expand there too. A value that does not survive a 32-bit float (`-6.1` dB) is sent and accepted as a double (`d`); integers and whole seconds are `i`.
 
@@ -254,6 +256,8 @@ The OSC address is the text form with slashes: `/o/TARGET/NUMBER/VERB`, and the 
 | `/o/timer/N` | `s:formatted` `i:ms` | Once a second while running, and after every timer command that changes it; `i` is the value in milliseconds, signed for a countdown (Spec 6 §8) |
 | `/o/popup/N` | `s` | Set or cleared |
 | `/o/lock/N` | `i` | Channel lock changes |
+| `/o/timecode/state` | `s` (`noInput`, `absent`, `notAllowed`, `silent`, `stopped`, `running`) | Timecode's state changes (Spec 12 §6) |
+| `/o/timecode/position` | `s:"01:02:11:08"` | Once a second while timecode runs, only to clients that subscribed to it |
 
 High-rate feedback is opt-in per address: a client sends /o/subscribe s:"/o/channel/2/remaining" to start receiving it and /o/unsubscribe with the same address to stop; subscriptions expire with the client's registration. Everything else in the table is sent to every target on change. Any client may ask for a current value with `/o/query` `s:"/o/channel/2/state"` and receives the feedback message once; `/o/query` `s:"/o/metrics"` answers with the engine's live metrics summary (Spec 4 §13) as one string argument of JSON. Errors go back to the sender as `/o/error` `s:address` `s:reason`.
 
@@ -286,7 +290,7 @@ Guards are evaluated at the moment the command would run, inside the macro's gro
 
 A command passes through four stages: parse, validate, execute, log. The first two can reject; the last two cannot fail silently.
 
-**Validate** checks, in order: the target number exists (or is `all`); referenced objects exist (a preset, a transition, a macro); arguments are in range (gain within ±60 dB, offsets within ±1000 ms, opacity 0–1); a media write says `loop` or `end`, never both, and an end action's or a clear's transition applies to pixels (Spec 1 §2), each refused `badValue` otherwise (added 2026-12-08 for Area 27); content references resolve in the media index (a missing file is allowed and produces the missing state, an unknown id is rejected); macro depth and cycles. A group validates as a whole, each command against the state the commands before it leave, so `playlist "TITLE"` then `item N cue M` fires a cue of that playlist (Spec 10 §6): one bad command rejects the group, and the rejection names the command and the reason.
+**Validate** checks, in order: the target number exists (or is `all`); referenced objects exist (a preset, a transition, a macro); arguments are in range (gain within ±60 dB, offsets within ±1000 ms, opacity 0–1); a media write says `loop` or `end`, never both, and an end action's or a clear's transition applies to pixels (Spec 1 §2), each refused `badValue` otherwise (added 2026-12-08 for Area 27); a media write that follows timecode doesn't say `loop`, and its timecode is as Spec 12 §4 has it, `badValue` otherwise; content references resolve in the media index (a missing file is allowed and produces the missing state, an unknown id is rejected); macro depth and cycles. A group validates as a whole, each command against the state the commands before it leave, so `playlist "TITLE"` then `item N cue M` fires a cue of that playlist (Spec 10 §6): one bad command rejects the group, and the rejection names the command and the reason.
 
 **Lock.** A channel's lock blocks `write`, `clear` and tracked attribute writes whose source is `cue` or `timeline`. The blocked command is logged with result `blocked` and the cue still counts as fired; its other channels run. Every other source passes. Lock never enters tracking and is never restored by undo. An edit held by a cue, macro, key binding or scheduler entry that operator lock, library mode or a library changed since its holder was saved refuses at run time is logged `blocked` the same way, and the rest of its group runs (Spec 5 §2).
 
