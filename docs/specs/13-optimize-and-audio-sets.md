@@ -1,6 +1,6 @@
 # Spec 13: Optimize on import, and audio sets
 
-2026-12-23 · @Adam Granby · Status: accepted 2026-12-23, with Adam's answers in §13; corrected the same day on his word from the media fixes (§5, where a sound ends) · Builds on Spec 1 (§3 machine settings, §4 identity, §6 media writes, §7 the media index), Spec 2 (§2 to §4, §6, §8), Spec 3 (§2 and §4 media instances and transport), Spec 4 (§6 sources, seeking and end of media, §7 color, §11 audio, §12 failures), Spec 5 (§3, §4, §6 edits), Spec 8 (§2 to §7, import, the walk, replace), Spec 9 (§4 the last state, §6 restores), Spec 10 (§3, §6, §7, §11) and Spec 11 (§2, §4); written from Adam's answers of 2026-12-23 and the tests on his Mac that day (§3)
+2026-12-23 · @Adam Granby · Status: accepted 2026-12-23, with Adam's answers in §13; corrected the same day on his word from the media fixes (§5, where a sound ends), and on his answers to Area 33's plan (§5, the original dropped again after its converted item was deleted; §7, where Optimize puts the new file; §8, Go Live after Use the Original; §9, a mixed folder, `songStarts`, `of`, and a set with no songs; §12, beside Area 30) · Builds on Spec 1 (§3 machine settings, §4 identity, §6 media writes, §7 the media index), Spec 2 (§2 to §4, §6, §8), Spec 3 (§2 and §4 media instances and transport), Spec 4 (§6 sources, seeking and end of media, §7 color, §11 audio, §12 failures), Spec 5 (§3, §4, §6 edits), Spec 8 (§2 to §7, import, the walk, replace), Spec 9 (§4 the last state, §6 restores), Spec 10 (§3, §6, §7, §11) and Spec 11 (§2, §4); written from Adam's answers of 2026-12-23 and the tests on his Mac that day (§3)
 
 Area 33 builds it.
 
@@ -102,7 +102,7 @@ HEVC and not ProRes, because the file syncs to every campus: it was a tenth of P
 Spec 8 §3's steps, with converting in place of the copy:
 
 1. **Staged and hashed** as today. When the file's id leads to an item that is present, through a `replaced` map or not, the import is `known` and nothing is converted. So dropping the same original again finds the converted item. Two other cases:
-   - The id leads to a converted item that is **deleted or missing**. The file is converted again, and the new item takes the old one's place as a re-export's landing does (Spec 8 §4): the old id is mapped to the new one, the new one takes its defaults, and the undo steps that name the old one go.
+   - The id leads to a converted item that is **deleted or missing**. The file comes in again, and the item it makes takes the old one's place as a re-export's landing does (Spec 8 §4): the old id is mapped to the new one, the new one takes its defaults, and the undo steps that name the old one go. So the cues that had it have it again, whether it was converted this time or came in as it is (`original`, Use the Original, the setting off, or a conversion that failed), and then the mapping from its own id goes (corrected 2026-12-23).
    - The id is itself that of a deleted or missing item. The item comes back as it was, not converted, as today.
 
    A second import of a file that is being converted waits for the first and resolves to its item. If the first comes to nothing, the second takes its own turn.
@@ -157,7 +157,7 @@ At background priority macOS gives the helper what the show leaves. It uses the 
 
 `media optimize HASH` converts an item already in the library, whether or not §2 finds a reason: Adam's motion backgrounds, whose keyframes are 8 to 10 seconds apart and make a start partway through take 0.6 s, or a clip that came by sync.
 
-It is answered `ok` with a `job` once the item is a present video that was neither converted nor replaced already, `badValue` otherwise. It waits in the same line, and gives way as §6 says. When its file has passed the check, the engine indexes it and runs `media replace OLD NEW` with the source that asked, in one step. So every cue, preset and macro that named the old file names the new one, and the new one takes the old one's defaults.
+It is answered `ok` with a `job` once the item is a present video that was neither converted nor replaced already, `badValue` otherwise. It waits in the same line, and gives way as §6 says. When its file has passed the check, the engine puts it in the old one's folder, under a name numbered as any import's is, indexes it in the index that holds the old one (corrected 2026-12-23), and runs `media replace OLD NEW` with the source that asked, in one step. So every cue, preset and macro that named the old file names the new one, and the new one takes the old one's defaults.
 
 - **Undo** puts all of it back (Spec 8 §6). It is a step like any edit's, made when the conversion ends, so ⌘Z just after undoes it and not the edit before, and nothing undone before it can be redone. The new item stays in the pool; Optimize on the old one again finds it and only replaces.
 - **The lock.** A job accepted before the station was locked finishes, its replace with it: someone allowed to ask had asked.
@@ -197,7 +197,7 @@ JOB is a job's id as its command's result gave it, `j-` and eight hex digits. FI
 
 - **A job's row** in the header says "Baptism.mov: converting… 42%, about 14 s left", with a bar at its left and why at its end, "HDR, rotated"; "waiting to convert" in line; "converting… 42%, paused" while it gives way. It has Use the Original, disabled where the engine can't play it ("Project O can't play AV1"), and Cancel. Every job is shown, whoever asked for it.
 - **A file dropped on a cue** waits for its conversion as it waits for an import now (Spec 10 §6), and the cell says the same words with the same two buttons.
-- **A file dropped on a strip cell** does too, but never goes live by itself after a conversion, which may take minutes. The cell then says "Baptism.mov is ready" with Go Live, and Dismiss (choice OP-13). Go Live sends the write the drop would have sent. The offer goes when anything else is written to the channel, or it is cleared.
+- **A file dropped on a strip cell** does too, but never goes live by itself after a conversion, which may take minutes. The cell then says "Baptism.mov is ready" with Go Live, and Dismiss (choice OP-13). It is so for any file that waited or converted, one brought in with Use the Original among them (corrected 2026-12-23). Go Live sends the write the drop would have sent. The offer goes when anything else is written to the channel, or it is cleared.
 - **A tile's tag**, amber, at the picture's top right, on an item that wouldn't play right here: "HDR", "Wide color", "Rotated", "Interlaced", "Stretched", "Over 4096" or "No decoder", the first of them when there are several, all of them in its tooltip and to VoiceOver.
 - **The selected item's details** gain "converted from HDR, rotated"; and, for any item whose sound and picture end more than half a second apart, "sound ends 0.8 s before the picture" or "after the picture". On a converted item with over half a second of silence added: "sound ended 0.8 s before the picture, silence added".
 - **Optimize** is in every video's menu, after Defaults…, disabled on a converted one, where it says Already Optimized, and on a library item while masters are read-only.
@@ -217,7 +217,7 @@ JOB is a job's id as its command's result gave it, `j-` and eight hex digits. FI
 ```
 
 - **`id`** is `set:` and a UUID, since a set has no bytes to hash and its songs may change. It goes wherever a media id goes: `channel 3 write media set:5c1e0000-…`, in full.
-- **`tracks`** names audio items, the same one twice if wanted. The songs stay items of their own, with their own tiles, trims and gain (choice OP-9).
+- **`tracks`** names audio items, the same one twice if wanted. The songs stay items of their own, with their own tiles, trims and gain (choice OP-9). A set has at least one song: an empty list is `badValue` (corrected 2026-12-23).
 - **`crossfadeMs`** is 0 to 15,000, 4,000 at first. 0 plays one song straight after another.
 - **`defaults`** are the set's gain, end action and drop channel. Its trims, grade, sync offset, thumbnail frame and timecode can't be set: `badValue`, as `in`, `out`, `sync` and `timecode` are in a write of a set.
 - **`durationMs`** is null on disk. The engine works it out, and the `media` query and the `channels` topic give it; with Loop, it runs to where the first song starts again.
@@ -227,11 +227,11 @@ A new set goes into the library index on a machine that may write it, and into t
 
 **Making one**
 
-- **From a folder.** A folder dropped on the pool that holds two or more files, all of them sound, asks first: "Walk-in: 12 songs", with One Set, the default, and Separate Files (choice OP-8). One Set sends `media import "PATH" set`. The songs come in as any import does; then the set is made with the folder's name and the songs in the order the Finder lists them, looping. A file that is refused is left out. The set's own `done` event names its id. Any other folder comes in as files.
-- **From songs in the pool.** An audio tile's menu has Add to Set ▸, with each set and New Set…. File ▸ New Audio Set… starts an empty one.
+- **From a folder.** A folder dropped on the pool that holds two or more files, all of them sound, asks first: "Walk-in: 12 songs", with One Set, the default, and Separate Files (choice OP-8). One Set sends `media import "PATH" set`. The songs come in as any import does; then the set is made with the folder's name and the songs in the order the Finder lists them, looping. A file that is refused is left out. The set's own `done` event names its id. Any other folder comes in as files. The command takes a mixed folder too: the set is made from its songs, and its other files come in as files (corrected 2026-12-23).
+- **From songs in the pool.** An audio tile's menu has Add to Set ▸, with each set and New Set…. File ▸ New Audio Set… opens the editor on an empty one, and nothing is made until it is saved.
 - **As an edit**: `edit media create {"name": "Walk-in", "tracks": […]}`. The engine picks the UUID, the log keeps it, and the inverse removes the set.
 
-**Editing one.** A set's menu has Edit Set… in place of Defaults…: its name; its songs, each with its place and length, dragged into order, taken out with −, added with the + row, which opens the media chooser on audio, or by dropping files on the list; the crossfade; At the end; gain; and the drop channel, with the set's length at the foot. Save sends what changed as one group: `edit media set:… name "Walk-in"`, `edit media set:… tracks […]`, `edit media set:… crossfadeMs 4000` and its `defaults`. All are undone as one step.
+**Editing one.** A set's menu has Edit Set… in place of Defaults…: its name; its songs, each with its place and length, dragged into order, taken out with −, added with the + row, which opens the media chooser on audio, or by dropping files on the list; the crossfade; At the end; gain; and the drop channel, with the set's length at the foot. Save waits for a name and a song (corrected 2026-12-23), and sends what changed as one group: `edit media set:… name "Walk-in"`, `edit media set:… tracks […]`, `edit media set:… crossfadeMs 4000` and its `defaults`. All are undone as one step.
 
 **Deleting one**, `media delete set:…`, moves no file. The entry keeps `deletedAt`, as any deleted item does, and undo brings it back. `media replace` and `media optimize` don't take a set (`badValue`). Deleting a song counts the sets that use it: `mediaUse` gains `sets`. `media replace` of a song rewrites the sets that name it.
 
@@ -255,7 +255,7 @@ A move never plays the end of the song before it, as a seek to the same moment w
 
 **The song playing** is the last to have come halfway through its crossfade; after a move, the song moved to, at once. So two quick presses of Next go two songs on.
 
-**Feedback.** A `channels` event of a set gains `song`, on every change: `{"place": 3, "of": 12, "label": "Ocean", "ref": "sha256:c902…", "startMs": 412000, "endMs": 655000}`. OSC: `/o/channel/N/song` `s:"Ocean"` `i:3` `i:12`.
+**Feedback.** A `channels` event of a set gains `song`, on every change: `{"place": 3, "of": 12, "label": "Ocean", "ref": "sha256:c902…", "startMs": 412000, "endMs": 655000}`. `of` counts the songs that play, a missing one left out, and `place` is the song's place among them. The event also has `songStarts`, where each of them starts in the set, in milliseconds, for the scrubber's marks: `[0, 205000, 412000, …]` (corrected 2026-12-23). OSC: `/o/channel/N/song` `s:"Ocean"` `i:3` `i:12`.
 
 **What the app shows**
 
@@ -336,7 +336,7 @@ Applied 2026-12-23, when this spec was accepted. Corrections given in words here
 - §2, Present or missing. A set is present while any of its songs is.
 - §3. Step 3, "or it's refused with `unsupported`, naming the format." becomes "or one Spec 13 converts, or it's refused with `unsupported`, naming the format." Step 4 begins "A file that needs converting is converted instead (Spec 13 §5)."
 - §3, A dropped folder. "A folder as one audio set is v1.5." becomes "A folder of songs can come in as one audio set (Spec 13 §9)."
-- §3, step 2. A hash that leads to a converted item that is deleted or missing is converted again (Spec 13 §5).
+- §3, step 2. A hash that leads to a converted item that is deleted or missing comes in again and takes its place (Spec 13 §5).
 - §4. The cache's records hold what Spec 13 §5's check read, and the walk reads it where it is missing. The walk never prunes a set.
 - §6, Delete. A set moves no files. Replace rewrites sets' songs.
 - §7. The topic, `mediaUse` and the reasons as Spec 13 §8 and §9 have them.
@@ -378,7 +378,7 @@ Applied 2026-12-23, when this spec was accepted. Corrections given in words here
 
 ## 12. What Area 33 builds, and its tests
 
-In four stages, stopping for review after each. It starts once the media fixes of `fix/media-starts` and Area 30 are merged: a set's position is the sound-only source those fixes add, and Area 30 changes the same files.
+In four stages, stopping for review after each. It starts once the media fixes of `fix/media-starts` are merged: a set's position is the sound-only source those fixes add. It runs side by side with Area 30 (corrected 2026-12-23, on Adam's word), each in its own session and on its own branch. They change some of the same files, so whichever he approves first merges, and the other takes `main` in, settles the overlaps, adds the one rule they share, that a set never follows timecode (Spec 12 §5), and runs every check again before it merges.
 
 1. **`core/`**: §2's reasons from what a file says, the commands, a set and its timeline, `skip` and `back`.
 2. **The engine, converting**: first the files §3 lists as not tested, with one of Adam's own iPhone clips; then the check, the helper, the pause, the import, the check of the new file, Optimize.
