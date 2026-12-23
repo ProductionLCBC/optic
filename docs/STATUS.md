@@ -45,18 +45,27 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | merged | Adam's `approved` on 2026-12-08 ("This looks good to me, approved."), as built, with the brief's recommended answers to its six readings; no soak, on his word at stop 2; every spec correction on the branch before its code (1c93719; Spec 11 §14's G-120 to G-131 and G-168); `area/end-actions` merged into `main` with `--no-ff` (6904de4), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | merged | Merged 2026-12-08 (230b2fa) on Adam's `approved` after his third try of its build, as built, with the recommended answers to its twelve readings (G-171 to G-180, G-183, G-184); the four faults his tries found fixed first (G-170, G-181, G-182). |
 | 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | shipped | Merged 4e09d6a on Adam's `approved` ("Ok approved.", 2026-12-13) after his try of round 2, as built, with the recommended answers to its five readings (G-209 to G-212, G-214). Built after his answers to its plan (G-185 to G-190) and at stop 1 (G-191 to G-208), the corrections on the branch before the code (90bd786), OCore's edit tables public (8e51aaa); round 2 after his first try made the forms' look consistent and built his answer, one edge (c8bba93, G-213 in 026fe19). |
-| 30 | Timecode in, and files that follow it: LTC through a reader app of its own, following per file, song starts, the readout and Settings, then MTC | `specs/12-timecode.md` | not started | Next. Its spec was accepted on 2026-12-23 with Adam's answers, and its corrections to Specs 1 to 11 are on `main`. Its first stage starts with three tests that need his clicks. |
+| 30 | Timecode in, and files that follow it: LTC through a reader app of its own, following per file, song starts, the readout and Settings, then MTC | `specs/12-timecode.md` | not started | Next, and ready to start beside Area 33. Its spec was accepted on 2026-12-23 with Adam's answers, and its corrections to Specs 1 to 11 are on `main`. Its first stage starts with three tests that need his clicks. |
 | 31 | The timecode timeline (edit mode): cues that fire at a time, times typed, grabbed or recorded, the internal clock | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
 | 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
-| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | not started | Its spec was accepted on 2026-12-23 with Adam's answers, and its corrections to Specs 1 to 12 are on `main`. Waits for Area 30; the media fixes it also waited for are merged. |
+| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | in progress | Started on 2026-12-23 on `area/optimize`, its plan approved, beside Area 30. Four stages, each stopping for his review; stage 1, the rules in `core/`, is being built. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, matching loudness, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02; Optimize on import became Area 33, and matching loudness a row, on 2026-12-23. |
 | v2 | Slide designer, Art-Net timecode and the playlist timeline, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
 
-**No area is live.** Every v1 area is merged, and **Area 30, timecode in and files that
-follow it, is next** (Next): its spec is on `main` and no code is written. The four
-engine fixes that were to land before it are merged, so nothing holds it.
+**Area 33, optimize on import and audio sets, is live** on `area/optimize`, in the worktree
+`.claude/worktrees/area-optimize`, its plan approved on 2026-12-23. It has four stages, each
+stopping for Adam's review: the rules in `core/`, the engine converting, the engine's audio
+sets, and the app. Stage 1 is being built; none of it is on `main`. His answers to the plan
+correct Spec 13 §5, §7, §8, §9 and §12 and Spec 10 §3 and §7, on the branch before any code.
+
+**Area 30, timecode in and files that follow it, runs beside it** on Adam's word of the same
+day, in a session of its own he starts from its tracker item; no code is written yet.
+Whichever he approves first merges, and the other takes `main` in, settles the overlaps, adds
+the rule they share (a set never follows timecode, Spec 12 §5) and runs every check again.
+Only one session at a time runs `scripts/ci-local.sh`, a timing test, or anything on his
+screens or sound devices. Area 33's readings are numbered from G-247, Area 30's from G-300.
 
 **The media fixes, merged** (cc95d37, 2026-12-23) on Adam's `approved` ("Approved."), as
 built, with the brief's recommended answers: the six readings as they are (Spec
@@ -1208,8 +1217,11 @@ Area: 30, timecode in, and files that follow it. Spec: docs/specs/12-timecode.md
 §12, with its corrections in the specs it names (Spec 1 §2 to §7; Spec 2 §2, §3, §6 and §8;
 Spec 3 §2, §4 to §6 and rows 39 to 51 of §9; Spec 4 §3, §6, §12 and §14; Spec 10 §3, §5,
 §7, §8 and §11; Spec 11 §4) and docs/decisions/0009-timecode-reader-app.md. Starts after
-Area 21 is merged. Adam's word of 2026-12-23: "For now I'd just like to have this per
-video tracking working". On main: nothing reads or follows timecode; a cue can store a
+Area 21 is merged. Runs beside Area 33 (branch area/optimize), which changes some of the
+same files: new code in new files, small changes in the shared ones, readings numbered from
+G-300, and whichever is approved second takes main in and settles the overlaps. Adam's word
+of 2026-12-23: "For now I'd just like to have this per video tracking working". On main:
+nothing reads or follows timecode; a cue can store a
 timecode trigger, which nothing fires, and the list's timeline, machine/clocks.json, the
 timeline source and chase are reserved; Area 27's EndAction is the pattern for a per-file
 setting a cue can override, ControlLoop's seek for a second reader beside the one playing,
@@ -1236,8 +1248,8 @@ BlackHole. Nothing in engine/ or core/ runs unattended.
 ```
 
 The media fixes that were to land before it, since files that follow timecode start partway
-through all the time, are merged (cc95d37). **Area 33, optimize on import and audio sets, follows Area 30**
-(branch `area/optimize`; its prompt is in `docs/build-order.md`). Areas 31 and 32 wait for Area
+through all the time, are merged (cc95d37). **Area 33, optimize on import and audio sets, runs
+beside it** (branch `area/optimize`; Now). Areas 31 and 32 wait for Area
 30 and for a page of their own each. Beside it, on Adam's word:
 
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
