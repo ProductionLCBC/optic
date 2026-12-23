@@ -75,9 +75,8 @@ from 145 to 28; 1080 H.264 whose keyframes are 8 to 10 seconds apart up to 0.6 s
 where the start falls late between two. The engine benchmark reads the same before and after,
 with no late frame; and cues dissolving between two of his 4K clips every four seconds each
 fired on their own frame, with no late frame, two decoders open each time it was read.
-`scripts/ci-local.sh` was green on the merged tree, and so was the branch's full hosted run; on
-`main`'s merge both hosted test jobs are green and the app's build waits in GitHub's Mac
-queue. No soak and no run on the screens. The branch and its worktree are removed, the session's probes, timings and logs kept, uncommitted, in the main checkout's
+`scripts/ci-local.sh` was green on the merged tree, and so were the branch's full hosted run and
+`main`'s on the merge, its app build once GitHub's Mac queue gave it a machine. No soak and no run on the screens. The branch and its worktree are removed, the session's probes, timings and logs kept, uncommitted, in the main checkout's
 `.build/media-starts-scratch/`, and `main`'s Release build is rebuilt with the merge.
 
 **A docs session, 2026-12-23: Spec 13, optimize on import and audio sets, accepted**
