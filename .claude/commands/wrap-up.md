@@ -107,6 +107,13 @@ a fragment after it, and no area numbers, spec sections, G-numbers or process wo
 (brief, branch, stop, pilot round). When an area ships, add what it made possible to "What
 works today" as one plain bullet. Nothing else in `README.md` changes in a wrap-up.
 
+When an area ships, close its plan too (Adam, 2026-12-23): in the main checkout's
+`nimbalyst-local/plans/`, the file whose header names the area (`planStatus`, or
+`trackerStatus` once Nimbalyst has rewritten it) gets `status: completed`, `progress: 100`
+and today's `updated`. Nimbalyst lists a plan file in its tracker by what that header
+says, so one left open keeps showing as open work beside the area's `shipped` task. The
+folder isn't in git, so there is nothing to commit for it.
+
 ### 8. Commit on `main`
 
 Stage only status documents, by path, in the checkout step 4 chose: `docs/STATUS.md`,

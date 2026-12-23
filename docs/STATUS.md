@@ -636,11 +636,17 @@ fix's on 2026-11-30.
   checkout's `.build/tracker-check/` (`python3 -I check.py <build-order.md> <the Nimbalyst
   database> [area …]`); the v1.5 Distribution task carries the widened row, and Export and
   import has its own (v1.5, `spec needed`). Areas 28 and 29 have tasks since 2026-12-07
-  (`not started`, release v1, each depending on Area 22), proved verbatim by the same
-  script. The v1.5 Audio transitions task still has its
+  (release v1, each depending on Area 22), proved verbatim by the same script, `shipped`
+  since 2026-12-08 and 2026-12-13; Area 21's is `shipped` since 2026-12-22. The v1.5 Audio
+  transitions task still has its
   title of 2026-10-27 (crossfade, fade through silence, J and L offsets, sync offset), where
   the row reads "the sync-offset UI and the strip's split transition bar"; to align in a
-  docs session.
+  docs session. The tracker's Plan items aren't tasks: Nimbalyst reads them from the header
+  (`planStatus` or `trackerStatus`) of the files in the main checkout's untracked
+  `nimbalyst-local/plans/`, so one is closed in its file, the tracker following at its next
+  scan of the folder, and deleting it in the tracker doesn't last. Areas 28's and 29's, left
+  open when they merged, were closed on 2026-12-23, and `/wrap-up` step 7 now closes an
+  area's plan when it ships.
 - **Interaction limit expires 2027-04-30** (16:00 UTC). Until then only collaborators can
   open issues and pull requests or comment on the public repository. Renew it before that
   date (Settings, Moderation options, Interaction limits: collaborators only, six months),
