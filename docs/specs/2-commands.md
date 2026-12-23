@@ -1,6 +1,6 @@
 # Spec 2: Commands
 
-2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-11-30 on Adam's word (§3 and §6, `channel N seek`, Spec 10 choice U-5), and 2026-12-07 on his answers for Area 25 (§3, the nearest section), and 2026-12-08 on his answers for Area 27 (§2, a media write's end action; §3, a clear's own transition and `channel N end`'s clear settings; §4, their object forms; §5, the end action's clear from the `engine`; §6, their OSC; §8, their checks) and for Area 28 (§3 and §6, `system crash` and `system hang`; §8, a refusal sent on the `commands` topic; §9, the fire record's `by`, `cue` and `label`, and the topic as the log's lines; §10, their tests), and 2026-12-23 with Spec 12, timecode (§1 to §3, §5, §6, §8) · Builds on Spec 1 (objects and format); Spec 3 (channel state and projection) defines what channel commands do to state
+2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-11-30 on Adam's word (§3 and §6, `channel N seek`, Spec 10 choice U-5), and 2026-12-07 on his answers for Area 25 (§3, the nearest section), and 2026-12-08 on his answers for Area 27 (§2, a media write's end action; §3, a clear's own transition and `channel N end`'s clear settings; §4, their object forms; §5, the end action's clear from the `engine`; §6, their OSC; §8, their checks) and for Area 28 (§3 and §6, `system crash` and `system hang`; §8, a refusal sent on the `commands` topic; §9, the fire record's `by`, `cue` and `label`, and the topic as the log's lines; §10, their tests), 2026-12-23 with Spec 12, timecode (§1 to §3, §5, §6, §8), and the same day with Spec 13, optimize on import and audio sets (§2, §3, §6, §8, §9) · Builds on Spec 1 (objects and format); Spec 3 (channel state and projection) defines what channel commands do to state
 
 ## 1. Purpose and scope
 
@@ -44,8 +44,9 @@ Some verbs have no target number (`next`, `previous`, `undo`), and a few targets
 | duration | `MM:SS`, `H:MM:SS`, or a number of seconds; written to the object as ms | `5:00`, `0:30`, `1.5` |
 | timecode | `HH:MM:SS:FF` | `01:00:00:00` |
 | string | double-quoted, JSON escapes (`\n`, `\"`, `\\`) | `"Great is Thy faithfulness,\nO God my Father"` |
-| ref | `media sha256:<hex>`, `slide:<uuid>`, `input N`, `text <string>` | `media sha256:9f2c...` |
-| hash | `sha256:` and the hex, abbreviated to its first 12 hex characters in the command bar as in a ref | `sha256:9f2c...` |
+| ref | `media sha256:<hex>`, `media set:<uuid>` (an audio set, Spec 13 §9), `slide:<uuid>`, `input N`, `text <string>` | `media sha256:9f2c...` |
+| hash | `sha256:` and the hex, abbreviated to its first 12 hex characters in the command bar as in a ref; or `set:` and an audio set's UUID, never abbreviated | `sha256:9f2c...` |
+| job | `j-` and eight hex digits, a job as its command's result named it (Spec 13 §8) | `j-3c1d9a20` |
 | json | a JSON object or array: a structured value (Spec 5 §4) or a recorded inverse (Spec 8 §2) | `{…}` |
 | keyword | an unquoted word from a fixed set | `on`, `off`, `toggle`, `loop`, `once`, `track` |
 
@@ -94,7 +95,7 @@ The complete runtime vocabulary for v1. **Lock** says what happens when the targ
 | `channel N end loop`, `hold`, `clear [transition R [DURATION]] [offset DURATION]` | `channel.endBehavior` | The instance's end action (Spec 3 §4, Spec 4 §6): `clear` sets the clear whole, its transition and offset as named, else the channel's transition at the start and that transition's length; `loop` and `hold` change the action and keep the clear's settings (corrected 2026-12-08 for Area 27) | passes | runtime |
 | `channel N lock`, `unlock` | `channel.lock` | Operator state, outside tracking | passes | none |
 | `channel N freeze on`, `off` | `channel.freeze` | Live sources only (v1.5) | passes | runtime |
-| `channel N skip`, `back` | `channel.track` | Audio sets only (v1.5) | passes | runtime |
+| `channel N skip`, `back` | `channel.track` | The next song of an audio set, or the one before (Spec 13 §9; Area 33); `noop` on other content | passes | runtime |
 
 Also in the channel family: `channel N build K` (`channel.build`), which changes the build index of the current designed slide, is a `noop` on other content, passes lock, and is runtime-undoable.
 
@@ -144,8 +145,11 @@ Also in the channel family: `channel N build K` (`channel.build`), which changes
 | `system hang engine` | `system.hang` | Stops the engine answering, to test "The engine isn't responding" (Spec 10 §2): it answers `ok`, writes its line and sends it, then its control loop and its API stop for good, `ping` included, while the outputs keep running on what was live (Spec 4 §12), until the engine is ended (G-166). Added 2026-12-08 for Area 28 | passes | none |
 | `system restore list N version V` | `system.restoreList` `{list, version}` | Replaces list N with one of its kept versions (Spec 9 §6) | passes | edit |
 | `system restore snapshot "ID"` | `system.restoreSnapshot` `{id}` | Replaces the documents a snapshot covers with its copies (Spec 9 §6) | passes | edit |
-| `media import "PATH"` | `media.import` `{path}` | Imports a file or a folder (Spec 8 §3). The result is `ok` with a `job` id once PATH is readable; the files' outcomes follow on the `media` topic (Spec 8 §7) | passes | none |
+| `media import "PATH" [original \| set]` | `media.import` `{path, as}` | Imports a file or a folder (Spec 8 §3); `original` brings a file in as it is, unconverted, and `set` makes a folder's songs an audio set (Spec 13 §5, §9; Area 33). The result is `ok` with a `job` id once PATH is readable; the files' outcomes follow on the `media` topic (Spec 8 §7) | passes | none |
 | `media rebuild` | `media.rebuild` | Walks the media folders now (Spec 8 §4) | passes | none |
+| `media optimize HASH` | `media.optimize` `{id}` | Converts a video already in the library, then runs `media replace` (Spec 13 §7; Area 33). The result carries a `job` id | passes | none; the replace it ends in, edit |
+| `media original JOB ["FILE"]` | `media.original` `{job, file}` | Uses the original in an import that is waiting or converting (Spec 13 §5; Area 33) | passes | none |
+| `media cancel JOB ["FILE"]` | `media.cancel` `{job, file}` | Ends a job that is waiting or converting (Spec 13 §5; Area 33) | passes | none |
 | `media replace HASH HASH` | `media.replace` `{old, new}` | Points every reference at the new item and records the mapping (Spec 8 §6) | passes | edit |
 | `media delete HASH` | `media.delete` `{id}` | Moves the item's files to the Trash and keeps its entry as deleted (Spec 8 §6) | passes | edit |
 | `media undelete HASH {…}` | `media.undelete` `{id, files}` | Delete's inverse: puts the files back and clears the deletion | passes | edit |
@@ -251,6 +255,7 @@ The OSC address is the text form with slashes: `/o/TARGET/NUMBER/VERB`, and the 
 | `/o/channel/N/content` | `s:kind` `s:label` | Content changes, including clear |
 | `/o/channel/N/state` | `s` (`empty`, `playing`, `paused`, `held`, `missing`) | Transport or content changes |
 | `/o/channel/N/remaining` | `i:ms` | Once a second while timed content plays, only to clients that subscribed to that channel's remaining time (see below) |
+| `/o/channel/N/song` | `s:name` `i:place` `i:count` | An audio set's song changes (Spec 13 §9; Area 33) |
 | `/o/output/N/stack` | `i` | Stack switches |
 | `/o/stack/N/blackout` | `i:0 or 1` | Blackout changes |
 | `/o/timer/N` | `s:formatted` `i:ms` | Once a second while running, and after every timer command that changes it; `i` is the value in milliseconds, signed for a countdown (Spec 6 §8) |
@@ -290,7 +295,7 @@ Guards are evaluated at the moment the command would run, inside the macro's gro
 
 A command passes through four stages: parse, validate, execute, log. The first two can reject; the last two cannot fail silently.
 
-**Validate** checks, in order: the target number exists (or is `all`); referenced objects exist (a preset, a transition, a macro); arguments are in range (gain within ±60 dB, offsets within ±1000 ms, opacity 0–1); a media write says `loop` or `end`, never both, and an end action's or a clear's transition applies to pixels (Spec 1 §2), each refused `badValue` otherwise (added 2026-12-08 for Area 27); a media write that follows timecode doesn't say `loop`, and its timecode is as Spec 12 §4 has it, `badValue` otherwise; content references resolve in the media index (a missing file is allowed and produces the missing state, an unknown id is rejected); macro depth and cycles. A group validates as a whole, each command against the state the commands before it leave, so `playlist "TITLE"` then `item N cue M` fires a cue of that playlist (Spec 10 §6): one bad command rejects the group, and the rejection names the command and the reason.
+**Validate** checks, in order: the target number exists (or is `all`); referenced objects exist (a preset, a transition, a macro); arguments are in range (gain within ±60 dB, offsets within ±1000 ms, opacity 0–1); a media write says `loop` or `end`, never both, and an end action's or a clear's transition applies to pixels (Spec 1 §2), each refused `badValue` otherwise (added 2026-12-08 for Area 27); a media write that follows timecode doesn't say `loop`, and its timecode is as Spec 12 §4 has it, `badValue` otherwise; a write of an audio set has no `in`, `out`, `sync` or timecode, `badValue` otherwise (Spec 13 §9); content references resolve in the media index (a missing file is allowed and produces the missing state, an unknown id is rejected); macro depth and cycles. A group validates as a whole, each command against the state the commands before it leave, so `playlist "TITLE"` then `item N cue M` fires a cue of that playlist (Spec 10 §6): one bad command rejects the group, and the rejection names the command and the reason.
 
 **Lock.** A channel's lock blocks `write`, `clear` and tracked attribute writes whose source is `cue` or `timeline`. The blocked command is logged with result `blocked` and the cue still counts as fired; its other channels run. Every other source passes. Lock never enters tracking and is never restored by undo. An edit held by a cue, macro, key binding or scheduler entry that operator lock, library mode or a library changed since its holder was saved refuses at run time is logged `blocked` the same way, and the rest of its group runs (Spec 5 §2).
 
@@ -333,7 +338,7 @@ A command passes through four stages: parse, validate, execute, log. The first t
 { "id": 20, "type": "query", "what": "state" }
 ```
 
-A `media import` result also carries the `job` its outcomes are reported under (Spec 8 §7). Spec 9 adds the `note` request (Spec 9 §2), the `versions` and `snapshots` queries (Spec 9 §6), and the `history` and `saving` topics (Spec 9 §5 and §7). Spec 10 §3 defines the `channels` topic, gives the `preview` topic its rate and adds the `outputs`, `audio`, `popups`, `thumbnails`, `engine` and `devices` topics, the `catalog`, `list`, `media`, `listUse`, `thumbnails`, `devices` and `fonts` queries, the requests only the local socket takes, and the `group` and `applied` an applied edit's result carries. A query is answered with its request's `id` as `{"id": …, "type": "answer", …}` and the fields its definition gives, and refused with the rejected result Spec 10 §3 shows. Spec 11 §3 adds the `render` and `uses` queries.
+A `media import` or `media optimize` result also carries the `job` its outcomes are reported under (Spec 8 §7). Spec 9 adds the `note` request (Spec 9 §2), the `versions` and `snapshots` queries (Spec 9 §6), and the `history` and `saving` topics (Spec 9 §5 and §7). Spec 10 §3 defines the `channels` topic, gives the `preview` topic its rate and adds the `outputs`, `audio`, `popups`, `thumbnails`, `engine` and `devices` topics, the `catalog`, `list`, `media`, `listUse`, `thumbnails`, `devices` and `fonts` queries, the requests only the local socket takes, and the `group` and `applied` an applied edit's result carries. A query is answered with its request's `id` as `{"id": …, "type": "answer", …}` and the fields its definition gives, and refused with the rejected result Spec 10 §3 shows. Spec 11 §3 adds the `render` and `uses` queries.
 
 **Auth and discovery.** The engine listens on the LAN with a token from the Keychain; the first message on a connection must be `{"type": "auth", "token": "..."}` or the socket closes. The operator app connects instead over a local socket in the machine root that only the same macOS user can open, sends no token, and never reads the Keychain, which only the engine touches (Spec 10 §2). The service advertises over Bonjour as `_projecto._tcp` with the machine's campus name, so a remote finds it without an address. Nothing listens beyond the local network, and there is no cloud relay.
 

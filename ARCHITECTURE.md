@@ -35,6 +35,8 @@ Paths are never identity. Everything is plain JSON in two folder roots (Spec 1).
 app/      Operator app (Swift, AppKit + SwiftUI). A client of the engine's API over a local socket (Spec 10 §2).
 engine/   OEngine: the playback engine as its own process. Metal, VideoToolbox, Core Audio, DeckLink.
 reader/   Timecode Reader: listens for LTC, an app of its own so that only it asks macOS for the microphone (Spec 12 §3; Area 30).
+          The engine's own program runs again as `oengine convert`, at background priority, to convert a file that
+          wouldn't play right as it is imported (Spec 13 §6; Area 33).
 core/     OCore: objects, commands, channel state and the projection. Pure Swift, no Apple frameworks.
 formats/  JSON schemas and the OFormats file adapter (the one place that touches disk for the Spec 1 roots). (The fixture library lives in tests/fixtures/, Spec 1 §10.)
 tools/    Python importers and Planning Center tooling, as API clients.
@@ -81,8 +83,8 @@ encodes channel passes (decode → linear light → grade → transition) → st
 
 ## Seams kept open on purpose
 
-`RenderBackend` (Windows later), `ContentSource` (live inputs, Hap, designed slides,
-audio sets), `Demuxer` (FFmpeg for exotic containers), `OutputSink` (NDI, recording),
+`RenderBackend` (Windows later), `ContentSource` (live inputs, Hap, designed slides),
+`Demuxer` (FFmpeg for exotic containers), `OutputSink` (NDI, recording),
 `TransitionShader` (custom transitions), `TextRenderer` (glyph atlas / SDF),
 `MasterClock` (another hardware clock), `TimecodeSource` (Art-Net, SDI timecode), `Encoder` (NDI formats). Each has exactly one
 implementation in v1 and a protocol in its own file.

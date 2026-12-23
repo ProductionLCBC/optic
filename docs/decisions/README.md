@@ -13,5 +13,6 @@ One paragraph each: context, decision, consequences. Numbered, never edited afte
 | 0007 | No Apple Developer Program membership before something workable exists |
 | 0008 | The engine bundles OFL fonts; an installed copy wins |
 | 0009 | Timecode is read by an app of its own |
+| 0010 | Files are converted as they come in, in a process of their own |
 
 Template: `0000-template.md`.

@@ -16,14 +16,15 @@ One page per area, numbered in build order. Each is written before its code and 
 | `10-show-mode-ui.md` | The app and the engine as two processes (the local socket, the LAN API, the Mach channel with the previews, the channel pictures and the meters, the curtains, relaunching and quitting), the topics, queries and requests the app uses, the main window and its regions, the keys and their precedence, edits from show mode, settings, the operator lock and its secrets, first run, restores and saving, accessibility and localization. | Accepted 2026-11-08 |
 | `11-edit-mode.md` | The edit-mode frame (the pages and the edit bar, the ways in and out, the keys, the lock, editing what is live), the `render` and `uses` queries, the Cues page with the filmstrip, the cue inspector, its palette, commands as text and multi-cue editing, the text editor and its paste rules, the stack editor, the channel sheet, the preset editor with text styles, the small editors for grades, transitions, audio transitions, text styles and macros, accessibility and localization. | Accepted 2026-11-08 |
 | `12-timecode.md` | Files that follow incoming timecode, set per file: what the tests found about macOS and audio input, the reader app, LTC and MTC, where a song starts, what is stored, the states and what each event does, the switch and its feedback, the app, the failures; Adam's answers for the timecode timeline and for sending timecode. | Accepted 2026-12-23 |
+| `13-optimize-and-audio-sets.md` | Converting files that wouldn't play right as they are imported (HDR, rotated, too large, codecs the engine doesn't take, very large masters), how each is checked, the process that does it and how it gives way to the show, Optimize by hand; audio sets, their crossfades, and moving between songs. | Accepted 2026-12-23 |
 
 ## Still to write, in order
 
-None of the order the scope gaps doc settled with Adam on 2026-11-04: the last of it, edit mode (Areas 14 and 10), is Spec 11. Timecode, Spec 12, came on Adam's word of 2026-12-22; its Areas 31 and 32 each need a page before their session. The v1.5 and v2 specs (library mode, runtime undo, live inputs, NDI, audio transitions, slide designer) wait until the pilot is scheduled.
+None of the order the scope gaps doc settled with Adam on 2026-11-04: the last of it, edit mode (Areas 14 and 10), is Spec 11. Timecode, Spec 12, came on Adam's word of 2026-12-22; its Areas 31 and 32 each need a page before their session. Spec 13, optimize on import and audio sets, was written on 2026-12-23, from the v1.5 row of that name. The v1.5 and v2 specs (library mode, runtime undo, live inputs, NDI, audio transitions, slide designer) wait until the pilot is scheduled.
 
 ## Provenance
 
-These pages were exported from the Claude Docs where they were drafted and reviewed, on 2026-10-25 except Specs 5 and 6, exported on 2026-11-04, Specs 7 to 9, exported on 2026-11-07, and Specs 10 and 11, exported on 2026-11-08. Spec 12 was written here, on 2026-12-23:
+These pages were exported from the Claude Docs where they were drafted and reviewed, on 2026-10-25 except Specs 5 and 6, exported on 2026-11-04, Specs 7 to 9, exported on 2026-11-07, and Specs 10 and 11, exported on 2026-11-08. Specs 12 and 13 were written here, on 2026-12-23:
 
 - UX and system design spec (`../ux-spec.md`): https://claude.ai/artifact/N5bsbuj2pDaJNBdi3TJMUX
 - Specs 1–11: https://claude.ai/artifact/Gv6oJ5sSvzr9jBnMcaUpWh (one tab per spec)

@@ -1,6 +1,6 @@
 # Spec 12: Timecode
 
-2026-12-23 · @Adam Granby · Status: accepted 2026-12-23, with Adam's answers in §13 · Builds on Spec 1 (§2 lists, §3 machine objects, §5 `clocks.json`, §6 media writes, §7 an item's defaults), Spec 2 (§2 to §6, §8), Spec 3 (§2 media instances, §4 media and transport, §5 firing), Spec 4 (§2 media time, §3 threads, §6 trims, seeking and end of media, §12 failures, §14 seams), Spec 5 (§3 addressing, §6 checks), Spec 7 (§3 playlist items), Spec 8 (§5 defaults), Spec 9 (§4 the last state), Spec 10 (§3, §5, §7, §8, §11) and Spec 11 (§4 the media inspector); written from Adam's answers of 2026-12-23 and the tests on his Mac that day (§3)
+2026-12-23 · @Adam Granby · Status: accepted 2026-12-23, corrected the same day with Spec 13 (§5, audio sets), with Adam's answers in §13 · Builds on Spec 1 (§2 lists, §3 machine objects, §5 `clocks.json`, §6 media writes, §7 an item's defaults), Spec 2 (§2 to §6, §8), Spec 3 (§2 media instances, §4 media and transport, §5 firing), Spec 4 (§2 media time, §3 threads, §6 trims, seeking and end of media, §12 failures, §14 seams), Spec 5 (§3 addressing, §6 checks), Spec 7 (§3 playlist items), Spec 8 (§5 defaults), Spec 9 (§4 the last state), Spec 10 (§3, §5, §7, §8, §11) and Spec 11 (§4 the media inspector); written from Adam's answers of 2026-12-23 and the tests on his Mac that day (§3)
 
 Area 30 builds it. Areas 31 and 32, the timecode timeline and sending timecode, get their own pages before their own sessions; §12 keeps what Adam has already said about them.
 
@@ -156,7 +156,7 @@ Each start, and a file's `tc`, may hold the `rate` (`{num, den}`) and `drop` (tr
 
 **Firing with `state`** (Spec 3 §5) leaves a file that is already playing in its state, let go included.
 
-**Stills, text and missing files** don't follow. A sound file does, as a video does. A channel's lock doesn't stop a file on it from following: moving isn't a write. An outgoing file, under a transition, is no longer moved. Thumbnails and offset boxes draw the file as they do any other.
+**Stills, text, audio sets and missing files** don't follow. A sound file does, as a video does. A channel's lock doesn't stop a file on it from following: moving isn't a write. An outgoing file, under a transition, is no longer moved. Thumbnails and offset boxes draw the file as they do any other.
 
 ## 6. Commands, feedback and the log
 
