@@ -43,9 +43,11 @@ Every output gets a frame on every refresh. If a new frame is late, the previous
 
 Everything planned for the first Sunday is built. What's left before then is more testing by hand, and fixing what it turns up.
 
+Timecode comes next. Videos and sound files will be able to follow LTC or MTC, so they stay with a band that plays to a track. After that comes a timeline for firing cues at set times, and then sending timecode out.
+
 After the first Sunday, the plan is to add NDI output, live camera and capture inputs, sharing the library between campuses, undo for live actions, a pre-flight check before each service, a scheduler, and export and import.
 
-Further out are a slide designer, timelines and timecode (LTC, MTC, Art-Net), custom transitions and CCLI reporting.
+Further out are a slide designer, custom transitions and CCLI reporting.
 
 ## Building it
 

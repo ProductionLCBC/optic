@@ -47,6 +47,16 @@ Adam's tries of 2026-11-30 asked for Areas 20 to 27; he asked for 28 and 29 on 2
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | shipped |
 | 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | shipped |
 
+## Timecode — before v1.5
+
+Adam asked for timecode next on 2026-12-22, and accepted Spec 12 on 2026-12-23. Area 30 is the first version: a video or a sound file that follows incoming timecode. Areas 31 and 32 each get a page of their own before their session; Spec 12 §12 keeps what he has said about them. Order: 30, 31, 32.
+
+| # | Area | Spec | Status |
+| --- | --- | --- | --- |
+| 30 | Timecode in, and files that follow it: LTC through a reader app of its own, following per file, song starts, the readout and Settings, then MTC | `specs/12-timecode.md` | not started |
+| 31 | The timecode timeline (edit mode): cues that fire at a time, times typed, grabbed or recorded, the internal clock | `specs/12-timecode.md` §12 | spec needed |
+| 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | spec needed |
+
 ## v1.5 — after the pilot
 
 | Area | Status |
@@ -67,7 +77,7 @@ For the last two specs, from Adam's tries of 2026-11-30: a location computer mus
 
 ## v2
 
-Slide designer; timelines and clocks (LTC, MTC, Art-Net, chase, playlist timeline); custom transitions; CCLI reporting. Deferred entirely: arrangements, lyric generator, Planning Center service import, remote app, Windows, Bibles.
+Slide designer; Art-Net timecode and the playlist timeline; custom transitions; CCLI reporting. Deferred entirely: arrangements, lyric generator, Planning Center service import, remote app, Windows, Bibles.
 
 ## Session prompts
 
@@ -792,6 +802,40 @@ with one that fails when a command or an edit in OCore's vocabulary has no form 
 browser, and every form's command round-tripping through the printer and the parser
 (parse(print(x)) == x). App only: the engine already takes every command and every edit
 from every source (Spec 5 §2).
+```
+
+**Area 30 — Timecode in, and files that follow it** (branch `area/timecode`)
+
+```
+Area: 30, timecode in, and files that follow it. Spec: docs/specs/12-timecode.md, all but
+§12, with its corrections in the specs it names (Spec 1 §2 to §7; Spec 2 §2, §3, §6 and §8;
+Spec 3 §2, §4 to §6 and rows 39 to 51 of §9; Spec 4 §3, §6, §12 and §14; Spec 10 §3, §5,
+§7, §8 and §11; Spec 11 §4) and docs/decisions/0009-timecode-reader-app.md. Starts after
+Area 21 is merged. Adam's word of 2026-12-23: "For now I'd just like to have this per
+video tracking working". On main: nothing reads or follows timecode; a cue can store a
+timecode trigger, which nothing fires, and the list's timeline, machine/clocks.json, the
+timeline source and chase are reserved; Area 27's EndAction is the pattern for a per-file
+setting a cue can override, ControlLoop's seek for a second reader beside the one playing,
+HALOutputDevice for the audio input, and Area 28's opening of the app for opening the
+reader. Four stages (§9), stopping for review after the second and the third. Stage 1,
+LTC in: first, on Adam's word and with his clicks, the three things the tests of
+2026-12-23 left open, with a throwaway app: whether a reader that asks macOS before it
+opens the input leaves a sound output on the same device alone; whether an output already
+playing there plays on meanwhile; and whether macOS's orange dot shows over the engine's
+windows on either screen, with Apple's setting off and on. If the dot can't be hidden, or
+asking holds up the sound, stop and say so before building on it. Then the LTC decoder as
+plain Swift, the reader app with its copy outside the bundle, the TimecodeSource seam with
+a scripted source, the topic, the switch and the settings edits. Stage 2, files that
+follow: the fields and the start in core/, then §5 in the engine, each state under each
+event; stop for review. Stage 3, the app: draw the readout, the strip, the inspector's
+rows, Timecode Start… and the Settings page as Nimbalyst mockups in
+~/Developer/project-o/nimbalyst-local/mockups/ on Spec 10 §4's reference, stop for Adam's
+look, build them on his OK, and stop for review. Stage 4, MTC, from a virtual source.
+Tests first (§11). Tests open no audio or MIDI device; anything that does, or that shows a
+window on his screens, runs only on his word, with BlackHole (muted on his Mac: ask before
+unmuting it, and put it back). The tests' code is in the main checkout's untracked
+.build/timecode-scratch/: src/ltc.swift writes and reads LTC, dev/level opens and restores
+BlackHole. Nothing in engine/ or core/ runs unattended.
 ```
 
 **Areas marked `spec needed`**: open Cowork with this repo folder connected and ask for the spec first; it is written in `docs/specs/` and reviewed before its prompt is added here.
