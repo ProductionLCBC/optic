@@ -67,15 +67,17 @@ before it, where it had decoded three seconds more; every pass of a clip's sound
 as its picture, silence filling what is short, so a loop no longer drifts; and a sound with no
 picture plays as any timed media does, its position moving, a seek landing, its loop and its
 end action working. Each began as a failing test, on the real decoder where a fake would have
-hidden it. One spec sentence changed, before its code (9fdb6c0, Spec 4 §11). `main`'s newer
-Spec 4 meets the branch at the page's status line alone, where both sides are kept. On his
+hidden it. One spec sentence changed, before its code (9fdb6c0, Spec 4 §11). `main`,
+with Specs 12 and 13, is taken into the branch (c48a5a1, documents only), Spec 4's status line
+keeping every clause, so the merge meets no conflict. On his
 clips, started ten and twenty seconds in, before and after by turns under the same load: 4K
 H.264 from about 330 to 440 ms down to 53 to 95; ProRes 4444 from 125 to about 15; 59.94 HEVC
 from 145 to 28; 1080 H.264 whose keyframes are 8 to 10 seconds apart up to 0.6 s, as before,
 where the start falls late between two. The engine benchmark reads the same before and after,
 with no late frame; and cues dissolving between two of his 4K clips every four seconds each
 fired on their own frame, with no late frame, two decoders open each time it was read.
-`scripts/ci-local.sh` and the branch's full hosted run are green on a85bd94. No soak and no
+`scripts/ci-local.sh` and the branch's full hosted run are green on a85bd94, whose code
+c48a5a1 leaves as it was. No soak and no
 run on the screens. The session's probes, timings and logs are in the worktree's untracked
 `.build/media-starts/`.
 
@@ -1045,7 +1047,7 @@ on 2026-11-03, and Area 4's in 7032182.
 Spec 12's corrections (its §10) were applied on Adam's acceptance, on `main` (167d769). The
 branch `fix/media-starts` corrects Spec 4 §11 too, on the plan Adam approved (9fdb6c0,
 before its code): a pass whose sound ends before its picture is filled with silence to the
-picture's length. It meets `main` at the page's status line when it merges: both sides are kept.
+picture's length. The page's status line, where the two met, is settled on the branch (c48a5a1).
 
 Area 21's corrections were made on its branch before the code they govern, on Adam's
 answers: Spec 4 §6, §10, §12, §13, §15 and §16 with Spec 9 §2 (acca44e); §2, §3, §7, §10,
