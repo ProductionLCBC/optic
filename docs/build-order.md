@@ -49,13 +49,14 @@ Adam's tries of 2026-11-30 asked for Areas 20 to 27; he asked for 28 and 29 on 2
 
 ## Timecode — before v1.5
 
-Adam asked for timecode next on 2026-12-22, and accepted Spec 12 on 2026-12-23. Area 30 is the first version: a video or a sound file that follows incoming timecode. Areas 31 and 32 each get a page of their own before their session; Spec 12 §12 keeps what he has said about them. Order: 30, 31, 32.
+Adam asked for timecode next on 2026-12-22, and accepted Spec 12 on 2026-12-23. Area 30 is the first version: a video or a sound file that follows incoming timecode, from MTC. Reading LTC became Area 34 on his answer of 2026-12-24, since macOS's orange dot showed on both his screens while an app listens to an audio input: it starts with his restart into Recovery, whenever he has the time. Areas 31 and 32 each get a page of their own before their session; Spec 12 §12 keeps what he has said about them. Order: 30, 31, 32, with 34 at any point after 30.
 
 | # | Area | Spec | Status |
 | --- | --- | --- | --- |
-| 30 | Timecode in, and files that follow it: LTC through a reader app of its own, following per file, song starts, the readout and Settings, then MTC | `specs/12-timecode.md` | in progress |
+| 30 | Timecode in, and files that follow it: following per file, song starts, the readout and Settings, and MTC | `specs/12-timecode.md` | in review |
 | 31 | The timecode timeline (edit mode): cues that fire at a time, times typed, grabbed or recorded, the internal clock | `specs/12-timecode.md` §12 | spec needed |
 | 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | spec needed |
+| 34 | LTC in: the timecode reader, an app of its own that listens to an audio input | `specs/12-timecode.md` §3, §8 and §9 | not started |
 
 ## Optimize on import and audio sets — beside Area 30
 
@@ -847,6 +848,40 @@ window on his screens, runs only on his word, with BlackHole (muted on his Mac: 
 unmuting it, and put it back). The tests' code is in the main checkout's untracked
 .build/timecode-scratch/: src/ltc.swift writes and reads LTC, dev/level opens and restores
 BlackHole. Nothing in engine/ or core/ runs unattended.
+```
+
+**Area 34 — LTC in** (branch `area/ltc`)
+
+```
+Area: 34, LTC in: the timecode reader. Spec: docs/specs/12-timecode.md §3 (The reader,
+macOS's answer, LTC and when it counts), §6 (the timecode request), §7 (Settings ▸
+Timecode), §8 (the orange dot, and when something fails) and §9, with
+docs/decisions/0009-timecode-reader-app.md and Spec 10 §3 (askTimecode). Starts after Area
+30 is merged, when Adam has time to restart his Mac into Recovery: the restart ends every
+running session. On main: following, song starts, the app and MTC; the TimecodeSource seam
+(engine/OEngine/Seams/TimecodeSource.swift), its lock-free mailbox and TimecodeTracker, the
+one rule for what counts, tested at LTC's pace; EngineProcess's timecodeSources, which
+answers nil for LTC; ApiHub.askTimecode, which answers conflict until something sets it;
+and Settings' LTC and Microphone rows, built and drawn, switched off by
+TimecodeSettingsPage.readsLTC. First, on Adam's word and with his restart, the orange dot:
+Apple's setting (support.apple.com/en-us/118449) allowed from Recovery and turned on, then
+dot.sh again on both screens, and on an SDI output with the card connected. Results go into
+Spec 12 §8 before any code. If the dot can't be hidden over the engine's windows, stop and
+say so. Then: the LTC decoder as plain Swift with no import at all, its own target, so its
+tests run on Linux too; Timecode Reader.app, which depends on nothing else in the
+repository, asks first, opens one channel of the named input, sends each frame to the
+engine's socket and ends when the connection closes; the timecode request, taken only from
+the reader's own process id; a keeper on AppReopener's pattern that copies the reader out
+of the bundle by its version, opens it once the audio outputs are open and again when it
+ends; askTimecode wired to tccutil and the keeper; scripts/embed-engine.sh and both CIs
+building, signing and checking it; readsLTC on. One test fails when the reader's code
+changes and its version doesn't go up, another if Project O.app ever declares microphone
+use. Stop for review with a Release build and an LTC player. Tests first (§11). Tests open
+no audio device; anything that does runs only on his word, with BlackHole (muted on his
+Mac: ask before unmuting it, and put it back). The first tests' code is in the main
+checkout's untracked .build/timecode-scratch/: src/ltc.swift writes and reads LTC, e/ has
+the reader that asks first, dot.sh and results.md. Nothing in engine/ or core/ runs
+unattended.
 ```
 
 **Area 33 — Optimize on import, and audio sets** (branch `area/optimize`)
