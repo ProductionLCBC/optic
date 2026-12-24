@@ -48,7 +48,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 30 | Timecode in, and files that follow it: LTC through a reader app of its own, following per file, song starts, the readout and Settings, then MTC | `specs/12-timecode.md` | in progress | Started on 2026-12-23 on `area/timecode`, its plan approved, beside Area 33. Four stages, stopping for his review after the second and the third; stage 1 starts with three tests at the Mac that need his clicks. |
 | 31 | The timecode timeline (edit mode): cues that fire at a time, times typed, grabbed or recorded, the internal clock | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
 | 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
-| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | in progress | Started on 2026-12-23 on `area/optimize`, its plan approved, beside Area 30. Four stages, each stopping for his review; stage 1, the rules in `core/`, is being built. |
+| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | in progress | Started on 2026-12-23 on `area/optimize`, its plan approved, beside Area 30. Four stages, each stopping for his review. Stage 1, the rules in `core/`, waits for it (ba02edb); stage 2, the engine converting, needs one of his iPhone clips. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, matching loudness, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02; Optimize on import became Area 33, and matching loudness a row, on 2026-12-23. |
 | v2 | Slide designer, Art-Net timecode and the playlist timeline, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
@@ -57,8 +57,16 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 **Area 33, optimize on import and audio sets, is live** on `area/optimize`, in the worktree
 `.claude/worktrees/area-optimize`, its plan approved on 2026-12-23. It has four stages, each
 stopping for Adam's review: the rules in `core/`, the engine converting, the engine's audio
-sets, and the app. Stage 1 is being built; none of it is on `main`. His answers to the plan
-correct Spec 13 §5, §7, §8, §9 and §12 and Spec 10 §3 and §7, on the branch before any code.
+sets, and the app. **It stopped after stage 1 on 2026-12-23 (ba02edb), for his review**; none
+of it is on `main`. His answers to the plan corrected Spec 13 §5, §7, §8, §9 and §12, Spec 10
+§3 and §7 and Spec 8 §3 on the branch before any code (05bf1b9). Built since, as rules with
+no engine behind them yet: why a video is converted, from what its file says; what an import
+does with an original it has seen before; the one step Optimize ends in; the four new
+commands; audio sets made, edited, deleted, undone and restored; a set's timeline, sample by
+sample; and `skip` and `back`. The engine refuses the new commands until stage 2, and the
+command browser has no forms for them until stage 4. `scripts/ci-local.sh` and the branch's
+hosted Linux job are green. Its readings wait for his word (Spec interpretations, G-247 to
+G-259). Stage 2 starts with the files no test has tried, one of his own iPhone clips first.
 
 **Area 30, timecode in and files that follow it, runs beside it** on Adam's word of the same
 day, on `area/timecode`, in the worktree `.claude/worktrees/area-timecode`, its plan approved
@@ -414,7 +422,9 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-None. The media fixes' brief (the final message of their session, 2026-12-23) was answered
+None. Area 33's stop after stage 1 waits for his review (Now): its thirteen readings (G-247 to
+G-259, recommended as built), and the path to one of his iPhone clips, portrait and HDR, which
+is read where it is and never copied into the repository. The media fixes' brief (the final message of their session, 2026-12-23) was answered
 "Approved.": approved as built, with the recommended answer to each of the six readings,
 which follow under Spec interpretations, and no soak before the merge; merged (cc95d37).
 
@@ -811,8 +821,10 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
+Area 33's stage 1 (2026-12-23, `area/optimize`) made thirteen, which wait for Adam's word: the
+first rows below, numbered G-247 to G-259 here only.
 The media fixes' (2026-12-23, `fix/media-starts`) were answered with their `approved` the same
-day, as built, with the brief's recommended answers: the first rows below, numbered G-241 to
+day, as built, with the brief's recommended answers: the rows after them, numbered G-241 to
 G-246 here only.
 The docs session of 2026-12-23 left none: Spec 12's choices were answered before it was
 committed and are in its §13. Area 21's were answered with its `approved` on 2026-12-22, as built, with the brief's
@@ -878,6 +890,19 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 13 §5, step 1 (G-247) | What a read-only campus does with an original whose converted item is a library item that was deleted or is missing | Refused with `readOnlyLibrary`, as the file of any deleted or missing library item is (Spec 8 §3) (Area 33, stage 1, 2026-12-23) | Convert it again into the machine's own folder, for that campus alone |
+| Spec 13 §5, step 1 (G-248) | The old file Optimize kept is dropped again after its converted item was deleted | The old item, still in the library, takes its place back in the cues; nothing is copied or converted (Area 33, stage 1, 2026-12-23) | Convert it again, as a file that had left the library is |
+| Spec 13 §5 (G-249) | A second import asks for the original while the first is converting it | It doesn't wait. The conversion then ends `known` on that item and keeps nothing (Area 33, stage 1, 2026-12-23) | Both stay, and the original's id leads to the converted one |
+| Spec 13 §7 (G-250) | The reason an Optimize ends with when its item was deleted or replaced meanwhile | `changed`, with the log saying which (Area 33, stage 1, 2026-12-23) | A reason of its own |
+| Spec 13 §9, As an edit (G-251) | What `edit media create` takes beside a name and songs, and where a new set sits in the pool's folders | Its crossfade, folder and defaults too, so a new set saves as one edit; with no folder named, the import folder (Area 33, stage 1, 2026-12-23) | A name and songs alone, the rest in edits after it; or the folder its songs are in |
+| Spec 13 §9, Editing one (G-252) | A list that holds a song since gone from the library, or replaced by something that isn't sound | It may stay in the list, so the rest can be put in another order; only a song being added is checked (Area 33, stage 1, 2026-12-23) | Save refused until the song is taken out |
+| Spec 13 §9, Deleting one (G-253) | `media replace` puts an item only this machine has in place of a song in a library set | The set keeps naming the old song, which leads to the new one here; other campuses go on as they were (Area 33, stage 1, 2026-12-23) | The set rewritten to name a song the other campuses don't have |
+| Spec 13 §9, As an edit (G-254) | Undoing the making of a set that is on a channel | Refused with `onAir`, as deleting anything on air is (Spec 5 §6) (Area 33, stage 1, 2026-12-23) | The set goes, and the channel shows it missing |
+| Spec 13 §9, `skip` and `back` (G-255) | What they do on a set that is missing | Nothing (`noop`) (Area 33, stage 1, 2026-12-23) | A stopped one left paused, with nothing to play |
+| Spec 13 §9, How it plays (G-256) | A song whose length isn't known, or whose In is at or past its end | Left out as a missing song is, and counted with them (Area 33, stage 1, 2026-12-23) | Kept in the list as a song of no length |
+| Spec 13 §8, the `media` query (G-257) | What `needs`, `soundEndMs` and `pictureEndMs` say of a video this Mac hasn't read yet, and what `uses` counts | Null until the walk has read it; `uses` counts the sets that name a song, a deleted set not among them (Area 33, stage 1, 2026-12-23) | An empty list, which would say it plays right |
+| Spec 9 §6, a snapshot's sets (G-258) | Undoing a snapshot restore that brought back a set the library no longer had | The set stays, as "one made since stays" has it; delete it if it isn't wanted (Area 33, stage 1, 2026-12-23) | The undo takes it away again |
+| Spec 13 §2, `heavy` (G-259) | How 100 MB is counted | 100,000,000 bytes, as the Finder counts (Area 33, stage 1, 2026-12-23) | 104,857,600 bytes |
 | Spec 4 §6, Decoder count (G-241) | Whether the next cue's clip, open and waiting, counts against its channel's decoder cap | It counts and gives way first: at a cap of two none waits while two clips dissolve, and it opens as the dissolve ends; a cue fired before then opens its clip as it fires, as before. A seek's reader isn't counted, as approved 2026-11-30, so the clip stays through one (the media fixes, approved as built 2026-12-23) | Outside the cap: open during a dissolve too, a third decoder and about 115 MB more on a 4K channel, twice that at 10 bits |
 | Spec 4 §12, memory pressure (G-242) | Whether a waiting clip is let go when macOS runs short of memory | Kept: §12 has pressure shrink the text and thumbnail caches and never touch decoder pools, and the cue needs the clip moments later (the media fixes, approved as built 2026-12-23) | Let go at a warning and opened again after, a cue fired meanwhile starting late |
 | Spec 4 §6, "the media of the next cue" (G-243) | Which media are opened ahead | Videos, as the plan he approved has it; a still and a sound open as the cue fires, a sound in 4 to 8 ms on his files (the media fixes, approved as built 2026-12-23) | Stills too, about 71 MB for each 4K still waiting |
