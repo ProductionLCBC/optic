@@ -26,7 +26,8 @@ final class CueCellDrawingTests: XCTestCase {
         }
         let verse = try rig.cell("Verse 1")
         XCTAssertTrue(verse.accept(.files(["/x/a.mov", "/x/b.mov"])))
-        XCTAssertEqual(verse.subviews.map { String(describing: type(of: $0)) }, ["DropNoteView"], "the drop's word is a view of its own, made when it has one")
+        XCTAssertEqual(verse.subviews.map { String(describing: type(of: $0)) }, ["DropNoteView", "PressHold"],
+                       "the drop's word is a view of its own, made when it has one, with what lets go by a press as its buttons change")
         XCTAssertEqual(verse.dropNote.text, "Drop several files, or a folder, on the pool.")
         rig.clock.advance(by: 5.1)
         XCTAssertEqual(verse.dropNote.text, "", "and goes after a few seconds")

@@ -238,8 +238,8 @@ extension ShowModel {
         if let cannot = cannotEdit(media: id) ?? Menus.cannotJoin(song: song, set: set, among: SongLookup(store.media)) { return say(.notSent(cannot), at: .pool) }
         // A second song before the pool has been read again goes after the first, not in its place.
         let tracks = (tracksSent[id] ?? set.entry.tracks ?? []) + [song]
-        tracksSent[id] = tracks
         guard store.cannotSend == nil, let transmit, let request = Edits.media(id, path: "tracks", value: .array(tracks.map(JSONValue.string))).request else { return }
+        tracksSent[id] = tracks
         transmit(request) { [weak self] reply in
             guard let self, let outcome = reply?.outcome, outcome.kind == .rejected else { return }
             self.tracksSent[id] = nil
