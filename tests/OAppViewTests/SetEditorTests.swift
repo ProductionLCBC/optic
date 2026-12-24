@@ -264,6 +264,28 @@ final class SetEditorTests: XCTestCase {
         XCTAssertEqual(rig.commands.last, ["media optimize \(dawn)"])
     }
 
+    // MARK: - The command browser's forms (Spec 11 §4, with Area 33's)
+
+    /// Drawn for a look: every row starts and ends at the column's edges, in a longer language too.
+    func test_theBrowsersNewFormsDraw() throws {
+        for (suffix, transform) in [("", nil), ("-longer", Pseudolanguage.longer)] as [(String, ((String) -> String)?)] {
+            Strings.transform = transform
+            defer { Strings.transform = nil }
+            let rig = try Self.rig()
+            let kinds: [(CommandLeaf.Kind, String?, String)] = [(.track, nil, "track"), (.mediaImport, nil, "import"), (.mediaOriginal, nil, "original"), (.mediaOptimize, nil, "optimize"),
+                                                                (.object(.audioSets), "tracks", "set-songs"), (.object(.audioSets), "crossfadeMs", "set-crossfade")]
+            for (kind, field, name) in kinds {
+                let (panel, browser) = CommandBrowser.panel(model: rig.model, scope: .macro(99), action: "Add") { _ in }
+                panel.finish()
+                XCTAssertTrue(browser.select(kind, field: field), name)
+                panel.layoutSubtreeIfNeeded()
+                let cut = Audit.all(NSTextField.self, in: browser).filter { $0.superview !== browser.outline && !$0.isDescendant(of: browser.outline) && Audit.isCutOff($0) && !$0.isEditable }
+                XCTAssertEqual(cut.map(\.stringValue).filter { !$0.contains("sha256") && !$0.contains("set:") }, [], name + suffix)
+                try Shots.alone(panel, "33-form-" + name + suffix)
+            }
+        }
+    }
+
     // MARK: - Every language, and pictures
 
     func test_thePanelHoldsALongerLanguageAndDraws() throws {

@@ -2905,6 +2905,18 @@
         }
       }
     },
+    "edit.browser.badJob" : {
+      "comment" : "The command browser: what was typed as a media job's id isn't one.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A job is j- and eight letters and digits, not %@"
+          }
+        }
+      }
+    },
     "edit.browser.badNumber" : {
       "comment" : "Under the command browser's form. %@ is what was typed.",
       "extractionState" : "manual",
@@ -3313,6 +3325,18 @@
         }
       }
     },
+    "edit.browser.everyFile" : {
+      "comment" : "The placeholder of the file field: with nothing typed, every file of the job.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "every file"
+          }
+        }
+      }
+    },
     "edit.browser.field" : {
       "comment" : "A field of the command browser: a text write's named field, or the part of an object an edit sets.",
       "extractionState" : "manual",
@@ -3333,6 +3357,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Name"
+          }
+        }
+      }
+    },
+    "edit.browser.file" : {
+      "comment" : "A field of the command browser: one file of a folder's import.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File"
           }
         }
       }
@@ -3505,6 +3541,54 @@
         }
       }
     },
+    "edit.browser.importAs" : {
+      "comment" : "A field of the command browser: how media import takes the file or folder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring it in"
+          }
+        }
+      }
+    },
+    "edit.browser.importAs.converted" : {
+      "comment" : "How media import takes a file: converted when it wouldn't play right.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converted where needed"
+          }
+        }
+      }
+    },
+    "edit.browser.importAs.original" : {
+      "comment" : "How media import takes a file: `original`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As it is"
+          }
+        }
+      }
+    },
+    "edit.browser.importAs.set" : {
+      "comment" : "How media import takes a folder of songs: `set`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As one audio set"
+          }
+        }
+      }
+    },
     "edit.browser.in" : {
       "comment" : "A field of the command browser: a media write's in-point.",
       "extractionState" : "manual",
@@ -3573,6 +3657,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Item’s Default"
+          }
+        }
+      }
+    },
+    "edit.browser.job" : {
+      "comment" : "A field of the command browser: a media job's id, as the import's result names it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Job"
           }
         }
       }
@@ -3757,6 +3853,18 @@
         }
       }
     },
+    "edit.browser.mediaCancel" : {
+      "comment" : "The command browser: `media cancel JOB [\"FILE\"]`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel a Conversion…"
+          }
+        }
+      }
+    },
     "edit.browser.mediaDelete" : {
       "comment" : "The command browser: `media delete ID`.",
       "extractionState" : "manual",
@@ -3777,6 +3885,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Import…"
+          }
+        }
+      }
+    },
+    "edit.browser.mediaOptimize" : {
+      "comment" : "The command browser: `media optimize ID`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optimize…"
+          }
+        }
+      }
+    },
+    "edit.browser.mediaOriginal" : {
+      "comment" : "The command browser: `media original JOB [\"FILE\"]`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the Original…"
           }
         }
       }
@@ -3937,6 +4069,18 @@
         }
       }
     },
+    "edit.browser.noSong" : {
+      "comment" : "A song's picker in the command browser: no more songs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
     "edit.browser.noVersions" : {
       "comment" : "The command browser's restore form for a list with no kept version.",
       "extractionState" : "manual",
@@ -4053,6 +4197,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Audio Outputs"
+          }
+        }
+      }
+    },
+    "edit.browser.object.audioSets" : {
+      "comment" : "The command browser: the edits of an audio set.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio Sets"
           }
         }
       }
@@ -4813,6 +4969,18 @@
         }
       }
     },
+    "edit.browser.song" : {
+      "comment" : "A field of the command browser: a song of an audio set, by its place.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Song %lld"
+          }
+        }
+      }
+    },
     "edit.browser.starts" : {
       "comment" : "A field of the command browser: how long before the media's end its clear starts.",
       "extractionState" : "manual",
@@ -4946,13 +5114,13 @@
       }
     },
     "edit.browser.track" : {
-      "comment" : "The command browser: `channel N skip` and `back`, which a later version brings.",
+      "comment" : "The command browser: `channel N skip` and `back`, on an audio set.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skip or Back…"
+            "value" : "Next or Previous Song…"
           }
         }
       }
@@ -8089,6 +8257,18 @@
         }
       }
     },
+    "edit.field.crossfadeMs" : {
+      "comment" : "A part of an audio set an edit sets, as the command browser's field menu shows it; its path shows beside it: `crossfadeMs`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crossfade"
+          }
+        }
+      }
+    },
     "edit.field.decoderCap" : {
       "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `decoderCap`.",
       "extractionState" : "manual",
@@ -8605,6 +8785,18 @@
         }
       }
     },
+    "edit.field.name" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it; its path shows beside it: `name`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        }
+      }
+    },
     "edit.field.network" : {
       "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `network`.",
       "extractionState" : "manual",
@@ -8697,6 +8889,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Operator lock"
+          }
+        }
+      }
+    },
+    "edit.field.optimizeOnImport" : {
+      "comment" : "A part of the machine's settings, as the command browser's field menu shows it; its path shows beside it: `optimizeOnImport`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optimize on import"
           }
         }
       }
@@ -9105,6 +9309,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tracking"
+          }
+        }
+      }
+    },
+    "edit.field.tracks" : {
+      "comment" : "A part of an audio set an edit sets, as the command browser's field menu shows it; its path shows beside it: `tracks`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Songs"
           }
         }
       }

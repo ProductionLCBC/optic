@@ -16,7 +16,7 @@ final class CommandCoverageTests: XCTestCase {
     // MARK: - Commands
 
     /// G-185, Adam's answer 3 — "everything, with the later ones marked": a macro's browser builds every command but
-    /// the marked ones (freeze, track, build, Jump in History) and media undelete and unreplace, which a person reaches
+    /// the marked ones (freeze, build, Jump in History) and media undelete and unreplace, which a person reaches
     /// through the pool's own Undo.
     func test_everyCommandHasALeafInAMacrosBrowserWhoseFormBuildsIt() throws {
         let context = try BrowserFixture.context()
@@ -36,9 +36,7 @@ final class CommandCoverageTests: XCTestCase {
         }
         let bare: Set<String> = ["next", "previous", "cue", "undo", "redo", "macro"]
         XCTAssertEqual(Command.knownNames.subtracting(bare).subtracting(built),
-                       ["channel.freeze", "channel.track", "channel.build", "history.jump", "media.undelete", "media.unreplace",
-                        // Area 33, stage 4 — Spec 11 §4's forms for converting and for sets.
-                        "media.optimize", "media.original", "media.cancel"])
+                       ["channel.freeze", "channel.build", "history.jump", "media.undelete", "media.unreplace"])
         XCTAssertEqual(built.subtracting(Command.knownNames), [], "nothing the vocabulary doesn't know")
     }
 
