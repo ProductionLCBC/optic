@@ -33,6 +33,7 @@ public enum EditWording {
         case .removeItem: return Strings.text(.menuRemoveFromPlaylist)
         case .addHeaderAbove: return Strings.text(.menuAddHeaderAbove)
         case .showInLibrary: return Strings.text(.menuShowInLibrary)
+        case .timecodeStart: return Strings.text(.menuTimecodeStart)
         case .addToPlaylistMenu: return Strings.text(.menuAddToPlaylist)
         case .addToPlaylist: return entry.name
         case .duplicateList: return Strings.text(.menuDuplicate)

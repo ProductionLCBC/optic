@@ -40,6 +40,8 @@ public struct PlaylistRow: Equatable, Sendable {
     public var isMissing = false
     /// "a local item with its "local" tag (Spec 7 §3)".
     public var isLocal = false
+    /// Spec 12 §7 — "A playlist item whose song uses timecode shows its start, dim, at its row's right."
+    public var start: String?
     /// Why Make Live is disabled, for a playlist row (Spec 10 §6).
     public var refusal: FireRefusal?
 }
@@ -63,7 +65,8 @@ public enum PlaylistTree {
     }
 
     /// The tree's rows, top to bottom: each playlist, and under an expanded one its items.
-    public static func rows(catalog: Catalog, live: LiveStatus, expanded: Set<String>, shown: GridContext?, showArchived: Bool) -> [PlaylistRow] {
+    public static func rows(catalog: Catalog, live: LiveStatus, expanded: Set<String>, shown: GridContext?, showArchived: Bool,
+                            starts: [String: [String: SongStart]] = [:]) -> [PlaylistRow] {
         var rows: [PlaylistRow] = []
         for entry in ordered(catalog.playlists, showArchived: showArchived) {
             let playlist = entry.playlist
@@ -90,6 +93,7 @@ public enum PlaylistTree {
                     row.isLive = isLive && live.item == itemUuid
                     row.isMissing = summary == nil
                     if case .local = item.kind { row.isLocal = true }
+                    if let song = starts[uuid]?[itemUuid], song.uses { row.start = song.start?.tc }
                     rows.append(row)
                 }
             }

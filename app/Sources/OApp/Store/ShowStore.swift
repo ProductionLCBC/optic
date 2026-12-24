@@ -15,6 +15,8 @@ public enum StoreChange: Hashable, Sendable {
     case timers
     /// Spec 12 §6 — this Mac's timecode.
     case timecode
+    /// Spec 12 §7 — where an open playlist's songs start in timecode.
+    case songStarts
     case history
     case saving
     case engine
@@ -100,6 +102,8 @@ public final class ShowStore {
     /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — the changes-only thumbnails' files, kept apart from the full
     /// ones, which edit mode shows whatever the grid does.
     public private(set) var changesThumbnails: [String: [String: String]] = [:]
+    /// Spec 12 §7 — by playlist, then by item: where each of its songs starts, for the playlists the tree shows open.
+    public private(set) var songStarts: [String: [String: SongStart]] = [:]
     /// What couldn't be read, newest last, for the log; never shown as a failure of the show.
     public private(set) var issues: [String] = []
     /// Spec 10 §9 as corrected 2026-12-08 (Area 28) — the command log's lines, "whether the bar is on or not".
@@ -424,6 +428,19 @@ public final class ShowStore {
         guard let document = ListDocument(answer: answer) else { return note("a list couldn't be read") }
         lists[document.uuid] = document
         changed([.lists])
+    }
+
+    /// Spec 10 §3, `timecodeStarts` — where an open playlist's songs start in timecode, by item.
+    public func apply(starts answer: [String: JSONValue], playlist uuid: String) {
+        let read = SongStart.all(answer: answer)
+        guard songStarts[uuid] != read else { return }
+        songStarts[uuid] = read
+        changed([.songStarts])
+    }
+
+    /// The playlist is closed, or gone: its songs' starts needn't be held.
+    public func drop(startsOf uuid: String) {
+        songStarts[uuid] = nil
     }
 
     /// The app no longer shows this list, so it needn't be held.

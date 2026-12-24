@@ -19033,6 +19033,18 @@
         }
       }
     },
+    "menu.timecodeStart" : {
+      "comment" : "A playlist item's and a list's menu: sets where the song starts in timecode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timecode Start…"
+          }
+        }
+      }
+    },
     "menu.trigger" : {
       "comment" : "A cue's menu: a submenu of how the cue is fired.",
       "extractionState" : "manual",
@@ -24993,6 +25005,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Timecode, %@"
+          }
+        }
+      }
+    },
+    "timecode.start.heading" : {
+      "comment" : "The heading of the form that sets where a song starts in timecode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timecode Start"
+          }
+        }
+      }
+    },
+    "timecode.start.hour" : {
+      "comment" : "The start form's placeholder: the hour the song's place in the playlist gives it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hour %lld, by its place"
+          }
+        }
+      }
+    },
+    "timecode.start.place" : {
+      "comment" : "The start form's placeholder for a list in the Library.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By its place in a playlist"
+          }
+        }
+      }
+    },
+    "timecode.start.songs" : {
+      "comment" : "The start form's placeholder: the timecode the song's list is set to start at.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, the song’s own"
+          }
+        }
+      }
+    },
+    "timecode.start.without.hour" : {
+      "comment" : "Under a typed start: the hour the song's place would give it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without it: hour %lld, by its place"
+          }
+        }
+      }
+    },
+    "timecode.start.without.place" : {
+      "comment" : "Under a list's typed start: where it would start without it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without it: by its place in a playlist"
+          }
+        }
+      }
+    },
+    "timecode.start.without.songs" : {
+      "comment" : "Under a typed start: the song's own start, which would count without it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without it: %@, the song’s own"
+          }
+        }
+      }
+    },
+    "timecode.start.wrong" : {
+      "comment" : "Under a typed start that can't be read as a timecode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write it as 03:00:00:00"
           }
         }
       }

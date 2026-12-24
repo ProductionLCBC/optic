@@ -522,8 +522,7 @@ final class MediaInspectorView: Surface {
 
     /// Spec 12 §4 — a timecode typed holds the rate "being read when it was typed".
     private func typeTimecode(_ field: NSTextField) -> InOutInspector.Refusal? {
-        let typed = field.stringValue, status = model.store.timecode
-        let coming = status.on && status.state == .running ? status.rate : nil
+        let typed = field.stringValue, coming = model.timecodeRateComingIn
         return session.change { inspector in
             inspector.comingIn = coming
             return field === followField ? inspector.type(follow: typed) : inspector.type(runOn: typed)

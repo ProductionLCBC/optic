@@ -104,6 +104,7 @@ final class BenchEngine {
         session.changesOnly = model.settings.showsChangesOnly
         model.showsChangesOnly = { [weak session] on in session?.changesOnly = on }
         model.hold = { [weak session] lists in session?.hold(lists: lists) }
+        model.holdStarts = { [weak session] playlists in session?.hold(startsOf: playlists) }
         model.note = { [weak session] fields, text in session?.send(.note(fields, text: text)) }
         mach?.connect(name: hello.mach)
         session.start()

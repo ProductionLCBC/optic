@@ -33,6 +33,8 @@ public final class EngineSession {
     private var askAgain: Set<String> = []
     /// The lists the app wants held whole, by uuid.
     private var held: Set<String> = []
+    /// Spec 12 §7 — the playlists the tree shows open, whose songs' starts the app shows.
+    private var started: Set<String> = []
     private var momentToken: Int?
 
     /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — while the grid shows changes-only pictures, "The grid asks
@@ -132,8 +134,8 @@ public final class EngineSession {
     // MARK: - Queries the store is fed from
 
     /// Asks one of the queries whose answer the store keeps: `state`,
-    /// `catalog`, `media`, or `list` and `thumbnails` for a list by its
-    /// uuid. While the same question is in flight, a second asking waits and
+    /// `catalog`, `media`, `list` and `thumbnails` for a list by its uuid,
+    /// or `timecodeStarts` for a playlist by its own. While the same question is in flight, a second asking waits and
     /// is asked once when the first answers.
     private func ask(_ what: String, list uuid: String? = nil, local: Bool = false, changes: Bool = false) {
         let key = (uuid.map { "\(what) \($0)" } ?? what) + (changes ? " changes" : "")
@@ -143,7 +145,7 @@ public final class EngineSession {
         }
         asking.insert(key)
         var fields: [String: JSONValue] = [:]
-        if let uuid { fields[local ? "local" : "listUuid"] = .string(uuid) }
+        if let uuid { fields[what == "timecodeStarts" ? "playlist" : local ? "local" : "listUuid"] = .string(uuid) }
         if changes { fields["changes"] = .bool(true) }
         send(.query(what, fields)) { [weak self] reply in
             guard let self else { return }
@@ -155,6 +157,7 @@ public final class EngineSession {
                 case "media": self.store.apply(media: answer)
                 case "list": self.store.apply(list: answer)
                 case "thumbnails": if let uuid { self.store.apply(thumbnails: answer, list: uuid) }
+                case "timecodeStarts": if let uuid, self.started.contains(uuid) { self.store.apply(starts: answer, playlist: uuid) }
                 default: break
                 }
             } else if what == "list", let uuid, reply != nil {
@@ -188,6 +191,16 @@ public final class EngineSession {
         for uuid in added.sorted() { askList(uuid) }
     }
 
+    /// Spec 12 §7 — "A playlist item whose song uses timecode shows its start": asked for each playlist the tree shows
+    /// open, as it opens and after each `library` event, since a song added, a list's edit, a media item's defaults or this
+    /// Mac's first hour can each move every start after it.
+    public func hold(startsOf wanted: Set<String>) {
+        let dropped = started.subtracting(wanted), added = wanted.subtracting(started)
+        started = wanted
+        for uuid in dropped { store.drop(startsOf: uuid) }
+        for uuid in added.sorted() { ask("timecodeStarts", list: uuid) }
+    }
+
     private func askList(_ uuid: String) {
         let local = store.catalog?.list(uuid: uuid)?.local ?? false
         ask("list", list: uuid, local: local)
@@ -211,6 +224,7 @@ public final class EngineSession {
     /// drawing every cue, so nothing that redraws them is missed.
     private func libraryChanged(_ event: LibraryChangeEvent) {
         ask("catalog")
+        for uuid in started.sorted() { ask("timecodeStarts", list: uuid) }
         var lists: Set<String> = []
         var media = event.cause == "media"
         var drawn: Set<String> = []

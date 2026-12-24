@@ -169,6 +169,8 @@ public struct MenuEntry: Equatable, Sendable {
         case makeLive, renamePlaylist, dateAndTime, duplicatePlaylist, archiveCopy, archive, restoreFromArchive, deletePlaylist
         // An item (§5)
         case removeItem, addHeaderAbove, renameHeader, showInLibrary
+        // A song's start in timecode, in an item's menu and in a list's (Spec 12 §7)
+        case timecodeStart
         // A list in the library (§5)
         case addToPlaylistMenu, addToPlaylist(String), renameList, duplicateList, openInTextEditor, restoreVersion, deleteList, newListHere
         // A folder (§5)
@@ -237,12 +239,16 @@ public enum Menus {
     }
 
     /// "An item's menu: Remove from Playlist ...; Add Header Above ...;
-    /// Rename, for a header ...; Show in Library, for a linked item."
-    public static func item(_ item: PlaylistItem, in entry: CatalogPlaylist, cannotEdit: Unavailable?) -> [MenuEntry] {
+    /// Rename, for a header ...; Timecode Start… and Show in Library, for a
+    /// linked item", and Timecode Start… for a local one, which carries a
+    /// start as a linked one does (Spec 1 §3). `isMissing` is an item whose
+    /// list is gone: it has no song to start and nothing to show.
+    public static func item(_ item: PlaylistItem, in entry: CatalogPlaylist, cannotEdit: Unavailable?, isMissing: Bool = false) -> [MenuEntry] {
         let edit = reason(cannotEdit) ?? (entry.playlist.archived ? .archived : nil)
         var entries = [MenuEntry(.removeItem, reason: edit), MenuEntry(.addHeaderAbove, reason: edit)]
         if case .header = item.kind { entries.append(MenuEntry(.renameHeader, reason: edit)) }
-        if case .linked = item.kind { entries += [.separator, MenuEntry(.showInLibrary)] }
+        else { entries += [.separator, MenuEntry(.timecodeStart, reason: edit ?? (isMissing ? .missing : nil))] }
+        if case .linked = item.kind, !isMissing { entries.append(MenuEntry(.showInLibrary)) }
         return entries
     }
 
@@ -253,8 +259,8 @@ public enum Menus {
     }
 
     /// "A list's menu: Add to Playlist ▸ ...; Rename ...; Duplicate ...;
-    /// Open in Text Editor ...; Restore a Version… ...; Delete… ...; New
-    /// List Here."
+    /// Open in Text Editor ...; Timecode Start… ...; Restore a Version… ...;
+    /// Delete… ...; New List Here."
     /// `cannotOpenEdit` is why edit mode can't open (the lock): Open in Text Editor
     /// stays enabled for a list that opens read-only, which says why on the page.
     public static func list(_ list: ListSummary, playlists: [CatalogPlaylist], cannotEditMasters: Unavailable?, cannotEditMachine: Unavailable?,
@@ -268,7 +274,7 @@ public enum Menus {
         add.isEnabled = !open.isEmpty
         return [add, .separator,
                 MenuEntry(.renameList, reason: edit), MenuEntry(.duplicateList, reason: edit), MenuEntry(.openInTextEditor, reason: reason(cannotOpenEdit)),
-                MenuEntry(.restoreVersion, reason: edit), .separator, MenuEntry(.deleteList, reason: edit), .separator,
+                MenuEntry(.timecodeStart, reason: edit), MenuEntry(.restoreVersion, reason: edit), .separator, MenuEntry(.deleteList, reason: edit), .separator,
                 MenuEntry(.newListHere, reason: reason(cannotEditMasters))]
     }
 

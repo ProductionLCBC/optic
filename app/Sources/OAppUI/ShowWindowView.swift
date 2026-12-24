@@ -357,6 +357,10 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         panel.room = (window?.screen ?? NSScreen.main).map { $0.visibleFrame.height - 32 }
         panel.finish()
         panel.onClose = { [weak self] in self?.closePrompt() }
+        panel.onResize = { [weak self, weak panel] size in
+            guard let self, let panel, self.prompt === panel else { return }
+            self.promptPopover?.contentSize = size
+        }
         prompt = panel
         promptAnchor = anchor
         popUp(panel, at: anchor, rect: rect, focus: panel.firstField)

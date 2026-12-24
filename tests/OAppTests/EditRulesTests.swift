@@ -75,15 +75,21 @@ final class MenusTests: XCTestCase {
         let linked = sunday.playlist.items[1]
         let local = sunday.playlist.items[2]
         XCTAssertEqual(kinds(Menus.item(header, in: sunday, cannotEdit: nil)), [.removeItem, .addHeaderAbove, .renameHeader], "Rename, for a header")
-        XCTAssertEqual(kinds(Menus.item(linked, in: sunday, cannotEdit: nil)), [.removeItem, .addHeaderAbove, .showInLibrary], "Show in Library, for a linked item")
-        XCTAssertEqual(kinds(Menus.item(local, in: sunday, cannotEdit: nil)), [.removeItem, .addHeaderAbove])
+        XCTAssertEqual(kinds(Menus.item(linked, in: sunday, cannotEdit: nil)), [.removeItem, .addHeaderAbove, .timecodeStart, .showInLibrary],
+                       "Timecode Start… and Show in Library, for a linked item")
+        XCTAssertEqual(kinds(Menus.item(local, in: sunday, cannotEdit: nil)), [.removeItem, .addHeaderAbove, .timecodeStart])
+        // An item whose list is gone has no song to start, and nothing to show in the library.
+        let gone = Menus.item(linked, in: sunday, cannotEdit: nil, isMissing: true)
+        XCTAssertEqual(kinds(gone), [.removeItem, .addHeaderAbove, .timecodeStart])
+        XCTAssertEqual(try entry(.timecodeStart, in: gone).reason, .missing)
+        XCTAssertEqual(try entry(.timecodeStart, in: Menus.item(linked, in: sunday, cannotEdit: .locked)).reason, .unavailable(.locked))
     }
 
     func test_aListsMenuAndAListWhoseNumberAnotherShares() throws {
         let catalog = try Recorded.catalog()
         let list = try XCTUnwrap(catalog.list(uuid: Recorded.list42))
         let menu = Menus.list(list, playlists: catalog.playlists, cannotEditMasters: nil, cannotEditMachine: nil)
-        XCTAssertEqual(kinds(menu), [.addToPlaylistMenu, .renameList, .duplicateList, .openInTextEditor, .restoreVersion, .deleteList, .newListHere])
+        XCTAssertEqual(kinds(menu), [.addToPlaylistMenu, .renameList, .duplicateList, .openInTextEditor, .timecodeStart, .restoreVersion, .deleteList, .newListHere])
         // "Add to Playlist ▸ (the playlists ...)": the ones that take an item, in the tree's order; an archived one takes none.
         XCTAssertEqual(try entry(.addToPlaylistMenu, in: menu).children.map(\.name), ["Sunday Night", "Sunday"])
         XCTAssertNil(try entry(.openInTextEditor, in: menu).reason, "Area 10's, built")
@@ -94,7 +100,7 @@ final class MenusTests: XCTestCase {
         var twin = list
         twin.named = false
         let shared = Menus.list(twin, playlists: catalog.playlists, cannotEditMasters: nil, cannotEditMachine: nil)
-        for kind in [MenuEntry.Kind.renameList, .duplicateList, .restoreVersion, .deleteList] {
+        for kind in [MenuEntry.Kind.renameList, .duplicateList, .timecodeStart, .restoreVersion, .deleteList] {
             XCTAssertEqual(try entry(kind, in: shared).reason, .renumberToEdit, "\(kind)")
         }
         XCTAssertTrue(try entry(.addToPlaylistMenu, in: shared).isEnabled, "an insert names the list by its uuid")

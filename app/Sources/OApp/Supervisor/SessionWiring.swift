@@ -54,6 +54,9 @@ public final class SessionWiring {
         session.changesOnly = model.settings.showsChangesOnly
         model.showsChangesOnly = { [weak session] on in session?.changesOnly = on }
         model.hold = { [weak session] lists in session?.hold(lists: lists) }
+        // Spec 12 §7 — the open playlists' songs' starts; an engine that comes back is asked for those open already.
+        model.holdStarts = { [weak session] playlists in session?.hold(startsOf: playlists) }
+        session.hold(startsOf: model.expandedPlaylists)
         // Spec 10 §3, "Notes" — the UI-only moments the app notes in the command log.
         model.note = { [weak session] fields, text in session?.send(.note(fields, text: text)) }
         mach.connect(name: session.hello.mach)
