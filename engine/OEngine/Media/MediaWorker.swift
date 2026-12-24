@@ -1025,6 +1025,7 @@ public final class MediaWorker: @unchecked Sendable {
         var removed: [MediaLocation] = []
         for task in tasks {
             waitWhileBlocked()
+            runAhead()
             if task.extract, !writePoster(of: task.source, at: task.poster, inMs: task.inMs, alpha: task.alpha) {
                 failedPosters[task.poster] = (task.source, folders.url(for: task.source).flatMap(LocalFiles.mediaStat))
                 log.warning("media: no poster for \(task.id): its frame at \(task.inMs) ms couldn't be extracted from \(task.source.folder.rawValue) \(task.source.path)")
@@ -1042,6 +1043,7 @@ public final class MediaWorker: @unchecked Sendable {
         var written: [MediaLocation] = []
         for task in pictures {
             waitWhileBlocked()
+            runAhead()
             guard writePoster(of: task.source, at: task.poster, inMs: task.inMs, alpha: task.alpha) else {
                 failedPosters[task.poster] = (task.source, folders.url(for: task.source).flatMap(LocalFiles.mediaStat))
                 log.warning("media: no thumbnail frame for \(task.id): its frame at \(task.inMs) ms couldn't be extracted from \(task.source.folder.rawValue) \(task.source.path)")
@@ -1123,6 +1125,7 @@ public final class MediaWorker: @unchecked Sendable {
         var drew = false
         for task in tasks {
             waitWhileBlocked()
+            runAhead()
             let stat = folders.url(for: task.source).flatMap(LocalFiles.mediaStat)
             if let failed = failedTiles[task.name], failed == stat { continue }
             guard let source = folders.url(for: task.source), let tile = MediaImages.tile(from: source),
