@@ -52,8 +52,8 @@ final class MachineChecksEngineTests: XCTestCase {
             XCTAssertEqual(refusal("edit machine mediaRoot \"\(root)\"")?.reason, .badValue, root)
         }
         XCTAssertEqual(control.machine.settings.mediaRoot, before, "a refused edit changes nothing")
-        XCTAssertNil(refusal("edit machine mediaRoot \"/Users/av/Project O/library/media\""))
-        XCTAssertEqual(control.machine.settings.mediaRoot, "/Users/av/Project O/library/media")
+        XCTAssertNil(refusal("edit machine mediaRoot \"/Users/av/Sunday Show/library/media\""))
+        XCTAssertEqual(control.machine.settings.mediaRoot, "/Users/av/Sunday Show/library/media")
     }
 
     /// Spec 5 §6 as corrected 2026-11-28 — "a DeckLink mode the port doesn't play while the port is present"; with

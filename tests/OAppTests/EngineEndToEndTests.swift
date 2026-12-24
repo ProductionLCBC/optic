@@ -34,10 +34,10 @@ final class EngineEndToEndTests: XCTestCase {
         addTeardownBlock { engine.stop() }
 
         let launcher = FakeLauncher()
-        launcher.running(pid: 4182, path: "/Applications/Project O.app/Contents/Helpers/oengine")
+        launcher.running(pid: 4182, path: "/Applications/Optic.app/Contents/Helpers/oengine")
         let store = ShowStore()
         let supervisor = EngineSupervisor(roots: roots, store: store, launcher: launcher, connector: UnixEngineConnector(), clock: SystemAppClock(),
-                                          settings: .init(executable: URL(fileURLWithPath: "/Applications/Project O.app/Contents/Helpers/oengine")))
+                                          settings: .init(executable: URL(fileURLWithPath: "/Applications/Optic.app/Contents/Helpers/oengine")))
         supervisor.operatorScreen = { "display:37D8832A" }
         supervisor.start()
 

@@ -148,7 +148,7 @@ public final class LanListener: @unchecked Sendable {
         listening = false
         advertised = false
         // A machine with no campus name is still found: under the product's own.
-        server.start(port: port, serviceName: campus.isEmpty ? "Project O" : campus, serviceType: Self.serviceType) { [weak self] event in
+        server.start(port: port, serviceName: campus.isEmpty ? "Optic" : campus, serviceType: Self.serviceType) { [weak self] event in
             guard let self else { return }
             self.queue.async { self.take(event, generation: current) }
         }

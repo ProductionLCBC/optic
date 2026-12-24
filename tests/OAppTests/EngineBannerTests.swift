@@ -41,7 +41,7 @@ final class EngineBannerTests: XCTestCase {
         XCTAssertEqual(EngineBanner.make(for: .noSocket(console: ["a line"])), EngineBanner(text: "The engine hasn’t opened its connection.", tone: .failure, console: ["a line"], offersRestart: true))
         XCTAssertEqual(EngineBanner.make(for: .noHello)?.offersRestart, true)
         let other = EngineBanner.make(for: .wrongAPI(engine: "0.9.0"))
-        XCTAssertEqual(other?.text, "This engine is version 0.9.0 and speaks another version of the API, so Project O can’t drive it.")
+        XCTAssertEqual(other?.text, "This engine is version 0.9.0 and speaks another version of the API, so Optic can’t drive it.")
         XCTAssertEqual(other?.offersRestart, true, "asks to restart it, the same way")
         XCTAssertEqual(EngineBanner.make(for: .firstRunRefused(console: []))?.offersRestart, false, "the setup sheet opens again instead")
     }
@@ -62,7 +62,7 @@ final class EngineBannerTests: XCTestCase {
     func test_anEngineOfAnotherBuildIsSaidInTheBannerWithRestartTheEngine() {
         let another = AnotherBuild(engine: "0.9.0", app: "1.0.0")
         XCTAssertEqual(EngineBanner.make(for: .connected, anotherBuild: another),
-                       EngineBanner(text: "The engine running is version 0.9.0 and this is Project O 1.0.0. Restart it when the screens can go black for a moment.",
+                       EngineBanner(text: "The engine running is version 0.9.0 and this is Optic 1.0.0. Restart it when the screens can go black for a moment.",
                                     tone: .notice, console: [], offersRestart: true))
         XCTAssertNil(EngineBanner.make(for: .connected, anotherBuild: nil), "the same build: no banner")
         XCTAssertEqual(EngineBanner.make(for: .starting, anotherBuild: another)?.text, "Starting the engine…", "while the engine is away the banner says that")
@@ -71,7 +71,7 @@ final class EngineBannerTests: XCTestCase {
 
     func test_quitAsksWithItsThreeButtonsAndCountsWhatIsNotSaved() {
         let plain = QuitQuestion.make(unsaved: 0)
-        XCTAssertEqual(plain.title, "Quit Project O? The outputs will stop.")
+        XCTAssertEqual(plain.title, "Quit Optic? The outputs will stop.")
         XCTAssertNil(plain.detail)
         XCTAssertEqual([plain.quit, plain.keepOutputs, plain.cancel], ["Quit", "Keep outputs running", "Cancel"])
         XCTAssertEqual(QuitQuestion.make(unsaved: 3).detail, "3 changes aren’t saved yet")

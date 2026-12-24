@@ -53,7 +53,7 @@ final class EngineLockTests: XCTestCase {
 
     func test_theLockMakesAMachineRootThatIsNotThereYet() throws {
         // Spec 10 §13 — the engine writes a new install's machine root, so the lock comes before the folder exists.
-        let fresh = root.appendingPathComponent("Project O/machine")
+        let fresh = root.appendingPathComponent("Sunday Show/machine")
         let lock = try EngineLock.acquire(machineRoot: fresh).get()
         defer { lock.release() }
         XCTAssertTrue(FileManager.default.fileExists(atPath: fresh.appendingPathComponent(".engine.lock").path))
@@ -82,9 +82,9 @@ final class EngineLockTests: XCTestCase {
     /// that was there before does.
     func test_withdrawingTakesAwayWhatTakingTheLockMadeAndNothingElse() throws {
         // A machine root two folders deep that isn't there yet.
-        let fresh = root.appendingPathComponent("Project O/machine")
+        let fresh = root.appendingPathComponent("Sunday Show/machine")
         try EngineLock.acquire(machineRoot: fresh).get().withdraw()
-        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Project O").path), "the folders it made are gone")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Sunday Show").path), "the folders it made are gone")
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.path), "the folder that was there stays")
 
         // A folder that was there, with something in it: only the lock file goes.

@@ -152,12 +152,12 @@ final class EngineProcessCrashTests: XCTestCase {
         Thread.detachNewThread {
             defer { named.fulfill() }
             guard case .success(let client) = SocketClient.connect(to: socketPath), client.next()?["type"] == .string("hello") else { return }
-            let id = client.send("app", ["path": .string("/Applications/Project O.app")])
+            let id = client.send("app", ["path": .string("/Applications/Optic.app")])
             _ = client.answer(to: id)
             // The client goes out of scope here: its socket closes with neither `bye` nor `stop`.
         }
         wait(for: [named], timeout: 30)
-        XCTAssertTrue(waitUntil(10) { opened.values == ["/Applications/Project O.app"] }, "\(opened.values)")
+        XCTAssertTrue(waitUntil(10) { opened.values == ["/Applications/Optic.app"] }, "\(opened.values)")
         XCTAssertTrue(waitUntil(10) { process.engine.control.commandLog.lines.contains { $0.note?.event == "appReopened" } }, "with its note")
     }
 

@@ -82,14 +82,14 @@ final class ConversionViewTests: XCTestCase {
         XCTAssertEqual(pool.jobs.map(\.row.name), ["Opener master.mov"])
     }
 
-    /// "Use the Original, disabled where the engine can't play it ("Project O can't play AV1")"; both, under the lock.
+    /// "Use the Original, disabled where the engine can't play it ("Optic can't play AV1")"; both, under the lock.
     func test_aRowsButtonsSayWhyTheyCannot() throws {
         let rig = try Rig()
         say(rig, "j-1", "Lobby.mp4", "waiting", ["for": .array([.string("codec")]), "format": .string("av01 video")])
         let row = try XCTUnwrap(rig.view.pool.jobs.first)
         XCTAssertEqual(row.why.stringValue, "· AV1")
         XCTAssertFalse(row.original.isEnabled)
-        XCTAssertEqual(row.original.reason, "Project O can’t play AV1")
+        XCTAssertEqual(row.original.reason, "Optic can’t play AV1")
         XCTAssertTrue(row.button.isEnabled)
         try rig.lock()
         XCTAssertFalse(row.button.isEnabled)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Project O — the bench machine root (Spec 4 §15, Area 7).
+"""Optic — the bench machine root (Spec 4 §15, Area 7).
 
   python3 -I scripts/bench-machine.py make <dest> [--format 1920x1080p60] [--device decklink:154e100e]
       Copies tests/fixtures/spike/machine/ to <dest> (which must not exist) with

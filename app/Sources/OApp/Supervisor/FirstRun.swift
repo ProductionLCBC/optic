@@ -4,7 +4,7 @@ import Foundation
 import OCore
 
 /// Spec 10 §13, "The roots" — what the first-run sheet asks: "the campus
-/// name and where to keep the library, with `~/Project O/` as the default,
+/// name and where to keep the library, with `~/Optic/` as the default,
 /// `library/` and `machine/` going inside it. The sheet can instead use a
 /// library that is already there, such as one synced from central".
 public struct FirstRunChoice: Equatable, Sendable {
@@ -23,12 +23,12 @@ public struct FirstRunChoice: Equatable, Sendable {
         self.place = place
     }
 
-    /// "with `~/Project O/` as the default".
+    /// "with `~/Optic/` as the default".
     public static func defaultFolder(home: URL) -> URL {
-        home.appendingPathComponent("Project O")
+        home.appendingPathComponent("Optic")
     }
 
-    /// "the machine root goes in `~/Project O/machine/`, unless they pick another place".
+    /// "the machine root goes in `~/Optic/machine/`, unless they pick another place".
     public static func defaultMachineRoot(home: URL) -> URL {
         defaultFolder(home: home).appendingPathComponent("machine")
     }

@@ -656,7 +656,7 @@ final class AppController {
     }
 
     /// "For ten seconds after an output starts covering it, a note above the
-    /// output says "Project O is behind output 2. Press ⌃⌥⌘⎋ to take it off
+    /// output says "Optic is behind output 2. Press ⌃⌥⌘⎋ to take it off
     /// this screen.""
     private func showBehindNote(output: Int) {
         guard let screen = windowController.window.screen else { return }

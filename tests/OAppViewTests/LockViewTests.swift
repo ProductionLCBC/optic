@@ -55,7 +55,7 @@ final class LockViewTests: XCTestCase {
         controller.model.transmit = { request, _ in sent.append(request) }
         try engine(store, locked: false, passcode: true)
         bar.refresh()
-        let item = try XCTUnwrap(bar.entries(of: "Project O").first { $0.keyEquivalent == "l" } as? ClosureMenuItem)
+        let item = try XCTUnwrap(bar.entries(of: "Optic").first { $0.keyEquivalent == "l" } as? ClosureMenuItem)
         XCTAssertEqual(item.title, "Lock Station")
         XCTAssertTrue(item.isEnabled)
         XCTAssertNil(item.toolTip)

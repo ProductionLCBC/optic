@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Project O — test-bench soak run (Spec 4 §13 and §15).
+# Optic — test-bench soak run (Spec 4 §13 and §15).
 #
 # Usage: scripts/soak.sh <scenario.json> [--minutes N] [--library <root>] [--machine <root>] [--blackbox <folder>] [--no-audio]
 #                         [--no-lan] [--screens display:<uuid>,display:<uuid>] [--capture] [--capture-bars]

@@ -717,7 +717,7 @@ public final class MediaImports {
 
     // MARK: - Use the Original and Cancel (Spec 13 §5, §8)
 
-    /// Spec 13 §8 — "Use the Original, disabled where the engine can't play it ("Project O can't play AV1")": why it can't
+    /// Spec 13 §8 — "Use the Original, disabled where the engine can't play it ("Optic can't play AV1")": why it can't
     /// be pressed on this row, or nil. Under the lock the engine refuses it as it does an import.
     public enum CannotUseOriginal: Equatable, Sendable {
         case unavailable(Unavailable)

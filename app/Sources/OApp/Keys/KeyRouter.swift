@@ -152,7 +152,7 @@ public enum KeyRoute: Equatable, Sendable {
     }
 }
 
-/// Spec 10 §9, "When bindings fire" — "Whenever a Project O window is the
+/// Spec 10 §9, "When bindings fire" — "Whenever an Optic window is the
 /// key window, a key goes to the first of these that is open or has the
 /// focus, and to the bindings only when none of them takes it".
 public enum KeyRouter {

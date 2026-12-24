@@ -168,7 +168,7 @@ final class ShowWindowTests: XCTestCase {
         bar.backToLive.press()
         XCTAssertEqual(rig.model.browse.shown, .playlist(Self.sunday))
         bar.activeElsewhere = "Finder"
-        XCTAssertEqual(bar.notActive.stringValue, "Project O isn’t the active app: keys are going to Finder. Click here to come back.")
+        XCTAssertEqual(bar.notActive.stringValue, "Optic isn’t the active app: keys are going to Finder. Click here to come back.")
         XCTAssertTrue(bar.position.isHidden, "the whole bar says so")
     }
 

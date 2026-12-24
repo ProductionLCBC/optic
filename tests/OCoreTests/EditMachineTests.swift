@@ -13,7 +13,7 @@ final class EditMachineTests: XCTestCase {
 
     private func checked() -> Edits {
         var edits = Edits()
-        edits.context.checks = MachineChecks(places: places, machineRoot: "/Users/av/Project O/machine",
+        edits.context.checks = MachineChecks(places: places, machineRoot: "/Users/av/Sunday Show/machine",
                                              fonts: ["HelveticaNeue", "DMSans-Regular"],
                                              timeZones: ["America/New_York", "America/Chicago", "Europe/London"])
         return edits
@@ -155,7 +155,7 @@ final class EditMachineTests: XCTestCase {
     /// Spec 10 §11 as corrected 2026-11-28 — "The media root is sent as the path from the machine root, as first
     /// run writes it": it is checked where it lands.
     func test_theMediaRootIsCheckedFromTheMachineRoot() {
-        XCTAssertEqual(Editor.resolve("../library/media", from: "/Users/av/Project O/machine"), "/Users/av/Project O/library/media")
+        XCTAssertEqual(Editor.resolve("../library/media", from: "/Users/av/Sunday Show/machine"), "/Users/av/Sunday Show/library/media")
         XCTAssertEqual(Editor.resolve("/Users/av/Media/./x/..", from: nil), "/Users/av/Media")
         var edits = checked()
         edits.apply("edit machine mediaRoot \"../Shared Media\"")

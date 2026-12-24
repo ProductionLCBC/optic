@@ -357,7 +357,7 @@ final class KeysViewTests: XCTestCase {
         rig.view.releaseKeyRegistered = false
         rig.view.hideKeys()
         rig.view.showKeys()
-        XCTAssertEqual(rig.view.keysOverlay?.shownLines.last, "macOS didn’t give Project O the key ⌃⌥⌘⎋, so it works only while Project O is the active app. "
+        XCTAssertEqual(rig.view.keysOverlay?.shownLines.last, "macOS didn’t give Optic the key ⌃⌥⌘⎋, so it works only while Optic is the active app. "
                        + "Help ▸ Release Output from This Screen does the same.")
     }
 
@@ -556,7 +556,7 @@ final class KeysViewTests: XCTestCase {
         XCTAssertEqual(keys.keyEquivalent, "/")
         keys.choose()
         let overlay = try XCTUnwrap(controller.windowController.regions.keysOverlay)
-        XCTAssertTrue(overlay.shownLines.contains { $0.hasPrefix("macOS didn’t give Project O the key ⌃⌥⌘⎋") })
+        XCTAssertTrue(overlay.shownLines.contains { $0.hasPrefix("macOS didn’t give Optic the key ⌃⌥⌘⎋") })
         keys.choose()
         XCTAssertFalse(controller.windowController.regions.isShowingKeys, "chosen again, it closes")
     }

@@ -28,7 +28,7 @@ final class MediaCommandTests: XCTestCase {
     /// Every form, as text and as an object, both ways.
     static var forms: [(text: String, command: MediaCommand)] {
         [
-            ("media import \"/Users/Shared/Project O/Staging/Welcome.mov\"", .importFile(path: "/Users/Shared/Project O/Staging/Welcome.mov")),
+            ("media import \"/Users/Shared/Sunday Show/Staging/Welcome.mov\"", .importFile(path: "/Users/Shared/Sunday Show/Staging/Welcome.mov")),
             ("media rebuild", .rebuild),
             ("media replace \(oldID) \(newID)", .replace(old: oldID, new: newID, record: nil)),
             ("media replace \(oldID) \(newID) \(recordBody)", .replace(old: oldID, new: newID, record: record)),

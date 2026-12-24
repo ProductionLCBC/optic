@@ -111,11 +111,11 @@ final class BlackBoxFileTests: XCTestCase {
     /// Spec 9 §8 — "The black box in `machine/blackbox/` in the engine's
     /// normal runs ...; the soak keeps `--blackbox`" and its own folder.
     func test_runWritesInTheMachineRootAndSoakKeepsItsFolder() {
-        let machine = URL(fileURLWithPath: "/Users/Shared/Project O/machine")
+        let machine = URL(fileURLWithPath: "/Users/Shared/Sunday Show/machine")
         let named = URL(fileURLWithPath: "/tmp/soak-out")
         let work = URL(fileURLWithPath: "/Users/dev/project-o")
         XCTAssertEqual(OEngineCommandLine.blackBoxFolder(named: nil, machineRoot: machine, soak: false, stamp: "2026-11-08-085959", working: work).path,
-                       "/Users/Shared/Project O/machine/blackbox")
+                       "/Users/Shared/Sunday Show/machine/blackbox")
         XCTAssertEqual(OEngineCommandLine.blackBoxFolder(named: named, machineRoot: machine, soak: false, stamp: "2026-11-08-085959", working: work).path,
                        "/tmp/soak-out", "a folder the command line names wins")
         XCTAssertEqual(OEngineCommandLine.blackBoxFolder(named: nil, machineRoot: machine, soak: true, stamp: "2026-11-08-085959", working: work).path,

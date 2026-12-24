@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Project O — first-run check for a development Mac.
+# Optic — first-run check for a development Mac.
 # Verifies the toolchain, then builds and tests the package. Safe to re-run.
 set -euo pipefail
 

@@ -33,7 +33,7 @@ public final class EngineSupervisor {
             self.appPath = appPath
         }
 
-        /// Spec 10 §2 — "The app is `Project O.app`; the engine is `oengine`, inside it at `Contents/Helpers/oengine`":
+        /// Spec 10 §2 — "The app is `Optic.app`; the engine is `oengine`, inside it at `Contents/Helpers/oengine`":
         /// the bundle an engine at that place sits in, or nil when it sits in none.
         public static func appBundle(of executable: URL) -> String? {
             let components = executable.standardizedFileURL.pathComponents
@@ -347,7 +347,7 @@ public final class EngineSupervisor {
         // Spec 10 §3, "Notes" — `appStarted`: "The app connects to an engine", with "`launched`, whether it started the engine".
         let launched = launchedThisEngine && startedByApp
         session.send(.note(["event": .string("appStarted"), "app": .string(settings.appVersion), "launched": .bool(launched)],
-                           text: launched ? "Project O \(settings.appVersion) started the engine" : "Project O \(settings.appVersion) connected"))
+                           text: launched ? "Optic \(settings.appVersion) started the engine" : "Optic \(settings.appVersion) connected"))
         if let end = pendingEnd {
             var note: [String: JSONValue] = ["event": .string("engineEnded"), "restart": .bool(end.restart), "count": .number(Double(end.count))]
             // "`status`, when the app started that engine".

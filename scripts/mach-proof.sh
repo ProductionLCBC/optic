@@ -72,7 +72,7 @@ cat > "$WORK/Proof.app/Contents/Info.plist" <<'PLIST'
 <dict>
     <key>CFBundleExecutable</key><string>oengine-proof</string>
     <key>CFBundleIdentifier</key><string>org.lcbc.optic.machproof</string>
-    <key>CFBundleName</key><string>Project O Mach proof</string>
+    <key>CFBundleName</key><string>Optic Mach proof</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>LSUIElement</key><true/>
 </dict>

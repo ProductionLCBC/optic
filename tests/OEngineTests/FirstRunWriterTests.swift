@@ -176,9 +176,9 @@ final class FirstRunWriterTests: XCTestCase {
         func path(_ machine: String, _ library: String) -> String {
             FirstRunWriter.relativePath(from: URL(fileURLWithPath: machine), to: URL(fileURLWithPath: library).appendingPathComponent("media"))
         }
-        XCTAssertEqual(path("/Users/av/Project O/machine", "/Users/av/Project O/library"), "../library/media", "the default layout")
-        XCTAssertEqual(path("/Users/av/Project O/machine", "/Users/Shared/Central/Library"), "../../../Shared/Central/Library/media")
-        XCTAssertEqual(path("/Users/av/Project O/machine/", "/Users/av/Project O/machine/library"), "library/media")
+        XCTAssertEqual(path("/Users/av/Sunday Show/machine", "/Users/av/Sunday Show/library"), "../library/media", "the default layout")
+        XCTAssertEqual(path("/Users/av/Sunday Show/machine", "/Users/Shared/Central/Library"), "../../../Shared/Central/Library/media")
+        XCTAssertEqual(path("/Users/av/Sunday Show/machine/", "/Users/av/Sunday Show/machine/library"), "library/media")
         XCTAssertEqual(path("/a/machine", "/b/library"), "../../b/library/media")
     }
 
@@ -218,7 +218,7 @@ final class FirstRunWriterTests: XCTestCase {
 
     /// The same through the command line: status 2, and the machine root the lock would have made is gone again.
     func test_theCommandLineRefusesAHandLaunchOnAFreshRootAndLeavesNothingBehind() throws {
-        let fresh = folder.appendingPathComponent("Project O")
+        let fresh = folder.appendingPathComponent("Sunday Show")
         let status = OEngineCommandLine.run(arguments: ["run", "--library", fresh.appendingPathComponent("library").path,
                                                         "--machine", fresh.appendingPathComponent("machine").path, "--no-lan"])
         XCTAssertEqual(status, 2)

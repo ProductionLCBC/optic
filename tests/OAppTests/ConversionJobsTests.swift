@@ -85,7 +85,7 @@ final class ConversionJobsTests: XCTestCase {
         say(test, "j-2", "Lobby.mp4", "waiting", ["for": .array([.string("codec")]), "format": .string("av01 video")])
         XCTAssertEqual(ImportWording.reasons(test.imports.rows[1].reasons, format: test.imports.rows[1].unplayable), "AV1")
         say(test, "j-2", "Lobby.mp4", "done", ["outcome": .string("refused"), "reason": .string("convertFailed"), "format": .string("av01 video")])
-        XCTAssertEqual(words(test.imports.rows.last), "Lobby.mp4: not imported. Project O can’t play AV1, and it couldn’t be converted.")
+        XCTAssertEqual(words(test.imports.rows.last), "Lobby.mp4: not imported. Optic can’t play AV1, and it couldn’t be converted.")
         test.rig.clock.advance(by: 60)
         XCTAssertEqual(test.imports.rows.count, 2, "both are for reading")
         test.imports.dismissAll()
@@ -113,7 +113,7 @@ final class ConversionJobsTests: XCTestCase {
         XCTAssertEqual(test.imports.rows, [], "it was asked for: nothing to dismiss")
     }
 
-    /// Spec 13 §8 — "Use the Original, disabled where the engine can't play it ("Project O can't play AV1")"; and under the
+    /// Spec 13 §8 — "Use the Original, disabled where the engine can't play it ("Optic can't play AV1")"; and under the
     /// lock the engine refuses both, "as those are".
     func test_useTheOriginalSaysWhyItCannot() throws {
         let test = try Importing()
@@ -124,8 +124,8 @@ final class ConversionJobsTests: XCTestCase {
         say(test, "j-2", "Baptism.mov", "waiting", ["for": .array([.string("heavy")])])
         let lobby = test.imports.rows[0], baptism = test.imports.rows[1]
         XCTAssertEqual(test.imports.cannotUseOriginal(row: lobby), .unplayable(format: "av01 video"))
-        XCTAssertEqual(ImportWording.cannotUseOriginal(.unplayable(format: "av01 video")), "Project O can’t play AV1")
-        XCTAssertEqual(ImportWording.cannotUseOriginal(.unplayable(format: "wxyz video")), "Project O can’t play wxyz video", "one with no name here, as the engine says it")
+        XCTAssertEqual(ImportWording.cannotUseOriginal(.unplayable(format: "av01 video")), "Optic can’t play AV1")
+        XCTAssertEqual(ImportWording.cannotUseOriginal(.unplayable(format: "wxyz video")), "Optic can’t play wxyz video", "one with no name here, as the engine says it")
         test.imports.useOriginal(row: lobby.id)
         XCTAssertEqual(test.rig.sent.count, 2)
         XCTAssertNil(test.imports.cannotUseOriginal(row: baptism))

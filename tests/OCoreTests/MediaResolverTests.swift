@@ -197,7 +197,7 @@ final class MediaResolverTests: XCTestCase {
 
     func test_mediaLivesOnTheStartupVolumeOutsideTheGuardedFolders() {
         let places = MediaPlaces(home: "/Users/av", isOnStartupVolume: { !$0.hasPrefix("/Users/av/elsewhere") })
-        XCTAssertNil(places.problem(with: "/Users/av/Project O/library/media"))
+        XCTAssertNil(places.problem(with: "/Users/av/Sunday Show/library/media"))
         XCTAssertNil(places.problem(with: "/Users/Shared/Media"))
         XCTAssertNil(places.problem(with: "/Users/av/DesktopArchive/media"), "a name that only starts like a guarded folder")
         XCTAssertEqual(places.problem(with: "/Users/av/Desktop/media"), .guardedFolder("Desktop"))

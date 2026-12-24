@@ -89,11 +89,11 @@ final class StringCatalogTests: XCTestCase {
         try CatalogFile.install()
         XCTAssertEqual(Strings.text(.engineStarting), "Starting the engine…")
         XCTAssertEqual(Strings.text(.engineStopped), "The engine stopped. Restarting…")
-        XCTAssertEqual(Strings.text(.quitTitle), "Quit Project O? The outputs will stop.")
+        XCTAssertEqual(Strings.text(.quitTitle), "Quit Optic? The outputs will stop.")
         XCTAssertEqual(Strings.counted(.quitUnsaved, 3), "3 changes aren’t saved yet", "Spec 10 §2's own example")
         XCTAssertEqual(Strings.counted(.quitUnsaved, 1), "1 change isn’t saved yet")
-        XCTAssertEqual(Strings.text(.engineBehindOutput, 2), "Project O is behind output 2. Press ⌃⌥⌘⎋ to take it off this screen.")
-        XCTAssertEqual(Strings.text(.aboutVersions, "0.1.0", "0.0.9"), "Project O 0.1.0 · engine 0.0.9")
+        XCTAssertEqual(Strings.text(.engineBehindOutput, 2), "Optic is behind output 2. Press ⌃⌥⌘⎋ to take it off this screen.")
+        XCTAssertEqual(Strings.text(.aboutVersions, "0.1.0", "0.0.9"), "Optic 0.1.0 · engine 0.0.9")
     }
 
     func test_thePseudolanguagesMarkEveryStringThatCameThroughTheTable() throws {
