@@ -687,7 +687,8 @@ public final class MediaWorker: @unchecked Sendable {
         if back == nil {
             switch seams.probe.read(url) {
             case .media(let m)?: metadata = m
-            case .unsupported(let format)?: return done(.refused(.unsupported, format))
+            // Spec 13 §2 — one a conversion could bring in is refused until the engine converts (Area 33, stage 2).
+            case .convertible(_, let format)?, .unsupported(let format)?: return done(.refused(.unsupported, format))
             case nil: return done(.refused(.unsupported, "a file that doesn't open as a kind v1 takes"))
             }
         }

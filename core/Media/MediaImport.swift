@@ -192,7 +192,8 @@ public enum MediaImport {
         guard case .file(let file) = found else { return nil }
         let id = file.id
         let after = (library: walk.library, machine: walk.machine)
-        if case .unsupported(let format)? = file.read, MediaResolver.entry(for: id, library: after.library, machine: after.machine) == nil {
+        // Spec 13 §2 — "An import converts only what it copies in": a file already in a media folder is refused as before.
+        if let format = file.read?.refusedFormat, MediaResolver.entry(for: id, library: after.library, machine: after.machine) == nil {
             return .refused(.unsupported, format)
         }
         let resolved = MediaResolver.resolve(id, library: after.library, machine: after.machine)

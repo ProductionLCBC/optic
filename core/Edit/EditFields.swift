@@ -631,6 +631,8 @@ public enum EditFields {
         "dropChannels": .record([
             "video": .optional(.reference(.channel)), "image": .optional(.reference(.channel)), "audio": .optional(.reference(.channel)),
         ]),
+        // Spec 13 §8 — "It sends `edit machine optimizeOnImport true` or `false`."
+        "optimizeOnImport": .flag,
         "fallbackFont": .text,
         "thumbnailStack": .reference(.stack),
         "decoderCapDefault": .wholeChoice([2, 3]),
@@ -651,7 +653,7 @@ public enum EditFields {
             "apiPort": .whole(min: 1, max: 65535),
             "apiToken": .readOnly(.text),
         ]),
-    ], optional: ["dropChannels"])
+    ], optional: ["dropChannels", "optimizeOnImport"])
 
     /// Spec 5 §3 as corrected 2026-12-07 (Area 25) — "`library` for
     /// `library.json`, whose one editable part is a section name's hue by its

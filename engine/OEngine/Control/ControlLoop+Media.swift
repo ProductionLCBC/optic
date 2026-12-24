@@ -185,7 +185,8 @@ extension ControlLoop {
             posterFilesChanged = true
         }
         mediaCache = MediaCache(records: mediaCache.records + [MediaCacheRecord(location: copied.location, size: copied.file.size,
-                                                                                modified: copied.file.modified, hash: copied.file.id)],
+                                                                                modified: copied.file.modified, hash: copied.file.id,
+                                                                                facts: copied.metadata?.facts)],
                                 extra: mediaCache.extra)
         worker.persist(mediaCache)
         indexesChanged(changes, before: before, now: now)

@@ -75,24 +75,36 @@ public struct MediaUse: Equatable, Sendable {
 /// its index, its presence (`ok`, `missing` or `deleted`), what replaced it,
 /// its uses as `mediaUse` counts them in all, and its tile's file". Each item
 /// is its entry as the index holds it, with `index`, `presence` (of its own
-/// file, at its own location), `replacedBy` (the item its `replaced` chain
-/// ends at, null when nothing replaced it), `uses` and `tile` (the file's
-/// absolute path, null while there is none).
+/// file, at its own location; an audio set's of its songs), `replacedBy` (the
+/// item its `replaced` chain ends at, null when nothing replaced it), `uses`
+/// and `tile` (the file's absolute path, null while there is none).
+///
+/// Spec 13 §8 as added 2026-12-23 — for a video, "`needs`: the reasons in §2
+/// this Mac finds for it, but for `heavy` and `codec`, which is what the pool
+/// marks; and `soundEndMs` and `pictureEndMs`", each null until the walk has
+/// read the file.
 public enum MediaCatalog {
     public static func entries(library: Library, machine: Machine, files: (MediaLocation) -> MediaFileState,
-                               tile: (MediaEntry) -> String?) -> [JSONValue] {
+                               tile: (MediaEntry) -> String?, facts: (MediaEntry) -> MediaFacts? = { _ in nil }) -> [JSONValue] {
         let uses = MediaUse.all(library: library, machine: machine)
         var out: [JSONValue] = []
         func add(_ entry: MediaEntry, tier: MediaTier) {
             guard case .object(var members)? = try? JSONCoding.encode(entry) else { return }
-            let location = MediaResolver.location(of: entry, tier: tier, overrides: machine.mediaLocal.overrides).location
-            let presence = MediaResolver.presence(of: entry, at: location, state: location.map(files) ?? .absent)
+            let (location, overridden) = MediaResolver.location(of: entry, tier: tier, overrides: machine.mediaLocal.overrides)
+            let itself = MediaResolution(chain: MediaChain(ids: [entry.id]), entry: entry, tier: tier, location: location, overridden: overridden)
+            let presence = MediaResolver.presence(itself, library: library, machine: machine, state: files)
             let reached = MediaResolver.chain(from: entry.id, library: library.mediaIndex, machine: machine.mediaLocal).reached
             members["index"] = .string(tier.rawValue)
             members["presence"] = .string(presence.rawValue)
             members["replacedBy"] = reached == entry.id ? .null : .string(reached)
             members["uses"] = .number(Double(uses[entry.id]?.total ?? 0))
             members["tile"] = tile(entry).map(JSONValue.string) ?? .null
+            if entry.kind == .video {
+                let read = facts(entry)
+                members["needs"] = read.map { .array($0.needs(of: entry).map { .string($0.rawValue) }) } ?? .null
+                members["soundEndMs"] = read?.soundEndMs.map { .number(Double($0)) } ?? .null
+                members["pictureEndMs"] = read?.pictureEndMs.map { .number(Double($0)) } ?? .null
+            }
             out.append(.object(members))
         }
         for entry in library.mediaIndex.entries { add(entry, tier: .library) }

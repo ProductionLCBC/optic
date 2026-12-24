@@ -5,7 +5,8 @@ import Foundation
 /// Spec 1 §7 — "Video and audio metadata read at import": "`durationMs`,
 /// `fps` `{num, den}`, `width`, `height`", "`hasAudio`, `hasAlpha`,
 /// `codec`", with the kind the file was found to be by opening it (Spec 8 §3,
-/// "found by opening the file, not from its extension").
+/// "found by opening the file, not from its extension"), and for a video what
+/// Spec 13 §2's check read of it at the same time.
 public struct MediaMetadata: Equatable, Sendable {
     public var kind: MediaKind
     public var durationMs: Int?
@@ -15,9 +16,13 @@ public struct MediaMetadata: Equatable, Sendable {
     public var hasAudio: Bool
     public var hasAlpha: Bool
     public var codec: String?
+    /// Spec 13 §2 — "it also reads its color, turn, size, bit rate and where its sound and picture end, and asks this Mac
+    /// whether it has a hardware decoder for it"; nil when it wasn't asked.
+    public var facts: MediaFacts?
 
     public init(kind: MediaKind, durationMs: Int? = nil, fps: FrameRate? = nil, width: Int? = nil, height: Int? = nil,
-                hasAudio: Bool = false, hasAlpha: Bool = false, codec: String? = nil) {
+                hasAudio: Bool = false, hasAlpha: Bool = false, codec: String? = nil, facts: MediaFacts? = nil) {
+        self.facts = facts
         self.kind = kind
         self.durationMs = durationMs
         self.fps = fps
@@ -30,24 +35,47 @@ public struct MediaMetadata: Equatable, Sendable {
 }
 
 /// Spec 8 §3 — what opening a file found: a kind v1 takes, with its
-/// metadata, or "refused with `unsupported`, naming the format".
+/// metadata, or "refused with `unsupported`, naming the format"; and as
+/// corrected 2026-12-23 "or one Spec 13 converts".
 public enum MediaRead: Equatable, Sendable {
     case media(MediaMetadata)
+    /// Spec 13 §2, `codec` — "a video Spec 8 §3 refuses that this Mac can read: AV1, Motion JPEG, DV, MPEG-2, or a
+    /// container such as `.avi`". An import converts it; anything else treats it as `unsupported`.
+    case convertible(MediaMetadata, format: String)
     case unsupported(String)
+
+    /// The format v1 doesn't take, as it is refused and reported by.
+    public var refusedFormat: String? {
+        switch self {
+        case .media: return nil
+        case .convertible(_, let format), .unsupported(let format): return format
+        }
+    }
+
+    /// What reading it found of the file, whether or not v1 takes it.
+    public var metadata: MediaMetadata? {
+        switch self {
+        case .media(let m), .convertible(let m, _): return m
+        case .unsupported: return nil
+        }
+    }
 }
 
 /// Spec 8 §4 — a settled file the walk found: its identity (the hash known
 /// for it, or a slide's uuid), its size and modification date, and what
 /// opening it found when the walk read it. The walk reads a file whose id no
 /// index holds, and one whose entry lacks metadata; a file it knows already
-/// has `read` nil.
+/// has `read` nil. As corrected 2026-12-23, `facts` is what Spec 13 §5's check
+/// read of a video the walk opened for that alone, its record having none.
 public struct MediaFoundFile: Equatable, Sendable {
     public var id: String
     public var size: Int
     public var modified: String
     public var read: MediaRead?
+    public var facts: MediaFacts?
 
-    public init(id: String, size: Int, modified: String, read: MediaRead? = nil) {
+    public init(id: String, size: Int, modified: String, read: MediaRead? = nil, facts: MediaFacts? = nil) {
+        self.facts = facts
         self.id = id
         self.size = size
         self.modified = modified
@@ -298,11 +326,15 @@ public enum MediaWalk {
             notes += pass.notes
         }
         // Spec 8 §4 — "a record for every file the engine has hashed": the
-        // files found in the folders read, and the other folders' records as they were.
+        // files found in the folders read, and the other folders' records as they were. As corrected 2026-12-23 —
+        // a video's record holds what Spec 13 §5's check read of it: read now, or carried forward for the same bytes
+        // wherever they are, so each file is read once.
+        let known = input.cache.factsByID
         var records = input.cache.records.filter { !input.folders.contains($0.location.folder) }
         for (location, found) in input.found where input.folders.contains(location.folder) {
             guard let file = found.file else { continue }
-            records.append(MediaCacheRecord(location: location, size: file.size, modified: file.modified, hash: file.id))
+            records.append(MediaCacheRecord(location: location, size: file.size, modified: file.modified, hash: file.id,
+                                            facts: file.facts ?? file.read?.metadata?.facts ?? known[file.id]))
         }
         return Result(library: library, machine: machine, changes: changes, notes: notes,
                       cache: MediaCache(records: records, extra: input.cache.extra))
@@ -390,7 +422,7 @@ private struct FolderPass {
 
         // Kinds v1 doesn't take are skipped, and reported.
         for (location, file) in files {
-            if case .unsupported(let format)? = file.read, entry(file.id) == nil {
+            if let format = file.read?.refusedFormat, entry(file.id) == nil {
                 notes.append(.unsupported(location: location, format: format))
                 consumed.insert(location)
             }
