@@ -189,6 +189,10 @@ public final class ScriptedEngine: @unchecked Sendable {
             var pending = Data()
             var buffer = [UInt8](repeating: 0, count: 65_536)
             while true {
+                // read() alone can miss a client that shuts its end down just as this goes into it: macOS loses the
+                // wake-up, some four times in ten thousand here, and the client then never leaves. poll() always hears.
+                var waiting = pollfd(fd: client, events: Int16(POLLIN), revents: 0)
+                if poll(&waiting, 1, -1) < 0, errno == EINTR { continue }
                 let count = read(client, &buffer, buffer.count)
                 if count < 0, errno == EINTR { continue }
                 guard count > 0 else { break }
