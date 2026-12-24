@@ -269,11 +269,13 @@ final class ApiTopics {
             for effect in line.executed.effects {
                 switch effect {
                 case .transition(var transition):
+                    seqs[transition.channel] = line.seq
+                    // Spec 12 §5 — a write that waits for timecode starts its transition when it comes up (`landedLate`).
+                    if control.model.channels[transition.channel]?.arriving != nil { continue }
                     // Spec 10 §3 as corrected 2026-11-25 — "for content a box draws, as text is, the picture's duration
                     // is that of the longest box transition the change started".
                     if case .text = transition.to { transition.ms = control.boxTransitionsStarted[transition.channel] ?? 0 }
                     once[transition.channel, default: ApiEvents.ChannelOnce()].transition = transition
-                    seqs[transition.channel] = line.seq
                 case .steppedOn(let channel, _):
                     once[channel, default: ApiEvents.ChannelOnce()].steppedOn = true
                     seqs[channel] = line.seq
@@ -287,6 +289,8 @@ final class ApiTopics {
                 }
             }
         }
+
+        for transition in control.landedLate { once[transition.channel, default: ApiEvents.ChannelOnce()].transition = transition }
 
         let numbers = Set(snapshot.library.channels.map(\.number)).union(snapshot.state.channels.keys)
         for number in numbers.sorted() {

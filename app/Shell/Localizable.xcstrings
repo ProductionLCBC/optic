@@ -2785,6 +2785,18 @@
         }
       }
     },
+    "edit.browser.badRunOn" : {
+      "comment" : "Under the command browser's form, for a write's Run On.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A file runs on for half a second to an hour."
+          }
+        }
+      }
+    },
     "edit.browser.badTime" : {
       "comment" : "Under the command browser's form. %@ is what was typed.",
       "extractionState" : "manual",
@@ -2793,6 +2805,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” isn’t a time: seconds, or minutes and seconds as 1:30."
+          }
+        }
+      }
+    },
+    "edit.browser.badTimecode" : {
+      "comment" : "Under the command browser's form. %@ is what was typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” isn’t a timecode: hours, minutes, seconds and frames, as 03:00:00:00."
           }
         }
       }
@@ -8973,6 +8997,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Timecode"
+          }
+        }
+      }
+    },
+    "edit.field.timecodeStart" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `timecodeStart`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timecode start"
+          }
+        }
+      }
+    },
+    "edit.field.timeline.start" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `timeline.start`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timecode start"
           }
         }
       }

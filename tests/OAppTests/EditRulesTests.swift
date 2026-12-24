@@ -282,7 +282,7 @@ final class EditWordingTests: XCTestCase {
         let list = try XCTUnwrap(catalog.list(uuid: Recorded.list42))
         let listMenu = Menus.list(list, playlists: catalog.playlists, cannotEditMasters: nil, cannotEditMachine: nil)
         XCTAssertEqual(listMenu.filter { $0.kind != .separator }.map(EditWording.title),
-                       ["Add to Playlist", "Rename", "Duplicate", "Open in Text Editor", "Restore a Version…", "Delete…", "New List Here"])
+                       ["Add to Playlist", "Rename", "Duplicate", "Open in Text Editor", "Timecode Start…", "Restore a Version…", "Delete…", "New List Here"])
         XCTAssertEqual(listMenu[0].children.map(EditWording.title), ["Sunday Night", "Sunday"])
         XCTAssertEqual(Menus.folder(isEmpty: true, cannotEditMasters: nil).filter { $0.kind != .separator }.map(EditWording.title),
                        ["Rename", "New Folder", "New List Here", "Delete Folder"])

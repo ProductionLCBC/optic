@@ -115,6 +115,12 @@ final class TimecodeFollowApiTests: XCTestCase {
         XCTAssertEqual(event["content"]?["ref"], .string(E.dawn))
         XCTAssertEqual(Double(event["content"]?["positionMs"]?.intValue ?? 0), 21_550, accuracy: 40)
         XCTAssertEqual(event["content"]?["durationMs"], .number(60_000))
+        // Its transition is said when it starts, not when the cue fired: the strip's bar runs with the picture.
+        XCTAssertNil(event["transition"], "nothing has started")
+        api.tick(60)
+        let after = client.next().events("channels").filter { $0["channel"] == .number(1) }
+        XCTAssertEqual(after.filter { $0["transition"] != nil }.count, 1, "once, as it comes up")
+        XCTAssertEqual(after.first { $0["transition"] != nil }?["content"]?["timecode"]?["state"], .string("following"))
     }
 
     /// Spec 10 §3 — `timecodeStarts`, over the fixture's playlists.

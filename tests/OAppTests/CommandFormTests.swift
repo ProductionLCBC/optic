@@ -53,6 +53,55 @@ final class CommandFormTests: XCTestCase {
         XCTAssertEqual(roundTrip(state, context, "empty write"), 1)
     }
 
+    /// Spec 12 §6 — the write's two clauses, `timecode` and `onstop`, each from its row and back again.
+    func test_aWritesTimecodeRoundTrips() throws {
+        let context = try BrowserFixture.context()
+        let start = CommandForms.start(.write, context: context)
+        XCTAssertEqual(start.text("follow"), "default")
+        // `loose`: typed another way than the form writes it, so the form it opens as again shows the same time in its own.
+        func built(_ values: [(String, String)], loose: Bool = false) -> FormResult {
+            var state = start
+            for (key, value) in values { state = CommandForms.set(key, .text(value), in: state, context: context) }
+            if !loose, CommandForms.build(state, context: context).command != nil { XCTAssertEqual(roundTrip(state, context, "\(values)"), 1) }
+            return CommandForms.build(state, context: context)
+        }
+        func words(_ values: [(String, String)], loose: Bool = false) -> String? {
+            built(values, loose: loose).command.flatMap { CommandText.print($0) }.map { $0.components(separatedBy: " ").dropFirst(5).joined(separator: " ") }
+        }
+        XCTAssertEqual(words([]), "")
+        XCTAssertEqual(words([("follow", "off")]), "timecode off")
+        XCTAssertEqual(words([("follow", "song")]), "timecode song")
+        XCTAssertEqual(words([("follow", "song"), ("followOffset", "0:12"), ("onstop", "freeze")]), "timecode song offset 0:12 onstop freeze")
+        XCTAssertEqual(words([("follow", "song"), ("followOffset", "12")], loose: true), "timecode song offset 0:12")
+        XCTAssertEqual(words([("follow", "at"), ("followAt", "1:2:10:0"), ("onstop", "runOn")], loose: true), "timecode at 01:02:10:00 onstop runon 0:05",
+                       "Run On's own first length")
+        XCTAssertEqual(words([("follow", "at"), ("followAt", "01:02:10:00 rate 29.97df"), ("onstop", "play")]), "timecode at 01:02:10:00 rate 29.97df onstop play")
+        XCTAssertEqual(words([("onstop", "runOn"), ("runOn", "0:20")]), "onstop runon 0:20", "the stop alone: what it follows is the item's")
+        XCTAssertEqual(built([("follow", "at")]).problem, "At a Timecode is needed.")
+        XCTAssertEqual(built([("follow", "at"), ("followAt", "1:00")]).problem,
+                       "“1:00” isn’t a timecode: hours, minutes, seconds and frames, as 03:00:00:00.")
+        XCTAssertEqual(built([("onstop", "runOn"), ("runOn", "0.2")]).problem, "A file runs on for half a second to an hour.")
+        XCTAssertEqual(built([("end", "loop"), ("follow", "song")]).problem, "A file that follows timecode doesn’t loop")
+    }
+
+    /// A playlist's header has a label and a song a start in timecode: the form offers each item its own.
+    func test_anItemsFieldsAreItsKinds() throws {
+        let context = try BrowserFixture.context()
+        let items = try XCTUnwrap(context.catalog.playlist(uuid: Recorded.sunday)?.playlist.items)
+        func choices(_ state: FormState) -> [String: Bool] {
+            let field = CommandForms.rows(state, context: context).flatMap(\.controls).first { $0.key == "field" }
+            guard case .pick(let choices)? = field?.kind else { return [:] }
+            return Dictionary(uniqueKeysWithValues: choices.map { ($0.title, $0.canPick) })
+        }
+        var state = FormDriver.start(.items, .set, context, which: [("playlist", .text(Recorded.sunday)), ("item", .text(items[0].uuid.uuidString.lowercased()))])
+        XCTAssertEqual(choices(state), ["Label": true, "Timecode start": false])
+        XCTAssertEqual(state.text("value"), "Welcome", "its label as it stands")
+        state = CommandForms.set("item", .text(items[1].uuid.uuidString.lowercased()), in: state, context: context)
+        XCTAssertEqual(choices(state), ["Label": false, "Timecode start": true])
+        XCTAssertEqual(state.text("field"), "timecodeStart")
+        XCTAssertEqual(CommandForms.build(state, context: context).command.flatMap { CommandText.print($0) }?.hasSuffix("timecodeStart null"), true, "none")
+    }
+
     /// G-187 — "A command typed with such a part opens with that part dimmed and kept": a write's sync offset, a slide,
     /// and the later commands, which have no form and open with their text at the foot (G-207).
     func test_aLaterPartIsKeptAndALaterCommandOpensWithNoForm() throws {

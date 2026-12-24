@@ -156,6 +156,7 @@ extension ControlLoop {
         playPressed = []
         earlyAttributes = [:]
         lastFollowFeedback = []
+        landedLate = []
         guard anyFollows || machine.timecodeInput != nil else { return }
         let offset = machine.clocks.timecode.offsetMs
         let offsetChanged = timecode.appliedOffsetMs.map { $0 != offset } ?? false
@@ -345,6 +346,7 @@ extension ControlLoop {
         m.endBehavior = instance.endBehavior
         model.channels[channel] = rt
         place(.media(m), for: waiting.effect, frame: frame)
+        landedLate.append(waiting.effect)
         if waiting.effect.audioMs == 0, waiting.effect.audioOffsetMs <= 0, let sound = m.audio {
             // A cut's sound comes up in the middle of the file: ramped, as a seek's.
             audio?.startTransition(outgoing: nil, incoming: sound, type: .crossfade, ms: ControlLoop.audioMoveRampMs, offsetMs: 0, easing: .linear)

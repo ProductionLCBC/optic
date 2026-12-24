@@ -337,6 +337,9 @@ public final class ControlLoop: @unchecked Sendable {
     /// Spec 12 §6 — `/o/channel/N/state` for the channels timecode held or let play in this build, and those it holds.
     public internal(set) var lastFollowFeedback: [OSCMessage] = []
     var followHeld: Set<Int> = []
+    /// Spec 12 §5 — the writes that waited for timecode and came up in this build: their transitions start now, and the
+    /// `channels` event says so now (Spec 10 §3, "once each, a transition that starts").
+    var landedLate: [TransitionEffect] = []
     /// Whether any file on the channels follows timecode, or is on its way: with none, and no input here, a build has
     /// nothing to ask.
     var anyFollows = false

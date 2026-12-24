@@ -95,6 +95,12 @@ final class CommandCoverageTests: XCTestCase {
         for object in EditObject.allCases where EditForms.actions(object).contains(.set) {
             for field in EditFieldList.fields(object) where field.canSet {
                 var state = FormDriver.start(object, .set, context, which: Self.which(object, .set, context))
+                // A header has a label, and a song a start in timecode: each on an item that has it.
+                if field.path == "timecodeStart" {
+                    let song = try XCTUnwrap(context.catalog.playlist(uuid: Recorded.sunday)?.playlist.items[1].uuid)
+                    state = CommandForms.set("item", .text(song.uuidString.lowercased()), in: state, context: context)
+                    XCTAssertEqual(state.text("field"), "timecodeStart", "the label is disabled on a song")
+                }
                 state = CommandForms.set("field", .text(field.path), in: state, context: context)
                 state = FormDriver.fill(state, context)
                 guard EditForms.concrete(field, state) != nil else {

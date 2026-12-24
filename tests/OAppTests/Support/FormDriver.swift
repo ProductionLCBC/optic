@@ -97,6 +97,7 @@ enum FormDriver {
         case "body": return "Welcome"
         case "fieldName.0": return "title"
         case "fieldText.0": return "Morning Worship"
+        case "followAt": return "1:2:10:0"
         case "path": return state.leaf == .mediaImport ? "/Users/Shared/Welcome.mov" : nil
         default: break
         }
@@ -107,6 +108,8 @@ enum FormDriver {
         case "in": return "0:05"
         case "out": return "0:30"
         case "starts": return "2"
+        case "followOffset": return "0:12"
+        case "runOn": return "0:20"
         case "contentGain": return "-6"
         default: return nil
         }
@@ -155,6 +158,7 @@ enum FormDriver {
         "serviceDate": "2026-12-13",
         "serviceTime": "10:30",
         "key": "f6",
+        "defaults.timecode": #"{"follow":"song","offsetMs":12000,"stop":"freeze"}"#,
     ]
 
     /// A value of `field`'s kind as its controls hold it: the current one where there is one, else one in range.
@@ -169,6 +173,7 @@ enum FormDriver {
         case .color: return FormColor.text(red: 0.2, green: 0.4, blue: 0.6, alpha: 1)
         case .json: return field.nullable ? "null" : "{}"
         case .command: return "next"
+        case .timecode: return "03:00:00:00 rate 29.97df"
         default: return nil
         }
     }

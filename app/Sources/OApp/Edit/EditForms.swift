@@ -96,6 +96,7 @@ public enum EditForms {
         var state = FormState(.object(object))
         if let first = actions(object).first { state.values["action"] = .text(first.rawValue) }
         CommandForms.settle(&state, context: context)
+        dropFieldNotItsOwn(&state, object, context)
         prefill(&state, object, context)
         CommandForms.settle(&state, context: context)
         return state
@@ -124,6 +125,7 @@ public enum EditForms {
             }
         }
         CommandForms.settle(&next, context: context)
+        dropFieldNotItsOwn(&next, object, context)
         if fresh {
             prefill(&next, object, context)
             CommandForms.settle(&next, context: context)
@@ -493,7 +495,8 @@ public enum EditForms {
         let fields = EditFieldList.fields(object)
         guard !fields.isEmpty else { return [] }
         let menu = fields.map { field in
-            FormChoice(.text(field.path), field.title, detail: field.path, later: field.later, indent: field.depth, isGroup: field.value == .group)
+            FormChoice(.text(field.path), field.title, detail: field.path, later: field.later, indent: field.depth, isGroup: field.value == .group,
+                       isDisabled: !applies(field, object, state, context))
         }
         var rows = [row(.editBrowserField, [pick("field", menu, .full)])]
         guard let field = fields.first(where: { $0.path == state.text("field") }) else { return rows }
@@ -509,6 +512,26 @@ public enum EditForms {
             rows.append(unset)
         }
         return rows
+    }
+
+    /// Spec 7 §3 — "a header's label", and "where the song starts in timecode here", which a header has none of: a playlist
+    /// item's two fields are each for one kind of item, and the other is disabled (Spec 10 §4).
+    static func applies(_ field: FieldTemplate, _ object: EditObject, _ state: FormState, _ context: BrowserContext) -> Bool {
+        guard object == .items, let item = item(state, context) else { return true }
+        if case .header = item.kind { return field.path == "label" }
+        return field.path != "label"
+    }
+
+    /// Another item picked has another field: the one left from the last goes, and its first is picked.
+    private static func dropFieldNotItsOwn(_ state: inout FormState, _ object: EditObject, _ context: BrowserContext) {
+        guard let field = EditFieldList.fields(object).first(where: { $0.path == state.text("field") }), !applies(field, object, state, context) else { return }
+        for key in ["field", "value", "notSet"] { state.values[key] = nil }
+        CommandForms.settle(&state, context: context)
+    }
+
+    /// The playlist item the form names.
+    static func item(_ state: FormState, _ context: BrowserContext) -> PlaylistItem? {
+        playlist(state, context)?.items.first { $0.uuid.uuidString.lowercased() == state.text("item") }
     }
 
     /// G-197 — a row for each `*` and `#` in the field's path: "a key picked from what exists or typed for a map", "a
@@ -647,6 +670,8 @@ public enum EditForms {
             return [FormControl(key, .typed(.json), width: .full, enabled: enabled)]
         case .command:
             return [FormControl(key, .typed(.command), width: .full, enabled: enabled)]
+        case .timecode:
+            return [FormControl(key, .field(placeholder: none.isEmpty ? "00:00:00:00" : none, numeric: false), width: .full, enabled: enabled)]
         case .count:
             return [number("1"), FormControl("", .unit(Strings.text(.editBrowserSlotsRange)), width: .short)]
         case .hue:
@@ -1156,6 +1181,15 @@ public enum EditForms {
             guard let typed else { throw needs(.editBrowserValue) }
             guard let n = Int(typed), (1...16).contains(n) else { throw FormProblem.bad(Strings.text(.editBrowserOutOfRange, Strings.text(.editBrowserSlotsRange))) }
             return .number(Double(n))
+        case .timecode:
+            guard let typed else {
+                if field.nullable { return .null }
+                throw needs(.editBrowserValue)
+            }
+            guard let start = FormTimecode.value(typed), let value = try? JSONCoding.encode(start) else {
+                throw FormProblem.bad(Strings.text(.editBrowserBadTimecode, typed))
+            }
+            return value
         case .choice, .hue:
             guard case .text(let word)? = state.values[key] else { throw needs(.editBrowserValue) }
             return word.isEmpty ? .null : .string(word)
@@ -1217,6 +1251,7 @@ public enum EditForms {
         case .timecode: return encoded(c.clocks.timecode).map { .object(["timecode": $0]) }
         case .keys: return .object(["bindings": .array(c.keys.compactMap { try? JSONCoding.encode($0) })])
         case .slots: return encoded(stack(state, context)?.slots.first { $0.channel == state.int("channel") })
+        case .items: return encoded(item(state, context))
         default: return nil
         }
     }
@@ -1420,6 +1455,7 @@ public enum EditForms {
         case .wholeChoice, .reference: return value.isNull ? (field.nullable ? .text("") : nil) : value.intValue.map(CommandValue.int)
         case .color: return value.isNull ? (field.nullable ? .text("") : nil) : FormColor.text(value).map(CommandValue.text)
         case .json: return .text(FormJSON.text(value))
+        case .timecode: return typedOrNone((try? JSONCoding.decode(TimecodeStart.self, from: value)).flatMap(FormTimecode.text))
         case .command:
             guard let entry = try? JSONCoding.decode(GuardedCommand.self, from: value) else { return nil }
             return CommandText.print(entry).map(CommandValue.text)
