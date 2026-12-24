@@ -105,7 +105,7 @@ He took its readings as built on 2026-12-24 (G-271 to G-278).
 
 **Area 30, timecode in and files that follow it, runs beside it** on Adam's word of the same
 day, on `area/timecode`, in the worktree `.claude/worktrees/area-timecode`, its plan approved
-on 2026-12-23. **Its second stage is reviewed (9cd6c5d, pushed) and its mockups wait for his look.** Of
+on 2026-12-23. **It has stopped for his review after its third stage, the app (f58de15, pushed).** Of
 the three tests at the Mac, the microphone's passed: a reader that asks macOS first holds up no
 output, and sound already playing misses no buffer, through the question, a yes and a no. The
 orange dot showed on both his screens; Apple's setting to hide it needs his restart into
@@ -119,9 +119,14 @@ frame when their cue is fired late, moving when timecode jumps, and freezing, ru
 playing on when it stops, with Pause, Stop, a seek, Play, the switch and a relaunch. Proved
 beside the fakes on the real decoder at its own speed. The lead a late file is opened with was
 measured on his clips and set to 500 ms, doubling to 2 s (Spec 12 §5). The engine benchmark reads
-the same before and after. `scripts/ci-local.sh` is green. He took its readings as built the same
-day (G-311 to G-332), asked for the mockups next, and leaves the soak to the end. They are drawn,
-in `nimbalyst-local/mockups/timecode.mockup.html`; no app code before his OK.
+the the same before and after. He took its readings as built the same day (G-311 to G-332) and
+leaves the soak to the end. He approved the mockups on 2026-12-24 as drawn
+(`docs/mockups/timecode.mockup.html` on the branch), and stage 3 builds them: the readout in the
+top bar, a file's state in the strip and on the Transport tab, the media inspector's two rows,
+songs' starts in the playlist with Timecode Start…, Settings ▸ Timecode, and the command
+browser's forms. Its readings, G-333 to G-344, wait for his answers. `scripts/ci-local.sh` is
+green (3,535 tests), and the branch's Release build is in the test-build chooser. Nothing brings
+real timecode in yet: MTC is stage 4, and LTC waits for the dot.
 Whichever he approves first merges, and the other takes `main` in, settles the overlaps, adds
 the rule they share (a set never follows timecode, Spec 12 §5) and runs every check again.
 Only one session at a time runs `scripts/ci-local.sh`, a timing test, or anything on his
@@ -471,9 +476,8 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-None. Area 30's mockups (2026-12-23) wait for his OK, with five places where drawing them
-departed from Spec 12 §7, listed at the page's end; its restart into Recovery, for the orange
-dot, is still his to choose a time for.
+None. Area 30's stage 3, the app, waits for his look (2026-12-24), with its readings G-333 to
+G-344; its restart into Recovery, for the orange dot, is still his to choose a time for.
 
 Area 33's readings at its first three stops (G-247 to G-278) were each answered the same day, as
 built. His "Approved." of 2026-12-24 was for stage 3; the area's brief comes after stage 4, and
