@@ -175,7 +175,8 @@ public struct MediaEntry: Codable, Equatable, Sendable {
         fps = try c.decodeIfPresent(FrameRate.self, forKey: .fps)
         width = try c.decodeIfPresent(Int.self, forKey: .width)
         height = try c.decodeIfPresent(Int.self, forKey: .height)
-        hasAudio = try c.value(.hasAudio, default: false)
+        // Spec 13 §9 — a set is sound.
+        hasAudio = try c.value(.hasAudio, default: kind == .audioSet)
         hasAlpha = try c.value(.hasAlpha, default: false)
         codec = try c.decodeIfPresent(String.self, forKey: .codec)
         poster = try c.decodeIfPresent(String.self, forKey: .poster)

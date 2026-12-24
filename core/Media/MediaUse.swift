@@ -15,14 +15,18 @@ import Foundation
 /// `edit.cueChannel` that writes, as `media replace` rewrites them (Spec 8
 /// §6); it counts for the item it resolves to, so a reference to a replaced
 /// item counts for its replacement, which is what plays and what deleting
-/// would leave missing. Presets hold no media in v1.
+/// would leave missing. Presets hold no media in v1. As corrected 2026-12-23 —
+/// "the answer also has `sets`, the audio sets that name it": each set once,
+/// a deleted one not at all.
 public struct MediaUse: Equatable, Sendable {
     public var cues = 0
     public var macros = 0
     public var presets = 0
     public var keys = 0
+    public var sets = 0
 
-    public init(cues: Int = 0, macros: Int = 0, presets: Int = 0, keys: Int = 0) {
+    public init(cues: Int = 0, macros: Int = 0, presets: Int = 0, keys: Int = 0, sets: Int = 0) {
+        self.sets = sets
         self.cues = cues
         self.macros = macros
         self.presets = presets
@@ -30,11 +34,12 @@ public struct MediaUse: Equatable, Sendable {
     }
 
     /// Spec 10 §3 — "its uses as `mediaUse` counts them in all".
-    public var total: Int { cues + macros + presets + keys }
+    public var total: Int { cues + macros + presets + keys + sets }
 
     /// The answer's fields.
     public var fields: [String: JSONValue] {
-        ["cues": .number(Double(cues)), "macros": .number(Double(macros)), "presets": .number(Double(presets)), "keys": .number(Double(keys))]
+        ["cues": .number(Double(cues)), "macros": .number(Double(macros)), "presets": .number(Double(presets)), "keys": .number(Double(keys)),
+         "sets": .number(Double(sets))]
     }
 
     /// The uses of every item anything uses, by the id references resolve to.
@@ -61,6 +66,9 @@ public struct MediaUse: Equatable, Sendable {
         for binding in machine.keys {
             guard let ref = MediaRefSites.ref(of: binding.command, inCue: false) else { continue }
             uses[target(ref), default: MediaUse()].keys += 1
+        }
+        for set in library.mediaIndex.entries + machine.mediaLocal.entries where set.kind == .audioSet && !set.isDeleted {
+            for id in Set((set.tracks ?? []).map(target)) { uses[id, default: MediaUse()].sets += 1 }
         }
         return uses
     }
@@ -99,6 +107,12 @@ public enum MediaCatalog {
             members["replacedBy"] = reached == entry.id ? .null : .string(reached)
             members["uses"] = .number(Double(uses[entry.id]?.total ?? 0))
             members["tile"] = tile(entry).map(JSONValue.string) ?? .null
+            if entry.kind == .audioSet {
+                // Spec 13 §9 — "`durationMs` is null on disk. The engine works it out, and the `media` query ... give[s] it".
+                let set = AudioSet(entry, library: library.mediaIndex, machine: machine.mediaLocal,
+                                   isPresent: { MediaResolver.presence($0, state: files) == .ok })
+                members["durationMs"] = set.durationMs(loops: entry.defaults.loop).map { .number(Double($0)) } ?? .null
+            }
             if entry.kind == .video {
                 let read = facts(entry)
                 members["needs"] = read.map { .array($0.needs(of: entry).map { .string($0.rawValue) }) } ?? .null

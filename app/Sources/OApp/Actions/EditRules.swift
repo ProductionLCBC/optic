@@ -122,7 +122,9 @@ public enum EditedObject: Equatable, Sendable {
             case .list(let number): return edit.action.isOfAChild ? .cue(list: listTitle(number)) : .list(listTitle(number))
             case .cue(let list, _): return .cue(list: listTitle(list))
             case .folder(let path): return .folder(path)
-            case .media(let id): return .media(media.first { $0.id == id }.map { ($0.entry.path as NSString).lastPathComponent } ?? id)
+            case .media(let id):
+                let named = media.first { $0.id == id }.map { $0.entry.name ?? ($0.entry.path as NSString).lastPathComponent }
+                return .media(named ?? id ?? edit.action.createdName ?? "")
             case .numbered(let type, let number?): return .numbered(type, number)
             case .slot(let stack, let channel): return .slot(stack: stack, channel: channel)
             case .machine: return .machine
@@ -141,6 +143,12 @@ private extension EditAction {
     /// The title a create names, since the playlist isn't in the catalog under a uuid yet.
     var createdTitle: String? {
         if case .create(_, _, let title) = self { return title }
+        return nil
+    }
+
+    /// Spec 13 §9 — the name a new audio set's body gives it, before the pool has an entry for it.
+    var createdName: String? {
+        if case .create(let body, _, _) = self { return body?["name"]?.stringValue }
         return nil
     }
 

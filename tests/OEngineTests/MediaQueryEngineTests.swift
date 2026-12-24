@@ -21,7 +21,8 @@ final class MediaQueryEngineTests: XCTestCase {
     func test_mediaUseAnswersTheDeleteConfirmation() throws {
         let media = try MediaFixture()
         XCTAssertEqual(ask(media, ["what": .string("mediaUse"), "media": .string(E.cross)]),
-                       ["id": .number(63), "type": .string("answer"), "cues": .number(1), "macros": .number(1), "presets": .number(0), "keys": .number(0)],
+                       ["id": .number(63), "type": .string("answer"), "cues": .number(1), "macros": .number(1), "presets": .number(0), "keys": .number(0),
+                        "sets": .number(0)],
                        "the shape Spec 8 §7 gives: the local copy's cue and the machine's macro 2")
         // After a replace, a reference to the old item counts for the new one.
         XCTAssertNil(media.run("media replace \(E.mountains) \(E.dawn)"))

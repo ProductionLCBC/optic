@@ -160,7 +160,9 @@ public enum MediaResolver {
                                 state: (MediaLocation) -> MediaFileState) -> MediaPresence {
         guard let resolution, resolution.entry.kind == .audioSet else { return presence(resolution, state: state) }
         if resolution.entry.isDeleted { return .deleted }
-        let plays = (resolution.entry.tracks ?? []).contains { song($0, library: library, machine: machine, state: state) != nil }
+        let plays = (resolution.entry.tracks ?? []).contains {
+            song($0, library: library, machine: machine, isPresent: { presence($0, state: state) == .ok }) != nil
+        }
         return plays ? .ok : .missing
     }
 
@@ -174,9 +176,9 @@ public enum MediaResolver {
     /// out: "A song that is missing, or that a replace turned into something
     /// that isn't sound". A track that names a set is no song.
     public static func song(_ track: String, library: MediaIndex, machine: MediaLocalIndex?,
-                            state: (MediaLocation) -> MediaFileState) -> MediaResolution? {
+                            isPresent: (MediaResolution) -> Bool) -> MediaResolution? {
         guard let resolution = resolve(track, library: library, machine: machine), resolution.entry.kind == .audio,
-              presence(resolution, state: state) == .ok else { return nil }
+              !resolution.entry.isDeleted, isPresent(resolution) else { return nil }
         return resolution
     }
 

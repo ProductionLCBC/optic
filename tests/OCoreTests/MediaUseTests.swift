@@ -22,7 +22,7 @@ final class MediaUseTests: XCTestCase {
         machine.keys.append(KeyBinding(device: "scheduler", when: Schedule(days: ["sunday"], time: "09:00"), command: write))
         XCTAssertEqual(MediaUse.of(F.cross, library: library, machine: machine), MediaUse(cues: 1, macros: 1, keys: 2))
         XCTAssertEqual(MediaUse.of(F.cross, library: library, machine: machine).fields,
-                       ["cues": .number(1), "macros": .number(1), "presets": .number(0), "keys": .number(2)])
+                       ["cues": .number(1), "macros": .number(1), "presets": .number(0), "keys": .number(2), "sets": .number(0)])
         // "with references that resolve to the item through a `replaced` map": list 7 names mountains, which now
         // resolves to dawn, so it counts for dawn, and nothing that plays uses mountains.
         library.mediaIndex.replaced[F.mountains] = F.dawn

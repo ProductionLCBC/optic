@@ -304,7 +304,7 @@ extension Runner {
                 return .success([])
             }
         } else {
-            applied = applyMediaEdit(media)
+            applied = applyMediaEdit(media, source: source)
         }
         switch applied {
         case .failure(let rejection):

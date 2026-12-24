@@ -17,19 +17,36 @@ extension Editor {
     /// names exists (check 5). `unset` puts a field back to none (`loop` to
     /// false), as an import leaves it. Each inverts to `set` with the value
     /// before.
-    mutating func editMedia(_ id: String, _ action: EditAction) throws -> (EditCommand, EditCommand?) {
+    ///
+    /// As corrected 2026-12-23 — "and an audio set's `name`, `tracks` and
+    /// `crossfadeMs` (Spec 13 §9)"; and `create`, which makes a set
+    /// (`createAudioSet`).
+    mutating func editMedia(_ id: String?, _ action: EditAction, makeUUID: () -> UUID) throws -> (EditCommand, EditCommand?) {
+        if case .create(let body, _, _) = action { return try createAudioSet(id, body: body, makeUUID: makeUUID) }
+        guard let id else { throw reject(.unknownObject, "the edit names no media item: edit media sha256:… ...") }
         guard let (entry, tier) = MediaResolver.entry(for: id, library: library.mediaIndex, machine: machine.mediaLocal) else {
             throw reject(.unknownObject, "\(id) isn't in either media index")
         }
+        let isSet = entry.kind == .audioSet
         let field: String
         let value: JSONValue
         switch action {
         case .set(let path, let given):
+            if isSet, let (updated, previous) = try settingAudioSet(entry, tier: tier, path, given) {
+                let logged = EditCommand(.media(id), action)
+                guard updated != entry else { return (logged, nil) }
+                put(updated, tier: tier)
+                changes.append(LibraryChange(object: "media", address: ["media": .string(id)], paths: [path]))
+                return (logged, EditCommand(.media(id), .set(path: path, value: previous)))
+            }
             field = try mediaField(path)
             value = given
         case .unset(let path):
+            if isSet, ["name", "tracks", "crossfadeMs"].contains(path) { throw reject(.badValue, "an audio set always has its \(path)") }
             field = try mediaField(path)
             value = field == "loop" ? .bool(false) : .null
+        case .delete where isSet:
+            return try removeAudioSet(entry, tier: tier)
         default:
             throw reject(.badValue, "\(action.verb) doesn't apply to media: only its defaults are set and unset")
         }
@@ -45,14 +62,19 @@ extension Editor {
             updated.poster = MediaPosters.posterPath(of: updated)
             if updated.poster != entry.poster { paths.append("poster") }
         }
-        switch tier {
-        case .library:
-            if let i = library.mediaIndex.position(of: id) { library.mediaIndex.entries[i] = updated }
-        case .machine:
-            if let i = machine.mediaLocal.position(of: id) { machine.mediaLocal.entries[i] = updated }
-        }
+        put(updated, tier: tier)
         changes.append(LibraryChange(object: "media", address: ["media": .string(id)], paths: paths))
         return (logged, EditCommand(.media(id), .set(path: "defaults." + field, value: previous)))
+    }
+
+    /// An entry changed in place, in the index that holds it.
+    mutating func put(_ entry: MediaEntry, tier: MediaTier) {
+        switch tier {
+        case .library:
+            if let i = library.mediaIndex.position(of: entry.id) { library.mediaIndex.entries[i] = entry }
+        case .machine:
+            if let i = machine.mediaLocal.position(of: entry.id) { machine.mediaLocal.entries[i] = entry }
+        }
     }
 
     /// Spec 5 §6, check 3 — the path names one of the defaults; the entry's
@@ -108,7 +130,11 @@ extension Editor {
         }
         if let offset = end.offsetMs {
             guard offset >= 0 else { throw reject(.badValue, "defaults.end's offset is 0 or more") }
-            if let duration = entry.durationMs, offset > duration {
+            // Spec 13 §9 — a set's length is worked out, over every song it names, there now or not.
+            let length = entry.kind == .audioSet
+                ? AudioSet(entry, library: library.mediaIndex, machine: machine.mediaLocal, isPresent: { _ in true }).durationMs(loops: false)
+                : entry.durationMs
+            if let duration = length, offset > duration {
                 throw reject(.badValue, "defaults.end's offset \(offset) ms is longer than the item, \(duration) ms")
             }
         }
@@ -117,6 +143,10 @@ extension Editor {
 
     /// Spec 5 §6, checks 4 and 5 — one default, typed and range-checked.
     func setMediaDefault(_ field: String, _ value: JSONValue, in d: inout MediaDefaults, of entry: MediaEntry) throws {
+        // Spec 13 §9 — a set's "trims, grade, sync offset, thumbnail frame and timecode can't be set: `badValue`".
+        if entry.kind == .audioSet, !Self.audioSetDefaults.contains(field) {
+            throw reject(.badValue, "an audio set has no \(field): its songs have their own")
+        }
         func integer() throws -> Int? {
             if value.isNull { return nil }
             guard let n = value.doubleValue, n.rounded() == n, abs(n) < 1e12 else {

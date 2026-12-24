@@ -31,8 +31,9 @@ public enum EditAddress: Hashable, Sendable {
     /// Spec 5 §3 as corrected 2026-12-07 (Area 25) — "`library` for
     /// `library.json`, whose one editable part is a section name's hue by its key".
     case library
-    /// `media sha256:…`: "Media index entries are named by id".
-    case media(String)
+    /// `media sha256:…`, `media set:…`: "Media index entries are named by id"; none in `edit media create {…}` until the
+    /// engine picks a set's UUID (Spec 5 §4 as corrected 2026-12-23).
+    case media(String?)
 
     /// The `object` word of the object form.
     public var object: String {
@@ -290,7 +291,7 @@ extension EditCommand {
         case "keys": return .keys
         case "machine": return .machine
         case "library": return .library
-        case "media": return .media(try string(fields, "media"))
+        case "media": return .media(try stringIfPresent(fields, "media"))
         default:
             guard let type = NumberedType(editWord: object), type != .list else { throw corrupt("\(object) is not something an edit names") }
             return .numbered(type, try intIfPresent(fields, object))

@@ -1381,7 +1381,7 @@ public enum EditForms {
         case .keys: return (.keys, [:])
         case .machine: return (.settings, [:])
         case .library: return (.sectionColors, [:])
-        case .media(let id): return (.mediaDefaults, ["media": .text(id)])
+        case .media(let id): return id.map { (.mediaDefaults, ["media": .text($0)]) }
         case .numbered(let type, let n):
             guard let object = EditObject.allCases.first(where: { $0.type == type && $0 != .lists }) else { return nil }
             return (object, n.map { ["number": .int($0)] } ?? [:])
