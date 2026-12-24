@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/channels.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/channels.schema.json",
   "title": "channels.json",
   "description": "Spec 1 §2 — Channel: number, label, uuid, defaultPreset, defaults, decoderCap, audioOutputs, renderSize, textThumbnail, usualContent.",
   "type": "object",

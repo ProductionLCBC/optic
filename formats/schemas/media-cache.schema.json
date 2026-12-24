@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/media-cache.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/media-cache.schema.json",
   "title": "media-cache.json",
   "description": "Spec 8 §4 — the machine's media cache: a record for every file the media walk last found and hashed, with its folder (the media root or machine/media/), path, size, modification date and hash, and for a video what Spec 13 §5's check read of it (facts). Written by the engine; the loader leaves it alone.",
   "type": "object",

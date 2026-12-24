@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/clocks.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/clocks.schema.json",
   "title": "clocks.json",
   "description": "Spec 1 §3 and Spec 12 §4 — this Mac's timecode input: timecode {input, offsetMs, firstHour}, written whole once any part of it is set, and left out until then. input is null for none, an audio input's channel carrying LTC (channel counts from 1), or a MIDI source sending MTC. clocks stays reserved and is kept as read.",
   "type": "object",

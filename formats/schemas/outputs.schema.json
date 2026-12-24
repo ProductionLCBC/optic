@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/outputs.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/outputs.schema.json",
   "title": "outputs.json",
   "description": "Spec 1 §3 — Output: kind, device, format {width, height, rate {num, den}, interlaced}, colorRange, genlock (SDI only), defaultStack, keyFillPartner, keyMode, transitions {switch, blackout}.",
   "type": "object",

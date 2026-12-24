@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/macro.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/macro.schema.json",
   "title": "macros/NNN-slug.json",
   "description": "Spec 1 §2 — Macro: commands (command objects of §6, each with an optional when guard, Spec 2 §7), color, tileLabel. Scope is computed, not stored.",
   "type": "object",

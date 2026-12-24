@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/machine.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/machine.schema.json",
   "title": "machine.json",
   "description": "Spec 1 §3 — machine settings: uuid, campusName, defaultRole, operatorLock, libraryMode, mediaRoot, defaultImportFolder, dropChannels (Spec 8 §8), optimizeOnImport (Spec 13 §2, optional), fallbackFont, thumbnailStack, decoderCapDefault, tracking, timers, popups, timeFormat, timeZone, startupMacro, shutdownMacro, restoreLastState, snapshots, commandBar, network.",
   "type": "object",

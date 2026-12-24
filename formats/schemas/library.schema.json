@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/library.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/library.schema.json",
   "title": "library.json",
   "description": "Spec 1 §5 — the library root's own document: schema, library uuid, name, and sectionHues (Spec 7 §2).",
   "type": "object",

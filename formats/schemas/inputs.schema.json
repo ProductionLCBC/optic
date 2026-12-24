@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/inputs.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/inputs.schema.json",
   "title": "inputs.json",
   "description": "Spec 1 §3 — Input: kind (sdi, ndi, camera, screen), device, format, deinterlace, colorRange, audioMap, bufferingMs, expected (for pre-flight).",
   "type": "object",

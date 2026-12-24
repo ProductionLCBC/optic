@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/media-local.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/media-local.schema.json",
   "title": "media-local.json",
   "description": "Spec 1 §7 — the machine index: local-only media with the same entry shape as the library index, its files in machine/media/ (Spec 8 §2); overrides from id to a path relative to machine/media/, or absolute; and its own replaced map, written while it holds a mapping.",
   "type": "object",
