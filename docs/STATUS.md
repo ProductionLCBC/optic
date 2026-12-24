@@ -45,7 +45,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | merged | Adam's `approved` on 2026-12-08 ("This looks good to me, approved."), as built, with the brief's recommended answers to its six readings; no soak, on his word at stop 2; every spec correction on the branch before its code (1c93719; Spec 11 §14's G-120 to G-131 and G-168); `area/end-actions` merged into `main` with `--no-ff` (6904de4), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | merged | Merged 2026-12-08 (230b2fa) on Adam's `approved` after his third try of its build, as built, with the recommended answers to its twelve readings (G-171 to G-180, G-183, G-184); the four faults his tries found fixed first (G-170, G-181, G-182). |
 | 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | shipped | Merged 4e09d6a on Adam's `approved` ("Ok approved.", 2026-12-13) after his try of round 2, as built, with the recommended answers to its five readings (G-209 to G-212, G-214). Built after his answers to its plan (G-185 to G-190) and at stop 1 (G-191 to G-208), the corrections on the branch before the code (90bd786), OCore's edit tables public (8e51aaa); round 2 after his first try made the forms' look consistent and built his answer, one edge (c8bba93, G-213 in 026fe19). |
-| 30 | Timecode in, and files that follow it: LTC through a reader app of its own, following per file, song starts, the readout and Settings, then MTC | `specs/12-timecode.md` | in progress | Started on 2026-12-23 on `area/timecode`, its plan approved, beside Area 33. Four stages, stopping for his review after the second and the third; stage 1 starts with three tests at the Mac that need his clicks. |
+| 30 | Timecode in, and files that follow it: LTC through a reader app of its own, following per file, song starts, the readout and Settings, then MTC | `specs/12-timecode.md` | in progress | Started on 2026-12-23 on `area/timecode`, its plan approved, beside Area 33. Four stages, stopping for his review after the second and the third. Stage 2, files that follow in the core and the engine, is built and waits for his look (9cd6c5d); reading LTC waits for the orange dot, which needs his restart. |
 | 31 | The timecode timeline (edit mode): cues that fire at a time, times typed, grabbed or recorded, the internal clock | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
 | 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
 | 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | in progress | Started on 2026-12-23 on `area/optimize`, its plan approved, beside Area 30. Four stages, each stopping for his review. Stage 1, the rules in `core/`, is reviewed (ba02edb); stage 2, the engine converting, is being built. A real iPhone clip is still to be tried: he has none for now. |
@@ -71,9 +71,22 @@ won't for a while, so that one check waits until he does; clips made to be like 
 
 **Area 30, timecode in and files that follow it, runs beside it** on Adam's word of the same
 day, on `area/timecode`, in the worktree `.claude/worktrees/area-timecode`, its plan approved
-on 2026-12-23. Its first stage starts with three tests at the Mac that need his clicks:
-whether a reader that asks macOS for the microphone leaves the sound alone, twice over, and
-whether macOS's orange dot shows on the outputs. No code is written yet.
+on 2026-12-23. **It has stopped for his review after its second stage (9cd6c5d, pushed).** Of
+the three tests at the Mac, the microphone's passed: a reader that asks macOS first holds up no
+output, and sound already playing misses no buffer, through the question, a yes and a no. The
+orange dot showed on both his screens; Apple's setting to hide it needs his restart into
+Recovery, which he put off, so nothing that reads LTC is built yet (its decoder, the reader app,
+what opens it, its place in the bundle). Built instead, on his word: timecode's labels, rates and
+distances; this Mac's input, offset and first hour; the switch; the rule that says which readings
+count; the topic, OSC and log. Then stage 2, tested with scripted timecode: a file's and a
+write's setting, a song's start by its item, its list or its place, and files that follow in the
+engine, waiting on their first frame, starting with the song, coming up mid-song on the right
+frame when their cue is fired late, moving when timecode jumps, and freezing, running on or
+playing on when it stops, with Pause, Stop, a seek, Play, the switch and a relaunch. Proved
+beside the fakes on the real decoder at its own speed. The lead a late file is opened with was
+measured on his clips and set to 500 ms, doubling to 2 s (Spec 12 §5). The engine benchmark reads
+the same before and after. `scripts/ci-local.sh` is green. Next, on his answers: the mockups, or
+the restart and the dot. Its readings G-311 to G-332 are in the stop's message.
 Whichever he approves first merges, and the other takes `main` in, settles the overlaps, adds
 the rule they share (a set never follows timecode, Spec 12 §5) and runs every check again.
 Only one session at a time runs `scripts/ci-local.sh`, a timing test, or anything on his
@@ -423,7 +436,9 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-None. Area 33's readings at its first stop were answered "1 ok" the same day, as built. Still
+None. Area 30's second stop (2026-12-23) asks him three things: its readings (G-311 to G-332),
+what comes next (the mockups, or the restart into Recovery for the orange dot), and whether he
+wants a soak of files that follow before its brief. Area 33's readings at its first stop were answered "1 ok" the same day, as built. Still
 owed when he has one: a real iPhone clip, portrait and HDR, converted and looked at, read where
 it is and never copied into the repository. The media fixes' brief (the final message of their session, 2026-12-23) was answered
 "Approved.": approved as built, with the recommended answer to each of the six readings,
