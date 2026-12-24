@@ -207,7 +207,11 @@ final class StripCellView: Surface {
         }
         meter.isHidden = !cell.hasMeter
         // The parts in one order, whichever were made again: VoiceOver's order within the cell.
-        let ordered: [NSView] = [picture, text, setGlyph, badge, label, kind, detail, remaining, meter, transition] + tags + buttons + dots + [dropNote, hold]
+        var ordered: [NSView] = [picture, text, setGlyph, badge, label, kind, detail, remaining, meter, transition]
+        ordered.append(contentsOf: tags)
+        ordered.append(contentsOf: buttons)
+        ordered.append(contentsOf: dots)
+        ordered.append(contentsOf: [dropNote, hold])
         if !subviews.elementsEqual(ordered, by: ===) { subviews = ordered }
         // Spec 10 §15 — "Every control has a label and its state ("Channel 2 Foreground, text, "Great is Thy
         // faithfulness", locked, in stacks 1 and 2")."

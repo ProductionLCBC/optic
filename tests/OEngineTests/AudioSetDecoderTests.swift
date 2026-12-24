@@ -22,7 +22,8 @@ final class AudioRingTakeBackTests: XCTestCase {
         XCTAssertEqual(stood, [50, 51, 52, 53])
         XCTAssertEqual(ring.framesWritten, 50)
         XCTAssertEqual(ring.write((0..<70).map { Float(1000 + $0) }), 70, "all but what is still to be heard is free")
-        XCTAssertEqual(read(ring, 200), (30..<50).map(Float.init) + (0..<70).map { Float(1000 + $0) })
+        let kept: [Float] = (30..<50).map { Float($0) }, again: [Float] = (1000..<1070).map { Float($0) }
+        XCTAssertEqual(read(ring, 200), kept + again)
         // Nothing written past it, and a frame already heard.
         XCTAssertEqual(ring.takeBack(toFrame: 500), 120)
         ring.write([1, 2, 3])

@@ -169,14 +169,17 @@ struct ConvertClip {
     func fill(_ buffer: CVPixelBuffer, _ x: Float, _ y: Float, _ w: Float, _ h: Float, _ ycc: SIMD3<Float>, _ a: Float, field: Int? = nil) {
         let (x0, y0) = stored(x, y), (x1, y1) = stored(x + w, y + h)
         func span(_ a: Float, _ b: Float, _ size: Int) -> Range<Int> {
-            let from = max(0, Int((min(a, b) * Float(size) / 2).rounded()) * 2), to = min(size, Int((max(a, b) * Float(size) / 2).rounded()) * 2)
+            let half = Float(size) / 2
+            let low: Float = (min(a, b) * half).rounded(), high: Float = (max(a, b) * half).rounded()
+            let from = max(0, Int(low) * 2), to = min(size, Int(high) * 2)
             return from..<max(from, to)
         }
         let across = span(x0, x1, width), down = span(y0, y1, height)
         guard !across.isEmpty else { return }
         if alpha {
             guard let base = CVPixelBufferGetBaseAddress(buffer) else { return }
-            var pixel: [UInt16] = [UInt16(a * 65535), UInt16((16 + 219 * ycc.x) * 256), UInt16((128 + 224 * ycc.y) * 256), UInt16((128 + 224 * ycc.z) * 256)]
+            let luma: Float = (16 + 219 * ycc.x) * 256, blue: Float = (128 + 224 * ycc.y) * 256, red: Float = (128 + 224 * ycc.z) * 256
+            var pixel: [UInt16] = [UInt16(a * 65535), UInt16(luma), UInt16(blue), UInt16(red)]
             for row in down { memset_pattern8(base + row * CVPixelBufferGetBytesPerRow(buffer) + across.lowerBound * 8, &pixel, across.count * 8) }
             return
         }

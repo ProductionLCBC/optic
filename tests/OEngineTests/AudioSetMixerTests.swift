@@ -77,7 +77,10 @@ final class AudioSetMixerTests: XCTestCase {
     /// Spec 13 §12 — "each song's samples where the timeline has them, over an hour": nineteen songs, their gains their own,
     /// round and round.
     func test_everySampleIsWhereTheTimelineHasItOverAnHour() {
-        let lengths = (0..<19).map { 150 + Double(($0 * 37) % 101) + 0.123 * Double($0) }
+        let lengths = (0..<19).map { (n: Int) -> Double in
+            let whole = 150 + (n * 37) % 101
+            return Double(whole) + 0.123 * Double(n)
+        }
         let set = FakeSongs.set(lengths, gains: (0..<19).map { Double($0 % 4) * -3 })
         let songs = FakeSongs(), mixer = mixer(set, songs)
         var cursor = Cursor(position: 0)
