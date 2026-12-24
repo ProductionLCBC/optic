@@ -111,6 +111,15 @@ public struct InOutInspector: Equatable, Sendable {
         case audioClear
         /// A write can't name the channel's transition over its item's own (G-169): the format's write has no way to.
         case itemNamesTransition
+        /// Spec 12 §7 — "A file that follows timecode doesn't loop".
+        case followsTimecode
+        /// The When it stops row and its fields, while the file isn't set to follow.
+        case doesntFollow
+        /// What was typed isn't a timecode; At a Timecode with none typed.
+        case notATimecode
+        case needsTimecode
+        /// Spec 12 §4 — Run On is from half a second to an hour.
+        case runOnRange
     }
 
     /// Spec 11 §4 as corrected 2026-12-08 (Area 27) — the end action's pop-up: "Loop, Hold and Clear".
@@ -166,6 +175,18 @@ public struct InOutInspector: Equatable, Sendable {
     /// Spec 11 §4 as corrected 2026-12-08 (G-108 to G-114) — "the item's thumbnail frame wherever it is set", in
     /// Defaults… and in a cue's content popover alike; nil for the poster's frame.
     public private(set) var thumbnailMs: Int?
+    /// Spec 12 §7 — whether the item can follow timecode at all: a video or a sound.
+    public let takesTimecode: Bool
+    /// What it follows: the write's own, nil for "Item's Default"; an item's, Off being no default.
+    public internal(set) var followChoice: FollowChoice?
+    /// With the Song's offset, nil for none; At a Timecode's label, with the rate coming in when it was typed.
+    public internal(set) var songOffsetMs: Int?
+    public internal(set) var atStart: TimecodeStart?
+    /// What it does when timecode stops, the same way; Run On's time.
+    public internal(set) var stopChoice: StopChoice?
+    public internal(set) var runsOnMs: Int?
+    /// Spec 12 §4 — the rate timecode comes in at now, which a timecode typed now holds; nil while none runs.
+    public var comingIn: TimecodeRate?
 
     /// A cue's media write on `entry`'s item, with the item's own thumbnail frame (G-114).
     public init(write media: MediaContent, entry: MediaEntry, transitions: [Transition] = []) {
@@ -177,7 +198,9 @@ public struct InOutInspector: Equatable, Sendable {
         if media.loop || media.end == nil { endChoice = media.loop ? .loop : nil }
         self.transitions = transitions
         thumbnailMs = entry.defaults.thumbnailMs
+        takesTimecode = entry.kind == .video || entry.kind == .audio
         (kind, lengthMs, grid, itemDefaults, headMs) = Self.item(entry)
+        read(timecode: media.timecode)
         headMs = startHead()
     }
 
@@ -190,7 +213,9 @@ public struct InOutInspector: Equatable, Sendable {
         (endChoice, clearTransition, clearOffsetMs) = Self.end(loop: entry.defaults.loop, end: entry.defaults.end, fallback: .channels)
         self.transitions = transitions
         thumbnailMs = entry.defaults.thumbnailMs
+        takesTimecode = entry.kind == .video || entry.kind == .audio
         (kind, lengthMs, grid, itemDefaults, headMs) = Self.item(entry)
+        read(timecode: entry.defaults.timecode)
         headMs = startHead()
     }
 
@@ -247,9 +272,11 @@ public struct InOutInspector: Equatable, Sendable {
         return (fallback(.out) ?? lengthMs).map { TrimClock.text(ms: $0) } ?? ""
     }
     /// "A pair a later edit of the item's defaults broke opens with both fields outlined in red".
-    public var isBroken: Bool { saveRefusal != nil }
+    public var isBroken: Bool { pointsRefusal != nil }
+    /// Why it can't be saved: its points, or At a Timecode with none typed.
+    public var saveRefusal: Refusal? { pointsRefusal ?? timecodeRefusal }
     /// "The points in force keep 0 ≤ In < Out ≤ the item's length".
-    public var saveRefusal: Refusal? {
+    private var pointsRefusal: Refusal? {
         guard isTimed else { return nil }
         if let lengthMs, outForce > lengthMs { return .pastEnd(lengthMs) }
         return inForce >= outForce ? .inAtOrAfterOut(outForce) : nil
@@ -467,13 +494,17 @@ public struct InOutInspector: Equatable, Sendable {
     // MARK: - The end action (Spec 11 §4 as corrected 2026-12-08, Area 27)
 
     /// The item's own action: "`defaults.loop` and else `defaults.end` ..., else `hold`" (Spec 3 §4).
+    ///
+    /// Spec 12 §4 — "while it follows its Loop counts as Hold (choice TC-5)".
     public var itemEnd: EndChoice {
-        itemDefaults.loop ? .loop : (itemDefaults.end?.action == .clear ? .clear : .hold)
+        itemDefaults.loop ? (followsTimecode ? .hold : .loop) : (itemDefaults.end?.action == .clear ? .clear : .hold)
     }
+    /// The action chosen as the pop-up shows it: an item's own Loop is Hold while it follows, and is kept.
+    public var shownEnd: EndChoice? { followsTimecode && endChoice == .loop ? .hold : endChoice }
     /// The item's own Clear, when its action is one: what a write's Clear settings fall back to, part by part (G-123).
     private var itemClear: EndAction? { itemDefaults.loop || itemDefaults.end?.action != .clear ? nil : itemDefaults.end }
     /// The action in force: the write's own, else the item's; an item's, Hold being no default.
-    public var endInForce: EndChoice { endChoice ?? (purpose == .write ? itemEnd : .hold) }
+    public var endInForce: EndChoice { shownEnd ?? (purpose == .write ? itemEnd : .hold) }
     /// "Two rows follow, always there and disabled unless Clear is in force, chosen or the item's".
     public var clearInForce: Bool { isTimed && endInForce == .clear }
     /// "On an audio item the transition and its length are disabled" (G-122).
@@ -531,8 +562,13 @@ public struct InOutInspector: Equatable, Sendable {
 
     /// "Item's Default writing none of the end, the clear's settings included, and the others written as chosen"
     /// (G-124). Defaults… has no Item's Default: none is Hold.
-    public mutating func choose(end choice: EndChoice?) {
+    ///
+    /// Spec 12 §7 — "While it follows, At the end's Loop is disabled, saying "A file that follows timecode doesn't loop"".
+    @discardableResult
+    public mutating func choose(end choice: EndChoice?) -> Refusal? {
+        if choice == .loop, followsTimecode { return .followsTimecode }
         endChoice = choice ?? (purpose == .defaults ? .hold : nil)
+        return nil
     }
 
     /// The Clear with pop-up. "Item's Default ... taking back the transition and its length and keeping the start"; "A
@@ -600,6 +636,7 @@ public struct InOutInspector: Equatable, Sendable {
         made.inMs = inMs
         made.outMs = outMs
         (made.loop, made.end) = Self.written(endChoice, transition: clearTransition, offset: clearOffsetMs, old: original.end)
+        made.timecode = timecode(from: original.timecode)
         return made
     }
 
@@ -620,6 +657,7 @@ public struct InOutInspector: Equatable, Sendable {
         case .clear:
             (made.loop, made.end) = Self.written(.clear, transition: clearTransition, offset: clearOffsetMs, old: old.end)
         }
+        made.timecode = timecode(from: old.timecode)
         return thumbnail(on: made)
     }
 

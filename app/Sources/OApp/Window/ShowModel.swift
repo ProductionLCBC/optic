@@ -49,7 +49,7 @@ public final class ShowModel {
     public var onRevealCue: ((_ item: String?, _ list: String, _ cue: String) -> Void)?
 
     public let store: ShowStore
-    private let clock: any AppClock
+    let clock: any AppClock
 
     /// How a request reaches the engine: the session's `send`. Nil while no engine is connected.
     public var transmit: ((EngineRequest, @escaping (Reply?) -> Void) -> Void)?
@@ -586,7 +586,7 @@ public final class ShowModel {
         stripView.channels(store.catalog?.channels ?? [], stacks: store.catalog?.stacks ?? [])
     }
 
-    private func elapsedMs(channel: Int) -> Int {
+    func elapsedMs(channel: Int) -> Int {
         store.channelAt[channel].map { Int((clock.now - $0) * 1000) } ?? 0
     }
 

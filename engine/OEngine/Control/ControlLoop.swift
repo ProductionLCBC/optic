@@ -802,7 +802,6 @@ public final class ControlLoop: @unchecked Sendable {
                 soundCantBeRead(&m, channel: channel, frame: frame)
                 rt.live = .media(m)
             }
-            // The picture's own readers below are the live file's; a write still on its way has none until it lands.
             if case .content(.media(var m))? = rt.outgoing, m.audioDecoder?.isFailed == true {
                 soundCantBeRead(&m, channel: channel, frame: frame)
                 rt.outgoing = .content(.media(m))

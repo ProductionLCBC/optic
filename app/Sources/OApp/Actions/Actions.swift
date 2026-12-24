@@ -74,6 +74,9 @@ public enum Actions {
         Sending(Selection.expand(channels) { .channelTransport(channel: .number($0), mode: mode) })
     }
 
+    /// Spec 12 §7 — the top bar's readout: "a click sends `timecode follow toggle`".
+    public static func toggleTimecode() -> Sending { Sending([.timecodeFollow(state: .toggle)]) }
+
     /// Spec 10 §7 as corrected 2026-11-30 — "A click on the scrubber moves the head there and sends `channel N
     /// seek`"; Start (`channel N seek 0`), Back 10 and Ahead 10 send one too.
     public static func seek(channel: Int, to ms: Int) -> Sending {

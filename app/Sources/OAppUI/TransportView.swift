@@ -46,6 +46,12 @@ final class TransportView: Surface {
     let play = FlatButton(Strings.text(.transportPlay), style: .strong)
     let pause = FlatButton(Strings.text(.transportPause), style: .strong)
     let none = Kit.label(Strings.text(.transportNone), .body, color: Palette.dimText)
+    /// Spec 12 §7 — what a file that follows timecode is doing, in the strip's words, at the title's right; and for one that
+    /// runs on for a set time "Keep Playing there, words at the title's right beside its state, which sends `play`".
+    let timecodeState = Kit.label("", .secondary, color: Palette.dimText, digits: .tabular)
+    let keepPlaying = FlatButton(Strings.text(.inspectorStopPlay), style: .bare)
+    /// Whether the middle button pauses: Play stands for a file timecode holds or the operator let go, playing or not.
+    private var pauses = false
 
     /// The rows, top to bottom, at their places in every state (Spec 10 §7 as corrected 2026-12-06): 12, the title 20,
     /// 12, the scrubber's row 28, 12, the buttons 40, 12, the end behavior 28, 12, the clear's line 28 (Area 27), 12.
@@ -97,9 +103,10 @@ final class TransportView: Surface {
             button.menuProvider = { [weak self] in self?.stepMenu() }
         }
         playPause.onPress = { [weak self] in self?.send { panel in
-            guard case .one(let channel, _, _, let playing, _) = panel else { return nil }
-            return Actions.transport(playing ? .pause : .play, channels: [channel])
+            guard let self, case .one(let channel, _, _, _, _) = panel else { return nil }
+            return Actions.transport(self.pauses ? .pause : .play, channels: [channel])
         } }
+        keepPlaying.onPress = { [weak self] in self?.send { Actions.transport(.play, channels: $0.channels) } }
         stop.onPress = { [weak self] in self?.send { Actions.transport(.stop, channels: $0.channels) } }
         play.onPress = { [weak self] in self?.send { Actions.transport(.play, channels: $0.channels) } }
         pause.onPress = { [weak self] in self?.send { Actions.transport(.pause, channels: $0.channels) } }
@@ -124,6 +131,10 @@ final class TransportView: Surface {
         for view in [header, scrubber, elapsed, remaining, start, back, playPause, ahead, stop, atEnd, ending, clearLine, play, pause, none] as [NSView] {
             addSubview(view)
         }
+        timecodeState.isHidden = true
+        keepPlaying.isHidden = true
+        addSubview(timecodeState, positioned: .above, relativeTo: header)
+        addSubview(keepPlaying, positioned: .above, relativeTo: timecodeState)
     }
 
     /// The form the line opens: the inspector's Clear with and Starts rows, then Cancel and Set (Spec 10 §7 as
@@ -147,10 +158,10 @@ final class TransportView: Surface {
     }
 
     /// The buttons shown now, in the row's order, then the end behavior's and the clear's line, for the tab's `controls`.
-    var shownControls: [FlatButton] { rowButtons(panel) + ending.segments + [clearLine] }
+    var shownControls: [FlatButton] { rowButtons(panel) + ending.segments + [clearLine] + (keepPlaying.isHidden ? [] : [keepPlaying]) }
 
     /// The labels shown now, for the tab's `labels`.
-    var shownLabels: [NSTextField] { [header, elapsed, remaining, atEnd] }
+    var shownLabels: [NSTextField] { [header, elapsed, remaining, atEnd] + (timecodeState.isHidden ? [] : [timecodeState]) }
 
     private func send(_ sending: (TransportPanel) -> Sending?) {
         if let made = sending(panel) { model.send(made) }
@@ -207,20 +218,29 @@ final class TransportView: Surface {
         case .several: (isOne, isSeveral) = (false, true)
         case .none: (isOne, isSeveral) = (false, false)
         }
+        let channel: Int? = { if case .one(let number, _, _, _, _) = next { return number }; return nil }()
+        // Spec 12 §7 — "the scrubber, Start, Back and Ahead are disabled while a file is waiting or following, and work in
+        // every other state"; and a file that follows doesn't loop.
+        let code = channel.flatMap { model.fileTimecode(channel: $0) }
+        let isPlaced = code?.isPlacedByTimecode ?? false
+        let placed = isPlaced ? Strings.text(.transportPlacedByTimecode) : nil
         for button in [start, back, playPause, ahead, stop, play, pause] {
-            let enabled = canSend && (isOne || (isSeveral && rowButtons(next).contains { $0 === button }))
+            let moves = button === start || button === back || button === ahead
+            let enabled = canSend && (isOne || (isSeveral && rowButtons(next).contains { $0 === button })) && !(moves && isPlaced)
             if button.isEnabled != enabled { button.isEnabled = enabled }
-            button.reason = ShowWording.unavailable(away)
+            button.reason = ShowWording.unavailable(away) ?? (moves ? placed : nil)
         }
         for segment in ending.segments {
-            let enabled = canSend && isOne
+            let loops = segment === loop && code != nil
+            let enabled = canSend && isOne && !loops
             if segment.isEnabled != enabled { segment.isEnabled = enabled }
-            segment.reason = ShowWording.unavailable(away)
+            segment.reason = ShowWording.unavailable(away) ?? (loops ? Strings.text(.inspectorFollowsTimecode) : nil)
         }
-        let scrubs = canSend && isOne
+        let scrubs = canSend && isOne && !isPlaced
         if scrubber.isEnabled != scrubs { scrubber.isEnabled = scrubs }
+        scrubber.toolTip = placed
+        show(code, canSend: canSend, away: away)
         // The clear's line (Area 27): what the channel keeps, enabled only with Clear in force; "–" otherwise.
-        let channel: Int? = { if case .one(let number, _, _, _, _) = next { return number }; return nil }()
         line = ClearLine.make(panel: next, content: channel.flatMap { model.store.channels[$0]?.content },
                               transitions: model.store.catalog?.transitions ?? [])
         fitClearLine()
@@ -250,9 +270,10 @@ final class TransportView: Surface {
             // still across the states.
             measureTimes(durationMs: duration)
             scrubber.set(positionMs: position, durationMs: duration)
-            let title = Strings.text(playing ? .transportPause : .transportPlay)
+            pauses = playing && code?.takesPlay != true
+            let title = Strings.text(pauses ? .transportPause : .transportPlay)
             if playPause.title != title { playPause.title = title }
-            let symbol = playing ? "pause.fill" : "play.fill"
+            let symbol = pauses ? "pause.fill" : "play.fill"
             if playPause.symbol != symbol { playPause.symbol = symbol }
             let chosen = ["loop", "hold", "clear"].firstIndex(of: end)
             if ending.selected != chosen { ending.selected = chosen }
@@ -263,6 +284,29 @@ final class TransportView: Surface {
         }
         showTimes()
         if kindChanged { needsLayout = true }
+    }
+
+    /// Spec 12 §7 — the file's state beside the title, and Keep Playing while it runs on for a set time.
+    private func show(_ code: FileTimecode?, canSend: Bool, away: Unavailable?) {
+        let words = code.map { TimecodeWording.state($0.state, leftMs: $0.leftMs) } ?? ""
+        let limited = code?.state == .runningOn && code?.leftMs != nil
+        if timecodeState.stringValue != words {
+            // Only a change of width moves the title's end: the time left counts down in tabular digits.
+            if timecodeState.stringValue.count != words.count || limited == keepPlaying.isHidden { needsLayout = true }
+            timecodeState.stringValue = words
+        }
+        let color = StripCellView.remainingColor(code.map { .timecode($0.state, leftMs: $0.leftMs) })
+        if timecodeState.textColor != color { timecodeState.textColor = color }
+        if timecodeState.isHidden != (code == nil) {
+            timecodeState.isHidden = code == nil
+            needsLayout = true
+        }
+        if keepPlaying.isHidden == limited {
+            keepPlaying.isHidden = !limited
+            needsLayout = true
+        }
+        if keepPlaying.isEnabled != canSend { keepPlaying.isEnabled = canSend }
+        keepPlaying.reason = ShowWording.unavailable(away)
     }
 
     /// The seek head and the times, from the model's position now: on the display's refresh while one channel's media
@@ -328,7 +372,19 @@ final class TransportView: Surface {
         let regular = Kit.Height.regular, large = Kit.Height.large, gap = Kit.controlGap
         none.frame = .zero
         // The title, at the left edge.
-        header.frame = NSRect(x: 0, y: Self.titleY, width: w, height: 20)
+        // Spec 12 §7 — then, for a file that follows, its state and Keep Playing at the right; "a long file name gives way".
+        var right = w
+        if !keepPlaying.isHidden {
+            let size = keepPlaying.fitting
+            keepPlaying.frame = NSRect(x: w - size.width + keepPlaying.wordsInset, y: Self.titleY + (20 - size.height) / 2, width: size.width, height: size.height)
+            right = keepPlaying.frame.minX + keepPlaying.wordsInset - Kit.rowGap
+        }
+        if !timecodeState.isHidden {
+            let width = min(Kit.width(of: timecodeState), max(0, right - 80))
+            timecodeState.frame = NSRect(x: right - width, y: Self.titleY + 2, width: width, height: 16)
+            right = timecodeState.frame.minX - Kit.rowGap
+        }
+        header.frame = NSRect(x: 0, y: Self.titleY, width: max(0, right), height: 20)
         // "the time played at its left and the time left at its right", the scrubber between them; its track starts
         // 8 points after the time played and ends 8 before the time left.
         let rowY = Self.scrubberY

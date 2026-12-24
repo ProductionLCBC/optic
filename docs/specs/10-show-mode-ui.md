@@ -151,6 +151,7 @@ LAN clients also have `preview`, which the app doesn't use: a JPEG of each stack
 | `app` | Names the connection as the operator app, with its bundle's path, which the engine opens again if the connection closes with neither `bye` nor `stop` (§2; added 2026-12-08 for Area 28) | `ok` |
 | `bye` | Says the app is quitting on purpose, so the engine doesn't open it again (§2; Area 28) | `ok` |
 | `timecode` | A reading from the timecode reader, which alone may send it (Spec 12 §6) | None, unless refused |
+| `askTimecode` | Clears macOS's answer for the timecode reader and opens it again, so macOS asks once more: Ask Again (Spec 12 §3 and §7; added 2026-12-24 for Area 30) | `ok`, or `conflict` where no LTC is read |
 | `passcode`, `unlock`, `resetPasscode`, `token`, `newToken` | §12 | |
 
 **Notes.** The app notes these UI-only moments in the command log (Spec 9 §2), and nothing else:

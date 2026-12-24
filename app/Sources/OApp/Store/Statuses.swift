@@ -127,9 +127,12 @@ public struct ChannelContent: Equatable, Sendable {
     public var endTransition: TransitionSetting?
     public var endOffsetMs: Int?
     public var endStartMs: Int?
+    /// Spec 12 §6 — what a file that follows timecode is doing; nil for one that doesn't.
+    public var timecode: FileTimecode?
 
     public init(kind: Kind, label: String, hasPicture: Bool = false, hasAudio: Bool = false, durationMs: Int? = nil, positionMs: Int? = nil,
-                soundFailed: Bool = false, endTransition: TransitionSetting? = nil, endOffsetMs: Int? = nil, endStartMs: Int? = nil) {
+                soundFailed: Bool = false, endTransition: TransitionSetting? = nil, endOffsetMs: Int? = nil, endStartMs: Int? = nil,
+                timecode: FileTimecode? = nil) {
         self.kind = kind
         self.label = label
         self.hasPicture = hasPicture
@@ -140,6 +143,7 @@ public struct ChannelContent: Equatable, Sendable {
         self.endTransition = endTransition
         self.endOffsetMs = endOffsetMs
         self.endStartMs = endStartMs
+        self.timecode = timecode
     }
 
     public init?(_ content: [String: JSONValue]) {
@@ -170,6 +174,7 @@ public struct ChannelContent: Equatable, Sendable {
         }
         endOffsetMs = content.integer("endOffsetMs")
         endStartMs = content.integer("endStartMs")
+        timecode = content.members("timecode").flatMap(FileTimecode.init)
     }
 
     /// Whether this is media with a length: what the Transport tab and a cell's remaining time are about.

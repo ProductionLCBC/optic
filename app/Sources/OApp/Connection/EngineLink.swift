@@ -77,6 +77,9 @@ public struct EngineRequest: Equatable, Sendable {
     /// doesn't open it again".
     public static let bye = EngineRequest(type: "bye")
 
+    /// Spec 10 §3 as corrected 2026-12-24 — `askTimecode`: macOS asks for the timecode reader's microphone once more.
+    public static let askTimecode = EngineRequest(type: "askTimecode")
+
     /// Spec 10 §3 — `releaseScreen`: "Takes every output off the named
     /// screen until `retakeScreen` puts them back, or for the rest of the run
     /// (§9)"; the screen as `display:<uuid>`.

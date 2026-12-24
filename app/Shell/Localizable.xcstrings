@@ -16057,6 +16057,126 @@
         }
       }
     },
+    "inspector.doesntFollow" : {
+      "comment" : "The tooltip of the disabled When it stops row, and of the Timecode row's field while it is Off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only for a file that follows timecode"
+          }
+        }
+      }
+    },
+    "inspector.follow.afterStart" : {
+      "comment" : "After the field beside With the Song: \"With the Song [0:12.00] after its start\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "after its start"
+          }
+        }
+      }
+    },
+    "inspector.follow.at" : {
+      "comment" : "The Timecode row's menu: the file starts at the timecode typed beside it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At a Timecode"
+          }
+        }
+      }
+    },
+    "inspector.follow.at.short" : {
+      "comment" : "In Item’s Default (…): the item starts at a timecode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timecode"
+          }
+        }
+      }
+    },
+    "inspector.follow.label" : {
+      "comment" : "VoiceOver's name for the field beside At a Timecode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The timecode it starts at"
+          }
+        }
+      }
+    },
+    "inspector.follow.off" : {
+      "comment" : "The Timecode row's menu: the file doesn't follow timecode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        }
+      }
+    },
+    "inspector.follow.offset" : {
+      "comment" : "VoiceOver's name for the field beside With the Song.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How long after the song’s start"
+          }
+        }
+      }
+    },
+    "inspector.follow.song" : {
+      "comment" : "The Timecode row's menu: the file starts by its song's own start in timecode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With the Song"
+          }
+        }
+      }
+    },
+    "inspector.follow.song.short" : {
+      "comment" : "In Item’s Default (…): the item follows its song.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Song"
+          }
+        }
+      }
+    },
+    "inspector.followsTimecode" : {
+      "comment" : "The tooltip of the disabled Loop, in the media inspector and in the Transport tab.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A file that follows timecode doesn’t loop"
+          }
+        }
+      }
+    },
     "inspector.head" : {
       "comment" : "VoiceOver's name for the media inspector's head, the slider whose frame the picture shows.",
       "extractionState" : "manual",
@@ -16129,6 +16249,18 @@
         }
       }
     },
+    "inspector.neverFollows" : {
+      "comment" : "The tooltip of the disabled Timecode row on a still or an audio set.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only a video or a sound follows timecode"
+          }
+        }
+      }
+    },
     "inspector.notVideo" : {
       "comment" : "The tooltip of the disabled Thumbnail row on an image or audio, and the reason a T press there is refused.",
       "extractionState" : "manual",
@@ -16189,6 +16321,18 @@
         }
       }
     },
+    "inspector.refuse.needsTimecode" : {
+      "comment" : "In red, for three seconds: At a Timecode was chosen and no timecode typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At a Timecode needs one"
+          }
+        }
+      }
+    },
     "inspector.refuse.notATime" : {
       "comment" : "In red where the length stands, for three seconds: what was typed in In or Out isn't a time.",
       "extractionState" : "manual",
@@ -16197,6 +16341,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Type a time, as 12.5 or 0:12.50"
+          }
+        }
+      }
+    },
+    "inspector.refuse.notATimecode" : {
+      "comment" : "In red, for three seconds: what was typed isn't a timecode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write it as 01:02:10:00"
           }
         }
       }
@@ -16221,6 +16377,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Past the end (%@)"
+          }
+        }
+      }
+    },
+    "inspector.refuse.runOnRange" : {
+      "comment" : "In red, for three seconds: the time typed beside Run On is too short or too long.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From half a second to an hour"
           }
         }
       }
@@ -16297,6 +16465,78 @@
         }
       }
     },
+    "inspector.stop.freeze" : {
+      "comment" : "The When it stops row's menu: the file holds the picture it had.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freeze"
+          }
+        }
+      }
+    },
+    "inspector.stop.length" : {
+      "comment" : "VoiceOver's name for the field beside Run On.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How long it runs on"
+          }
+        }
+      }
+    },
+    "inspector.stop.play" : {
+      "comment" : "The When it stops row's menu, and a button in the Transport tab: the file plays on to its end.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Playing"
+          }
+        }
+      }
+    },
+    "inspector.stop.play.short" : {
+      "comment" : "In Item’s Default (…): the item keeps playing when timecode stops.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play"
+          }
+        }
+      }
+    },
+    "inspector.stop.runOn" : {
+      "comment" : "The When it stops row's menu: the file plays on for the time typed beside it, then freezes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run On"
+          }
+        }
+      }
+    },
+    "inspector.stop.thenFreezes" : {
+      "comment" : "After the field beside Run On: \"Run On [0:05.00] then it freezes\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "then it freezes"
+          }
+        }
+      }
+    },
     "inspector.thumbnail" : {
       "comment" : "Defaults…'s media inspector: the row of the frame that pictures the item in the app (its pool tile, cue thumbnails), and VoiceOver's name for its field.",
       "extractionState" : "manual",
@@ -16305,6 +16545,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thumbnail"
+          }
+        }
+      }
+    },
+    "inspector.timecode" : {
+      "comment" : "The media inspector: the row that says what the file follows.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timecode"
+          }
+        }
+      }
+    },
+    "inspector.timecode.spoken" : {
+      "comment" : "What VoiceOver calls the inspector's Timecode row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow Timecode"
+          }
+        }
+      }
+    },
+    "inspector.whenItStops" : {
+      "comment" : "The media inspector: the row that says what the file does when timecode stops.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When it stops"
           }
         }
       }
@@ -21685,6 +21961,18 @@
         }
       }
     },
+    "settings.page.timecode" : {
+      "comment" : "A page of the Settings window's sidebar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timecode"
+          }
+        }
+      }
+    },
     "settings.page.tracking" : {
       "comment" : "A page of the Settings window's sidebar.",
       "extractionState" : "manual",
@@ -22113,6 +22401,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Save and Restart"
+          }
+        }
+      }
+    },
+    "settings.q.timecode" : {
+      "comment" : "A question before an edit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the timecode input?"
+          }
+        }
+      }
+    },
+    "settings.q.timecode.body" : {
+      "comment" : "Under the question: a file's name and its channel's number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ on channel %2$lld follows it. It does what it is set to do when timecode stops, until the new input reads."
           }
         }
       }
@@ -22557,6 +22869,258 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Time zone"
+          }
+        }
+      }
+    },
+    "settings.timecode.allowed" : {
+      "comment" : "The Microphone row: macOS allows it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allowed"
+          }
+        }
+      }
+    },
+    "settings.timecode.askAgain" : {
+      "comment" : "A button: macOS asks for the microphone once more.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Again"
+          }
+        }
+      }
+    },
+    "settings.timecode.audioDevice" : {
+      "comment" : "Settings ▸ Timecode: the audio device LTC comes in on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio device"
+          }
+        }
+      }
+    },
+    "settings.timecode.channel" : {
+      "comment" : "Settings ▸ Timecode: which of the audio device's inputs, from 1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel"
+          }
+        }
+      }
+    },
+    "settings.timecode.firstHour" : {
+      "comment" : "Settings ▸ Timecode: the hour of timecode the first song that uses it starts at.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First song’s hour"
+          }
+        }
+      }
+    },
+    "settings.timecode.firstHour.unit" : {
+      "comment" : "After the First song’s hour field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "then one more for each song that uses timecode"
+          }
+        }
+      }
+    },
+    "settings.timecode.input" : {
+      "comment" : "Settings ▸ Timecode: where timecode comes in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Input"
+          }
+        }
+      }
+    },
+    "settings.timecode.level" : {
+      "comment" : "The level of the timecode's sound: \"−12 dB\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ dB"
+          }
+        }
+      }
+    },
+    "settings.timecode.ltc" : {
+      "comment" : "A choice of timecode input: linear timecode, on an audio input.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LTC"
+          }
+        }
+      }
+    },
+    "settings.timecode.microphone" : {
+      "comment" : "Settings ▸ Timecode: whether macOS lets the timecode reader hear its audio device.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microphone"
+          }
+        }
+      }
+    },
+    "settings.timecode.midiSource" : {
+      "comment" : "Settings ▸ Timecode: the MIDI source MTC comes from.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MIDI source"
+          }
+        }
+      }
+    },
+    "settings.timecode.mtc" : {
+      "comment" : "A choice of timecode input: MIDI timecode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MTC"
+          }
+        }
+      }
+    },
+    "settings.timecode.noAudio" : {
+      "comment" : "Under the Input row, when LTC is chosen and there is no device to read it from.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac has no audio input"
+          }
+        }
+      }
+    },
+    "settings.timecode.noMidi" : {
+      "comment" : "Under the Input row, when MTC is chosen and there is no source to read it from.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac has no MIDI source"
+          }
+        }
+      }
+    },
+    "settings.timecode.none" : {
+      "comment" : "A choice of timecode input: this Mac has none.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "settings.timecode.notAllowed" : {
+      "comment" : "The Microphone row: macOS doesn't allow it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not allowed"
+          }
+        }
+      }
+    },
+    "settings.timecode.notNeeded" : {
+      "comment" : "The Microphone row with MTC.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not needed for MTC"
+          }
+        }
+      }
+    },
+    "settings.timecode.offset" : {
+      "comment" : "Settings ▸ Timecode: how far ahead every file that follows is moved, in milliseconds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offset"
+          }
+        }
+      }
+    },
+    "settings.timecode.offset.unit" : {
+      "comment" : "After the Offset field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ms, ahead when positive"
+          }
+        }
+      }
+    },
+    "settings.timecode.signal" : {
+      "comment" : "Settings ▸ Timecode: the timecode coming in now.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signal"
+          }
+        }
+      }
+    },
+    "settings.timecode.systemSettings" : {
+      "comment" : "A button: opens Privacy & Security ▸ Microphone in System Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open System Settings…"
           }
         }
       }
@@ -24289,6 +24853,174 @@
         }
       }
     },
+    "timecode.ended" : {
+      "comment" : "On a channel's cell: timecode is past the end of its file, which holds its last frame.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At its end"
+          }
+        }
+      }
+    },
+    "timecode.following" : {
+      "comment" : "On a channel's cell: its file follows timecode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Following"
+          }
+        }
+      }
+    },
+    "timecode.inputLost" : {
+      "comment" : "In the top bar: the audio or MIDI device timecode comes in on isn't there.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timecode input lost"
+          }
+        }
+      }
+    },
+    "timecode.letGo" : {
+      "comment" : "On a channel's cell: the operator paused, stopped or moved its file, so timecode no longer moves it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let go"
+          }
+        }
+      }
+    },
+    "timecode.none" : {
+      "comment" : "In the top bar: nothing has come in. On a channel's cell: its file is frozen because timecode stopped.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No timecode"
+          }
+        }
+      }
+    },
+    "timecode.notAllowed" : {
+      "comment" : "In the top bar and in Settings: macOS doesn't let the timecode reader hear its audio device, which macOS calls the microphone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microphone not allowed"
+          }
+        }
+      }
+    },
+    "timecode.off" : {
+      "comment" : "In the top bar and on a channel's cell: files don't follow timecode now.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timecode off"
+          }
+        }
+      }
+    },
+    "timecode.otherRate" : {
+      "comment" : "The top bar's tooltip when a live file's start was typed while another rate was coming in: a file's name, a timecode, and two rates.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ starts at %2$@, typed at %3$@. %4$@ is coming in."
+          }
+        }
+      }
+    },
+    "timecode.rate.drop" : {
+      "comment" : "A timecode's rate: \"29.97 drop-frame\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ drop-frame"
+          }
+        }
+      }
+    },
+    "timecode.runningOn" : {
+      "comment" : "On a channel's cell: timecode has stopped and its file plays by itself.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running on"
+          }
+        }
+      }
+    },
+    "timecode.runningOn.for" : {
+      "comment" : "As above, for a set time. %@ is what is left of it, as a clock: \"0:04\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running on %@"
+          }
+        }
+      }
+    },
+    "timecode.spoken" : {
+      "comment" : "What VoiceOver says of the top bar's timecode: the digits, or words such as \"No timecode\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timecode, %@"
+          }
+        }
+      }
+    },
+    "timecode.stopped" : {
+      "comment" : "In the top bar, after the last timecode that came in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped"
+          }
+        }
+      }
+    },
+    "timecode.waiting" : {
+      "comment" : "On a channel's cell: its file is on its first frame until timecode reaches it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting"
+          }
+        }
+      }
+    },
     "timer.direction" : {
       "comment" : "VoiceOver: a timer row's Down and Up control (Area 22).",
       "extractionState" : "manual",
@@ -24909,6 +25641,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pause"
+          }
+        }
+      }
+    },
+    "transport.placedByTimecode" : {
+      "comment" : "The tooltip of the Transport tab's scrubber, Start, Back and Ahead while a file waits for timecode or follows it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timecode says where this file is"
           }
         }
       }

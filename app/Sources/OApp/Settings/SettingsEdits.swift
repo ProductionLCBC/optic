@@ -7,13 +7,14 @@ import OCore
 /// Spec 10 §11 — "Settings (⌘,) is its own window in SwiftUI, with a sidebar
 /// of pages (S11)", in the table's order.
 public enum SettingsPage: String, CaseIterable, Sendable {
-    case outputs, audioOutputs, keyBindings, media, startup, rolesAndLock, variables, tracking, thumbnailsAndEngine, network, commandBar
+    case outputs, audioOutputs, timecode, keyBindings, media, startup, rolesAndLock, variables, tracking, thumbnailsAndEngine, network, commandBar
 
     /// Spec 10 §15 — every string from the app's catalog.
     @MainActor public var title: String {
         switch self {
         case .outputs: return Strings.text(.settingsPageOutputs)
         case .audioOutputs: return Strings.text(.settingsPageAudioOutputs)
+        case .timecode: return Strings.text(.settingsPageTimecode)
         case .keyBindings: return Strings.text(.settingsPageKeyBindings)
         case .media: return Strings.text(.settingsPageMedia)
         case .startup: return Strings.text(.settingsPageStartup)

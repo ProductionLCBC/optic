@@ -52,6 +52,10 @@ final class TopBarView: Surface {
     var onKeys: (() -> Void)?
     /// Spec 10 §8 — "while a text field has the focus, what its keys do (§9)"; nil while none has it.
     let hint = Kit.label("", .secondary, weight: .medium)
+    /// Spec 12 §7 — this Mac's timecode: the bar's center, and in edit mode to the page picker's right.
+    let timecode = TimecodeReadoutView()
+    /// "Microphone not allowed", which opens Settings ▸ Timecode.
+    var onTimecodeSettings: (() -> Void)?
     var fieldHint: String? {
         didSet {
             guard fieldHint != oldValue else { return }
@@ -101,6 +105,13 @@ final class TopBarView: Surface {
             guard let self else { return }
             self.model.editing.setLive(!self.model.editing.isLive)
         }
+        timecode.isHidden = true
+        timecode.onPress = { [weak self] in
+            guard let self else { return }
+            if self.timecode.readout?.words == .notAllowed { return self.onTimecodeSettings?() ?? () }
+            self.model.send(Actions.toggleTimecode())
+        }
+        addSubview(timecode)
         liveToggle.setAccessibilityLabel(Strings.text(.editLiveSpoken))
         liveToggle.setAccessibilityRole(.checkBox)
         addSubview(liveToggle)
@@ -211,6 +222,9 @@ final class TopBarView: Surface {
             hint.isHidden = fieldHint == nil || inactive
         }
         time.stringValue = Self.clockText()
+        let readout = inactive ? nil : model.timecodeReadout
+        timecode.show(readout)
+        if timecode.isHidden != (readout == nil) { timecode.isHidden = readout == nil }
         remote.isHollow = !model.isRemoteLit
         remote.color = model.isRemoteLit ? Palette.text : Palette.dimText
         remote.setAccessibilityLabel(Strings.text(.topRemote))
@@ -310,6 +324,12 @@ final class TopBarView: Surface {
         needsLayout = true
     }
 
+    /// Spec 12 §6 — the digits run between the engine's events, at the display's pace: only the pill draws again.
+    func stepTimecode() {
+        guard !timecode.isHidden, window != nil else { return }
+        if timecode.show(model.timecodeReadout) { needsLayout = true }
+    }
+
     /// Spec 11 §2 — "A click on the engine pill lists every output as show
     /// mode's dots do, each with its details and its Stack ▸ menu", then the
     /// standing badges in the engine tag's words.
@@ -383,8 +403,18 @@ final class TopBarView: Surface {
             dot.frame = NSRect(x: 9, y: 8, width: 10, height: 10)
             right -= size.width + within
         }
-        // The middle: the position at the left, Back to Live after it, the countdown centered in what is left.
-        let positionWidth = min(Kit.width(of: position), max(80, right - x - group))
+        // The middle: the position at the left, Back to Live after it, the countdown centered in what is left; with a
+        // timecode input, its readout in the bar's center, giving way to the right before the position is cut short.
+        var middleLeft = right
+        if !timecode.isHidden {
+            let size = timecode.fitting
+            let after = [backToLive, lockTag].filter { !$0.isHidden }.reduce(CGFloat(0)) { $0 + $1.fitting.width + group }
+            let wanted = x + Kit.width(of: position) + group + after
+            let place = max(x, min(max(floor((bounds.width - size.width) / 2), wanted), right - size.width))
+            timecode.frame = NSRect(x: place, y: (h - size.height) / 2, width: size.width, height: size.height)
+            middleLeft = place - after
+        }
+        let positionWidth = min(Kit.width(of: position), max(80, middleLeft - x - group))
         position.frame = NSRect(x: x, y: (h - 17) / 2, width: positionWidth, height: 17)
         x += positionWidth + group
         if !backToLive.isHidden {
@@ -400,6 +430,18 @@ final class TopBarView: Surface {
         // "Center: the armed countdown ...; and, while a text field has the focus, what its keys do": side by side, centered together.
         let countdownWidth = countdown.isHidden ? 0 : Kit.width(of: countdown)
         let hintWidth = hint.isHidden ? 0 : Kit.width(of: hint)
+        if !timecode.isHidden {
+            // Beside the readout: the countdown to its right, a field's keys or a notice in what room is left there, or at its
+            // left where there is more.
+            let start = timecode.frame.maxX + group
+            countdown.frame = NSRect(x: start, y: (h - 17) / 2, width: min(countdownWidth, max(0, right - start)), height: 17)
+            let from = start + (countdownWidth > 0 ? countdownWidth + group : 0)
+            let atRight = max(0, right - from), atLeft = max(0, timecode.frame.minX - group - x)
+            hint.frame = atRight >= hintWidth || atRight >= atLeft
+                ? NSRect(x: from, y: (h - 16) / 2, width: min(hintWidth, atRight), height: 16)
+                : NSRect(x: timecode.frame.minX - group - min(hintWidth, atLeft), y: (h - 16) / 2, width: min(hintWidth, atLeft), height: 16)
+            return
+        }
         let gap: CGFloat = countdownWidth > 0 && hintWidth > 0 ? 18 : 0
         let middle = countdownWidth + gap + hintWidth
         let start = max(x, min((bounds.width - middle) / 2, right - middle - 8))
@@ -450,6 +492,14 @@ final class TopBarView: Surface {
             dot.frame = NSRect(x: 9, y: 8, width: 10, height: 10)
             right -= size.width + 2
         }
+        // Spec 12 §7 — "in edit mode, where the page picker is there, to the picker's right", the picker standing still while
+        // timecode comes and goes.
+        if !timecode.isHidden {
+            let size = timecode.fitting, kept = max(size.width, TimecodeReadoutView.settledWidth)
+            pagePicker.frame.origin.x = min(pagePicker.frame.minX, right - kept - Kit.rowGap - picker.width)
+            timecode.frame = NSRect(x: pagePicker.frame.maxX + Kit.rowGap, y: (h - size.height) / 2, width: size.width, height: size.height)
+            right -= kept + Kit.rowGap
+        }
         // What is edited, then what a focused field's keys do, in the room left before the page picker. The hint is the
         // app's own words and must read whole ("Editing text: Return makes a cue · ⇧Return a line · Esc leaves", Spec 11 §5); the crumb is a
         // title, which may be cut short.
@@ -457,6 +507,7 @@ final class TopBarView: Surface {
         // The page picker gives way to the right while the hint needs the room, as far as the status at the right allows.
         if hintNeed > 0, pagePicker.frame.minX < x + hintNeed + 12 {
             pagePicker.frame.origin.x = max(pagePicker.frame.minX, min(x + hintNeed + 12, right - 12 - pagePicker.frame.width))
+            if !timecode.isHidden { timecode.frame.origin.x = pagePicker.frame.maxX + Kit.rowGap }
         }
         let limit = min(pagePicker.frame.minX, right) - 12
         let crumbWidth = min(Kit.width(of: crumb), max(0, limit - x - hintNeed))

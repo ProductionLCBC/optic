@@ -61,6 +61,7 @@ final class AppController {
         windowController.banner.onRestart = { [weak self] in self?.askToRestart() }
         // Spec 10 §11 — the ways into Settings beside the app menu (Area 17).
         windowController.regions.topBar.onRestartTag = { [weak self] in self?.showSettings(page: .outputs) }
+        windowController.regions.topBar.onTimecodeSettings = { [weak self] in self?.showSettings(page: .timecode) }
         SettingsEntry.open = { [weak self] page in self?.showSettings(page: page) }
         SettingsEntry.restoreSnapshot = { [weak self] in self?.windowController.regions.restoreSnapshot() }
         SettingsEntry.revealSnapshots = { [weak self] in

@@ -26,6 +26,8 @@ public enum SettingsQuestion: Equatable, Sendable {
     case oscInUse
     /// "changing the API port, or New Token…, while LAN clients are connected ("2 clients will be disconnected")".
     case lanClients(Int)
+    /// Spec 12 §7 — "Changing the input while a file follows asks first": the file, and its channel.
+    case timecodeInput(file: String, channel: Int)
 
     /// The words of the sheet: its title and its line, from the app's catalog (Spec 10 §15).
     @MainActor public var words: (title: String, body: String) {
@@ -51,6 +53,8 @@ public enum SettingsQuestion: Equatable, Sendable {
             return (Strings.text(.settingsQOsc), Strings.text(.settingsQOscBody))
         case .lanClients(let count):
             return (Strings.text(.settingsQLan), Strings.counted(.settingsQLanBody, count, count))
+        case .timecodeInput(let file, let channel):
+            return (Strings.text(.settingsQTimecode), Strings.text(.settingsQTimecodeBody, file, channel))
         }
     }
 
@@ -76,6 +80,18 @@ public struct SettingsFacts: Equatable, Sendable {
     /// Seconds since OSC last arrived, or nil.
     public var oscAgo: TimeInterval?
     public var lanClients = 0
+    /// Spec 12 §7 — the first live file that follows timecode now, and its channel.
+    public var following: Following?
+
+    public struct Following: Equatable, Sendable {
+        public var file: String
+        public var channel: Int
+
+        public init(file: String, channel: Int) {
+            self.file = file
+            self.channel = channel
+        }
+    }
 
     public init() {}
 }
@@ -106,6 +122,10 @@ public enum SettingsAskFirst {
         let first = path.split(separator: ".").first.map(String.init) ?? path
         guard ["device", "channels", "kind"].contains(first), facts.sounding.contains(number) else { return nil }
         return .audioOutputInUse(audioOutput: number, removing: false)
+    }
+
+    public static func timecodeInput(facts: SettingsFacts) -> SettingsQuestion? {
+        facts.following.map { .timecodeInput(file: $0.file, channel: $0.channel) }
     }
 
     public static func removeAudioOutput(_ number: Int, facts: SettingsFacts) -> SettingsQuestion? {

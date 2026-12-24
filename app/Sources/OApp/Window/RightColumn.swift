@@ -292,6 +292,8 @@ public struct StripCell: Equatable, Sendable {
         case counting(ms: Int)
         case loops
         case paused(ms: Int)
+        /// "or, for a file set to follow timecode, its state in Spec 12 §7's words".
+        case timecode(FileTimecode.State, leftMs: Int?)
     }
 
     /// "Buttons: media shows Play or Pause, Stop and Clear; text shows Clear; an empty channel shows nothing."
@@ -361,11 +363,16 @@ public struct StripCell: Equatable, Sendable {
                     cell.isMissing = cell.isMissing || missing
                     cell.soundFailed = content.soundFailed
                     cell.picture = content.hasPicture ? .live : (content.hasAudio ? .audio : .none)
-                    cell.buttons = [status.state == "playing" ? .pause : .play, .stop, .clear]
+                    // Spec 12 §7 — Play for one timecode holds or the operator let go, playing on or not.
+                    let plays = status.state == "playing" && content.timecode?.takesPlay != true
+                    cell.buttons = [plays ? .pause : .play, .stop, .clear]
                     if content.isTimed, let duration = content.durationMs {
                         let playing = status.state == "playing"
                         let left = max(0, duration - TransportPanel.position(of: content, playing: playing, elapsedMs: elapsedMs(number)))
                         cell.remaining = content.loops ? .loops : (status.state == "paused" ? .paused(ms: left) : .counting(ms: left))
+                    }
+                    if let code = content.timecode {
+                        cell.remaining = .timecode(code.state, leftMs: code.leftMs.map { max(0, $0 - elapsedMs(number)) })
                     }
                     cell.endBehavior = content.endBehavior
                 case .slide:

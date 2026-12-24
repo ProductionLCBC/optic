@@ -353,6 +353,8 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
     /// Shows a small panel in a popover beside `anchor`.
     func present(_ panel: PromptView, at anchor: NSView?, rect: NSRect? = nil) {
         closePrompt()
+        // The popover's arrow and a little air, above and below.
+        panel.room = (window?.screen ?? NSScreen.main).map { $0.visibleFrame.height - 32 }
         panel.finish()
         panel.onClose = { [weak self] in self?.closePrompt() }
         prompt = panel
@@ -910,6 +912,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
 
     func drawPictures() {
         mach?.poll()
+        topBar.stepTimecode()
         if model.mode == .edit {
             programPanel.draw()
             previewPanel.draw()

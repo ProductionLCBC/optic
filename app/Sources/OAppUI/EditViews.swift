@@ -354,6 +354,16 @@ final class PromptView: Surface {
         fixedLabelWidth = labelWidth
     }
 
+    /// Spec 11 §4 as corrected 2026-12-24 — "On a screen too short for one, the picture gives up the height that is missing,
+    /// and nothing else moves": how tall the panel may be, and the row that gives, by at most so much.
+    var room: CGFloat?
+    private var giving: (row: Int, most: CGFloat, take: (CGFloat) -> Void)?
+
+    /// The row just added gives up height where the panel hasn't the room.
+    func lastRowGives(atMost most: CGFloat, take: @escaping (CGFloat) -> Void) {
+        giving = (rows.count - 1, most, take)
+    }
+
     private var edge: CGFloat = Kit.inset
     private var rowGap: CGFloat = Kit.rowGap
     /// What stands at the foot's left, level with the buttons: the browser's warning that a command changes the library.
@@ -367,8 +377,19 @@ final class PromptView: Surface {
     /// fields); nil measures the labels.
     private var fixedLabelWidth: CGFloat?
 
-    /// Sizes the panel to what it holds.
+    /// Sizes the panel to what it holds, and to the room there is.
     func finish() {
+        layOut(gives: 0)
+        guard let room, let giving, frame.height > room else {
+            giving?.take(0)
+            return
+        }
+        let gives = min(giving.most, ceil(frame.height - room))
+        giving.take(gives)
+        layOut(gives: gives)
+    }
+
+    private func layOut(gives: CGFloat) {
         let edge = self.edge, gap = rowGap
         let inner = width - 2 * edge
         // Spec 10 §4, "Spacing" — on the 4-point grid: a title's line takes 20.
@@ -379,7 +400,7 @@ final class PromptView: Surface {
         y += headingHeight + gap
         let labelWidth = fixedLabelWidth ?? min(inner * 0.4, (rows.map { Kit.width(of: $0.label) }.max() ?? 0) + 6)
         for (index, row) in rows.enumerated() {
-            let height = index < heights.count ? heights[index] : Kit.Height.regular
+            let height = (index < heights.count ? heights[index] : Kit.Height.regular) - (giving?.row == index ? gives : 0)
             // A row with no label gives its control the panel's whole width.
             if row.label.stringValue.isEmpty {
                 row.label.frame = .zero

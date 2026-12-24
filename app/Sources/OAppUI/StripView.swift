@@ -237,6 +237,15 @@ final class StripCellView: Surface {
         }
     }
 
+    /// Spec 12 §7 — a file that follows says so in green, and one frozen for want of timecode in red; the words say it too.
+    static func remainingColor(_ remaining: StripCell.Remaining?) -> NSColor {
+        switch remaining {
+        case .timecode(.following, _)?: return Palette.outputtingText
+        case .timecode(.frozen, _)?: return Palette.liveText
+        default: return Palette.dimText
+        }
+    }
+
     /// What moves between events: the remaining time, the transition's bar, the provenance line.
     func tick() {
         if let left = cell.remaining {
@@ -244,6 +253,8 @@ final class StripCellView: Surface {
         } else {
             remaining.stringValue = ""
         }
+        let color = Self.remainingColor(cell.remaining)
+        if remaining.textColor != color { remaining.textColor = color }
         stepTransition()
         // "for five seconds under the label", what put the content there".
         if model.now < showsOriginUntil, let origin = cell.origin {
