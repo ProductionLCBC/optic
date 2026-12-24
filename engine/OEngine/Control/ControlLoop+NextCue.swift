@@ -40,6 +40,8 @@ extension ControlLoop {
               // Spec 8 §6 (plan) — a parked item's "file opens only when the park ends".
               mediaPark?.ids.contains(resolved.entry.id) != true else { return nil }
         let (inMs, outMs) = ControlLoop.span(of: media, entry: resolved.entry)
+        // Spec 12 §5, G-310 — "The next cue's clip isn't opened ahead while timecode is already inside it: its In is the wrong place."
+        if timecodeIsInside(media, inMs: inMs, at: model.frame) { return nil }
         return SourceRequest(url: url, entry: resolved.entry, inMs: inMs, outMs: outMs.isFinite ? outMs : nil, loop: media.endBehavior == .loop,
                              handle: InstanceHandle(rawValue: -1), channel: channel)
     }
@@ -58,9 +60,12 @@ extension ControlLoop {
     /// The video decoders a channel's clips hold now: its live clip's, and that of one it is dissolving from.
     private func decoders(onChannel channel: Int) -> Int {
         guard let rt = model.channels[channel] else { return 0 }
+        // Spec 12 §5 — a write still on its way holds the decoder it will play with.
+        var waiting = 0
+        if let reader = rt.arriving?.media.onItsWay, reader.source.isVideo { waiting = 1 }
         var held = [rt.live.media]
         if case .content(let outgoing)? = rt.outgoing { held.append(outgoing.media) }
-        return held.filter { $0?.source?.isVideo == true }.count
+        return held.filter { $0?.source?.isVideo == true }.count + waiting
     }
 }
 

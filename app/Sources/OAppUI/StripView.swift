@@ -264,6 +264,15 @@ final class StripCellView: Surface {
         }
     }
 
+    /// Spec 12 §7 — a file that follows says so in green, and one frozen for want of timecode in red; the words say it too.
+    static func remainingColor(_ remaining: StripCell.Remaining?) -> NSColor {
+        switch remaining {
+        case .timecode(.following, _)?: return Palette.outputtingText
+        case .timecode(.frozen, _)?: return Palette.liveText
+        default: return Palette.dimText
+        }
+    }
+
     /// Where the note stands. A line, an import's or a conversion's, covers the line that says what the channel holds, and the
     /// transport's buttons stay in reach. A file's Go Live and Dismiss take that line and the buttons' (Spec 13 §8, as drawn),
     /// all but Clear, which stands after them: what is on air can always be taken off (G-281).
@@ -325,6 +334,8 @@ final class StripCellView: Surface {
         } else {
             remaining.stringValue = ""
         }
+        let color = Self.remainingColor(cell.remaining)
+        if remaining.textColor != color { remaining.textColor = color }
         stepTransition()
         // "for five seconds under the label", what put the content there".
         if model.now < showsOriginUntil, let origin = cell.origin {

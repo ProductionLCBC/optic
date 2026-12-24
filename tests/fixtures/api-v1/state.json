@@ -97,7 +97,8 @@
     { "blackout": false, "muted": [], "seq": 0, "stack": 1, "topic": "outputs", "type": "event" },
     { "blackout": true, "muted": [], "seq": 0, "stack": 2, "topic": "outputs", "type": "event" },
     { "audioOutput": 1, "muted": true, "seq": 0, "state": "silent", "topic": "audio", "type": "event" },
-    { "audioOutput": 2, "muted": false, "seq": 0, "state": "silent", "topic": "audio", "type": "event" }
+    { "audioOutput": 2, "muted": false, "seq": 0, "state": "silent", "topic": "audio", "type": "event" },
+    { "drop": null, "input": null, "levelDb": null, "offsetMs": 0, "on": true, "rate": null, "seq": 0, "state": "noInput", "tc": null, "topic": "timecode", "type": "event" }
   ],
   "rev": 1,
   "seq": 0,

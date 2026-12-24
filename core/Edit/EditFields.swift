@@ -425,9 +425,9 @@ extension JSONValue {
 // MARK: - The objects (Spec 1 §2 and §3)
 
 /// Spec 5 §3 and §6 — what an edit may name in each object, and what each part
-/// takes. Five members are public, read-only, for the command browser to list
+/// takes. Six members are public, read-only, for the command browser to list
 /// (Spec 11 §13 as corrected for Area 29): `table(for:)`, `machine`, `keys`,
-/// `library` and `neverEdited(in:)`. The engine checks every edit against
+/// `library`, `clocks` and `neverEdited(in:)`. The engine checks every edit against
 /// these same tables.
 public enum EditFields {
     /// Spec 5 §6, check 3 — "`uuid`, `schema`, `app`, `kind`, `version`,
@@ -665,6 +665,21 @@ public enum EditFields {
         "name": .readOnly(.text),
         "sectionHues": .map(.choice(SectionHue.allCases.map(\.rawValue)), keys: .sectionKey),
     ], optional: ["sectionHues"])
+
+    /// Spec 5 §3 — "`clocks` for this Mac's timecode input, offset and first
+    /// hour (Spec 12 §4)": its `timecode` parts, checked as Spec 12 §4 has them.
+    /// The reserved `clocks` array is read-only.
+    public static let clocks: EditField = .record([
+        "clocks": .readOnly(.anything),
+        "timecode": .record([
+            "input": .optional(.either([
+                .record(["kind": .literal("ltc"), "device": .text, "channel": .whole(min: 1)]),
+                .record(["kind": .literal("mtc"), "device": .text]),
+            ])),
+            "offsetMs": .whole(min: TimecodeSettings.offsetRange.lowerBound, max: TimecodeSettings.offsetRange.upperBound),
+            "firstHour": .whole(min: TimecodeSettings.hourRange.lowerBound, max: TimecodeSettings.hourRange.upperBound),
+        ]),
+    ])
 
     /// Spec 5 §6, check 3 — the never-edited names as an object's own
     /// fields read them: "`kind`" is a document's header, and an output's

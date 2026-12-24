@@ -21,10 +21,12 @@ public struct MediaContent: Codable, Equatable, Sendable {
     public var syncOffsetMs: Int?
     /// Spec 1 §6 as corrected 2026-12-08 — the write's own Hold or Clear; none falls back (Spec 3 §4).
     public var end: EndAction?
+    /// Spec 1 §6 as corrected 2026-12-23 — how it follows timecode, each part falling back to the item's (Spec 12 §4).
+    public var timecode: TimecodeSetting?
     public var extra: [String: JSONValue]
 
     public init(ref: String, inMs: Int? = nil, outMs: Int? = nil, loop: Bool = false,
-                gain: Double? = nil, syncOffsetMs: Int? = nil, end: EndAction? = nil, extra: [String: JSONValue] = [:]) {
+                gain: Double? = nil, syncOffsetMs: Int? = nil, end: EndAction? = nil, timecode: TimecodeSetting? = nil, extra: [String: JSONValue] = [:]) {
         self.ref = ref
         self.inMs = inMs
         self.outMs = outMs
@@ -32,6 +34,7 @@ public struct MediaContent: Codable, Equatable, Sendable {
         self.gain = gain
         self.syncOffsetMs = syncOffsetMs
         self.end = end
+        self.timecode = timecode
         self.extra = extra
     }
 
@@ -39,7 +42,7 @@ public struct MediaContent: Codable, Equatable, Sendable {
         case ref
         case inMs = "in"
         case outMs = "out"
-        case loop, gain, syncOffsetMs, end
+        case loop, gain, syncOffsetMs, end, timecode
     }
 
     public init(from decoder: Decoder) throws {
@@ -51,6 +54,7 @@ public struct MediaContent: Codable, Equatable, Sendable {
         gain = try c.decodeIfPresent(Double.self, forKey: .gain)
         syncOffsetMs = try c.decodeIfPresent(Int.self, forKey: .syncOffsetMs)
         end = try c.decodeIfPresent(EndAction.self, forKey: .end)
+        timecode = try c.decodeIfPresent(TimecodeSetting.self, forKey: .timecode)
         // `kind` belongs to the enclosing content object (ContentExpression).
         extra = try decoder.unknownKeys(besides: CodingKeys.known.union(["kind"]))
     }
@@ -65,6 +69,7 @@ public struct MediaContent: Codable, Equatable, Sendable {
         try c.encodeIfPresent(gain, forKey: .gain)
         try c.encodeIfPresent(syncOffsetMs, forKey: .syncOffsetMs)
         try c.encodeIfPresent(end, forKey: .end)
+        try c.encodeIfPresent(timecode, forKey: .timecode)
     }
 }
 

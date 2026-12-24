@@ -37,6 +37,8 @@ public enum FieldValue: Equatable, Sendable {
     case count
     /// Spec 7 §2 — a section name's hue, one of the eight.
     case hue
+    /// Spec 12 §4 — where a song starts in timecode, typed as a write's `timecode at` takes it.
+    case timecode
     /// Spec 13 §9 — an audio set's songs, a picker each, in the order they play.
     case songs
 }
@@ -126,7 +128,7 @@ public enum EditFieldList {
         switch object {
         case .lists:
             return [plain("title", .text), plain("author", .text), plain("copyright", .text), plain("ccli", .text),
-                    plain("trackThrough", .flag)]
+                    plain("trackThrough", .flag), plain("timeline.start", .timecode, nullable: true)]
         case .cues:
             // Section ▸ sets a section's identity and color, and the inspector its commands (Spec 11 §4).
             return [plain("label", .text), plain("section", .text, nullable: true), plain("note", .text),
@@ -137,7 +139,7 @@ public enum EditFieldList {
             return [plain("title", .text), plain("serviceDate", .text, nullable: true), plain("serviceTime", .text, nullable: true),
                     plain("archived", .flag)]
         case .items:
-            return [plain("label", .text)]
+            return [plain("label", .text), plain("timecodeStart", .timecode, nullable: true)]
         case .mediaDefaults:
             // Spec 8 §5 — "only its defaults are set and unset"; E9 — the sync offset's UI is v1.5's.
             func entry(_ name: String, _ value: FieldValue, later: String? = nil) -> FieldTemplate {
@@ -149,7 +151,7 @@ public enum EditFieldList {
             }
             return [entry("trimInMs", .time), entry("trimOutMs", .time), entry("end", .json), entry("loop", .flag),
                     entry("gain", .number(min: -60, max: 60, unit: .editBrowserDecibels)), entry("grade", .reference(.grade)),
-                    entry("thumbnailMs", .time), entry("defaultChannel", .reference(.channel)),
+                    entry("thumbnailMs", .time), entry("defaultChannel", .reference(.channel)), entry("timecode", .json),
                     entry("syncOffsetMs", .whole(min: -1000, max: 1000, unit: .editBrowserMs), later: "1.5")]
         case .audioSets:
             // Spec 5 §3 as corrected 2026-12-23 — "an audio set's `name`, `tracks` and `crossfadeMs`", and Spec 13 §9's
@@ -175,6 +177,9 @@ public enum EditFieldList {
             return walk(EditFields.machine, owner: nil, leaveOut: ["defaultRole", "snapshots", "tracking.chase"])
         case .sectionColors:
             return walk(EditFields.library, owner: nil, leaveOut: [])
+        case .timecode:
+            // Spec 12 §6 — this Mac's timecode input, its offset and the first song's hour.
+            return walk(EditFields.clocks, owner: nil, leaveOut: [])
         default:
             guard let type = object.type, let table = EditFields.table(for: type) else { return [] }
             // Spec 10 §11, "What v1 doesn't edit" — an output's key and fill.
@@ -357,6 +362,24 @@ enum FormJSON {
         let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !typed.isEmpty else { return nil }
         return try? JSONValue.parse(typed)
+    }
+}
+
+/// Spec 12 §4 and §6 — a song's start, or the timecode a file starts at, as a form's field shows it and reads it: the
+/// label, then `rate` and the rate it was typed at when it holds one, as the write's own words have it.
+enum FormTimecode {
+    /// Nil for a start that holds what a field can't show.
+    static func text(_ start: TimecodeStart) -> String? {
+        guard start.extra.isEmpty, start.problem == nil else { return nil }
+        return start.tc + (start.typedRate.map { " rate " + $0.name } ?? "")
+    }
+
+    static func value(_ text: String) -> TimecodeStart? {
+        let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard let first = words.first, let label = TimecodeEntry.label(first) else { return nil }
+        if words.count == 1 { return TimecodeStart(label) }
+        guard words.count == 3, words[1].lowercased() == "rate", let rate = TimecodeRate(name: words[2]) else { return nil }
+        return TimecodeStart(label, typedAt: rate)
     }
 }
 

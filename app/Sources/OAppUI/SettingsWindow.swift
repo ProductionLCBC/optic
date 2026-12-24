@@ -244,6 +244,11 @@ final class SettingsObserver: ObservableObject {
         let engine = model.store.engine
         facts.tick = engine.tick
         facts.lanClients = engine.lanClients
+        // Spec 12 §7 — "Changing the input while a file follows asks first."
+        for number in model.store.channels.keys.sorted() where facts.following == nil {
+            guard let content = model.store.channels[number]?.content, content.timecode?.state == .following else { continue }
+            facts.following = SettingsFacts.Following(file: content.label, channel: number)
+        }
         if let at = engine.oscAt, let when = ISO8601DateFormatter().date(from: at) { facts.oscAgo = Date().timeIntervalSince(when) }
         return facts
     }
@@ -333,6 +338,7 @@ struct SettingsPageView: View {
             switch page {
             case .outputs: OutputsPage(observer: observer).disabled(locked)
             case .audioOutputs: AudioOutputsPage(observer: observer).disabled(locked)
+            case .timecode: TimecodePage(observer: observer)
             case .keyBindings: KeysPage(observer: observer).disabled(locked)
             case .media: media.disabled(locked)
             case .startup: startup

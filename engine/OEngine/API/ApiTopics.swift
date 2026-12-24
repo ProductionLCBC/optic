@@ -41,7 +41,7 @@ enum ApiEvents {
         let content = channel?.content ?? .empty
         var fields: [String: JSONValue] = [
             "channel": .number(Double(number)),
-            "state": .string(OSCFeedbackDeriver.feedbackState(of: content).rawValue),
+            "state": .string(OSCFeedbackDeriver.feedbackState(of: content, held: snapshot.timings[number]?.follow?.isHeld ?? false).rawValue),
             "lock": .bool(channel?.lock ?? false),
             "content": self.content(content, timing: snapshot.timings[number], in: snapshot),
             "provenance": channel.flatMap { try? JSONCoding.encode($0.provenance) } ?? .null,
@@ -86,6 +86,17 @@ enum ApiEvents {
             fields["endStartMs"] = timing?.endStartMs.map { .number(Double($0)) } ?? .null
             // Spec 10 §3 as corrected 2026-11-30 — "`soundFailed` while its sound couldn't be read (Spec 4 §12)".
             if timing?.soundFailed == true { fields["soundFailed"] = .bool(true) }
+            // Spec 12 §6 — "The `channels` event of a file that follows gains `timecode`: `state` ..., `startTc`, with the
+            // `rate` and `drop` it was typed at when it holds them ..., and `leftMs` while it runs on for a set time".
+            if let setting = media.timecode, let follow = timing?.follow {
+                var timecode: [String: JSONValue] = ["state": .string(follow.state), "startTc": .string(setting.start.tc)]
+                if let rate = setting.start.rate {
+                    timecode["rate"] = .object(["num": .number(Double(rate.num)), "den": .number(Double(rate.den))])
+                    timecode["drop"] = .bool(setting.start.drop)
+                }
+                if let left = follow.leftMs { timecode["leftMs"] = .number(Double(left)) }
+                fields["timecode"] = .object(timecode)
+            }
             // Spec 13 §9, Feedback — "A `channels` event of a set gains `song`, on every change", and `songStarts`, "for the
             // scrubber's marks".
             if let song = timing?.song {
@@ -164,10 +175,30 @@ enum ApiEvents {
         ], seq: seq)
     }
 
+    // MARK: - timecode
+
+    /// Spec 12 §6 — `{ "type": "event", "topic": "timecode", "on": true, "state":
+    /// "running", "input": { … }, "offsetMs": 0, "tc": "01:02:11:08", "rate": {
+    /// "num": 30000, "den": 1001 }, "drop": true, "levelDb": -12.5, "seq": 4822 }`.
+    /// What there is none of is null.
+    static func timecode(in snapshot: ApiSnapshot, seq: Int) -> JSONValue {
+        let status = snapshot.timecode
+        return event("timecode", [
+            "on": .bool(status.on),
+            "state": .string(status.state.rawValue),
+            "input": status.input.flatMap { try? JSONCoding.encode($0) } ?? .null,
+            "offsetMs": .number(Double(status.offsetMs)),
+            "tc": status.label.map { .string($0.description) } ?? .null,
+            "rate": status.rate.map { .object(["num": .number(Double($0.rate.num)), "den": .number(Double($0.rate.den))]) } ?? .null,
+            "drop": status.rate.map { .bool($0.drop) } ?? .null,
+            "levelDb": status.levelDb.map { .number(($0 * 10).rounded() / 10) } ?? .null,
+        ], seq: seq)
+    }
+
     // MARK: - Everything, now
 
     /// Spec 10 §3, the `state` query — "the `live`, `channels`, `popups`,
-    /// `outputs` and `audio` events as their topics would send them now".
+    /// `outputs`, `audio` and `timecode` events as their topics would send them now".
     static func all(in snapshot: ApiSnapshot) -> [JSONValue] {
         var events = [snapshot.liveEvent]
         let channels = Set(snapshot.library.channels.map(\.number)).union(snapshot.state.channels.keys)
@@ -176,6 +207,7 @@ enum ApiEvents {
         events += snapshot.machine.outputs.sorted { $0.number < $1.number }.map { output($0, in: snapshot, seq: snapshot.seq) }
         events += snapshot.machine.stacks.sorted { $0.number < $1.number }.map { stack($0, in: snapshot, seq: snapshot.seq) }
         events += snapshot.machine.audioOutputs.sorted { $0.number < $1.number }.map { audio($0, in: snapshot, seq: snapshot.seq) }
+        events.append(timecode(in: snapshot, seq: snapshot.seq))
         return events
     }
 
@@ -206,6 +238,10 @@ final class ApiTopics {
         /// Spec 10 §3 as corrected 2026-12-08 — where the clear starts moves with the channel's transitions and an edit
         /// to one's length, not only with the channel's state.
         var endStartMs: Int?
+        /// Spec 12 §6 — its state as timecode has it, and whether it runs on for a set time; the time left goes out with
+        /// the position, once a second.
+        var follow: String?
+        var runsOnLimited = false
         /// Spec 13 §9 — an audio set's song, "on every change".
         var song: SetTiming?
     }
@@ -217,6 +253,8 @@ final class ApiTopics {
     private var stacks: [Int: StackState] = [:]
     private var audio: [Int: [String]] = [:]
     private var popups: [Int: String] = [:]
+    private var timecode: TimecodeStatus?
+    private var timecodeSecond: Int64 = .min
 
     /// Spec 2 §9 as corrected 2026-12-08 (Area 28) — the `commands` topic
     /// "sends each line of the command log once, as it is written ..., with
@@ -240,11 +278,13 @@ final class ApiTopics {
             for effect in line.executed.effects {
                 switch effect {
                 case .transition(var transition):
+                    seqs[transition.channel] = line.seq
+                    // Spec 12 §5 — a write that waits for timecode starts its transition when it comes up (`landedLate`).
+                    if control.model.channels[transition.channel]?.arriving != nil { continue }
                     // Spec 10 §3 as corrected 2026-11-25 — "for content a box draws, as text is, the picture's duration
                     // is that of the longest box transition the change started".
                     if case .text = transition.to { transition.ms = control.boxTransitionsStarted[transition.channel] ?? 0 }
                     once[transition.channel, default: ApiEvents.ChannelOnce()].transition = transition
-                    seqs[transition.channel] = line.seq
                 case .steppedOn(let channel, _):
                     once[channel, default: ApiEvents.ChannelOnce()].steppedOn = true
                     seqs[channel] = line.seq
@@ -259,6 +299,8 @@ final class ApiTopics {
             }
         }
 
+        for transition in control.landedLate { once[transition.channel, default: ApiEvents.ChannelOnce()].transition = transition }
+
         let numbers = Set(snapshot.library.channels.map(\.number)).union(snapshot.state.channels.keys)
         for number in numbers.sorted() {
             let timing = snapshot.timings[number]
@@ -269,7 +311,8 @@ final class ApiTopics {
             let key = ChannelKey(state: state, label: OSCFeedbackDeriver.label(of: content, library: snapshot.library, machine: snapshot.machine),
                                  picture: entry.map { $0.kind == .video || $0.kind == .image } ?? false, sound: entry?.hasAudio ?? false,
                                  durationMs: timing?.durationMs, playing: timing?.playing ?? false, soundFailed: timing?.soundFailed ?? false,
-                                 endStartMs: timing?.endStartMs, song: timing?.song)
+                                 endStartMs: timing?.endStartMs, follow: timing?.follow?.state, runsOnLimited: timing?.follow?.leftMs != nil,
+                                 song: timing?.song)
             // "once a second while timed media plays": when the whole second its position is in changes.
             let second = timing.flatMap { $0.playing ? $0.positionMs / 1000 : nil }
             let said = once[number] ?? ApiEvents.ChannelOnce()
@@ -311,6 +354,24 @@ final class ApiTopics {
                 if primed { publisher.publish(ApiEvents.audio(output, in: snapshot, seq: snapshot.seq)) }
             }
         }
+        publishTimecode(snapshot, to: publisher)
         primed = true
+    }
+
+    /// Spec 12 §6 — "**The `timecode` topic**, on subscribe, on change, and
+    /// once a second while timecode runs; the app counts between". The label
+    /// running on is no change, nor is the level by itself: it goes with the
+    /// second's event, also while nothing on the input reads as timecode, for
+    /// Settings to show (§7). Kept as the topic's current value, for a new subscriber.
+    private func publishTimecode(_ snapshot: ApiSnapshot, to publisher: EnginePublisher) {
+        var said = snapshot.timecode
+        said.levelDb = nil
+        if said.state == .running { said.label = nil }
+        let second = snapshot.rate.num > 0 ? snapshot.frame * Int64(snapshot.rate.den) / Int64(snapshot.rate.num) : 0
+        let due = second != timecodeSecond && (said.state == .running || snapshot.timecode.levelDb != nil)
+        guard said != timecode || due else { return }
+        timecode = said
+        timecodeSecond = second
+        publisher.publish(current: ApiEvents.timecode(in: snapshot, seq: snapshot.seq))
     }
 }

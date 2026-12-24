@@ -77,6 +77,10 @@ final class CommandPlainNameTests: XCTestCase {
         (.listCue(list: 42, cue: 2, state: true), "Fire cue 2 of list 42 with the state before it"),
         (.playlistLoad(title: "Sunday"), "Make “Sunday” live"),
         (.disarm, "Hold the auto-advance"),
+        // Spec 12 §6 — the timecode switch.
+        (.timecodeFollow(state: .on), "Follow timecode"),
+        (.timecodeFollow(state: .off), "Stop following timecode"),
+        (.timecodeFollow(state: .toggle), "Following timecode on or off"),
         (.systemClearAll, "Clear all channels (popups stay)"),
         (.systemPreflight, "Run the preflight check"),
         (.systemSnapshot, "Take a snapshot"),
@@ -136,8 +140,8 @@ final class CommandPlainNameTests: XCTestCase {
         for (command, sentence) in Self.table {
             XCTAssertEqual(KeyWording.plain(command), sentence, CommandText.print(command) ?? command.cmd)
         }
-        XCTAssertEqual(Self.table.count, 64)
-        XCTAssertEqual(Set(Self.table.map(\.1)).count, 64, "no two commands share a sentence")
+        XCTAssertEqual(Self.table.count, 67)
+        XCTAssertEqual(Set(Self.table.map(\.1)).count, 67, "no two commands share a sentence")
     }
 
     /// Spec 10 §15 as corrected 2026-12-08 (Area 27) — "A form with parts has a sentence for each: a clear with its own

@@ -56,7 +56,7 @@ public final class ApiHub: @unchecked Sendable {
     /// Spec 10 §3 — the requests "the local socket takes ... On the LAN they
     /// are rejected with `localOnly`."
     static let localOnly: Set<String> = ["ping", "stop", "releaseScreen", "retakeScreen", "passcode", "unlock", "resetPasscode", "token", "newToken",
-                                         "app", "bye"]
+                                         "app", "bye", "askTimecode"]
 
     struct Request {
         var connection: ApiConnection
@@ -112,6 +112,10 @@ public final class ApiHub: @unchecked Sendable {
     /// as the harness wants.
     public var stopEngine: (@Sendable () -> Engine.StopReport)?
     public var afterStop: (@Sendable () -> Void)?
+    /// Spec 10 §3 as corrected 2026-12-24, `askTimecode` — clears macOS's answer for the timecode reader and opens it again,
+    /// so macOS asks once more (Spec 12 §3, Ask Again). The process sets it; nil where nothing here reads LTC.
+    public var askTimecode: (@Sendable () -> Void)?
+
     /// Spec 10 §3, `releaseScreen` — takes every output off the screen with
     /// this uuid and reports the outputs released; AppKit's work, so it
     /// answers through its completion from the main thread.
@@ -435,7 +439,7 @@ public final class ApiHub: @unchecked Sendable {
         case "ping":
             connection.send(.object(["id": request.id, "type": .string("pong")]))
         case "subscribe":
-            subscribe(request)
+            subscribe(request, snapshot: snapshot)
         case "query":
             query(request, engine: engine, snapshot: snapshot)
         case "note":
@@ -463,6 +467,13 @@ public final class ApiHub: @unchecked Sendable {
             lock.lock()
             connection.leaving = true
             lock.unlock()
+            connection.send(.object(["id": request.id, "type": .string("result"), "result": .string("ok")]))
+        case "askTimecode":
+            guard let askTimecode else {
+                connection.send(Self.rejected(request.id, Rejection(reason: .conflict, message: "nothing here asks for the microphone")))
+                return
+            }
+            askTimecode()
             connection.send(.object(["id": request.id, "type": .string("result"), "result": .string("ok")]))
         case "releaseScreen":
             screen(request, engine: engine, putBack: false)
@@ -494,7 +505,7 @@ public final class ApiHub: @unchecked Sendable {
     /// subscription starts here, after this build's events: the next build's
     /// are the first it sees. A topic that keeps a current value sends it now
     /// (Spec 9 §5, §7; Spec 10 §3: `engine` and `devices` "on subscribe").
-    private func subscribe(_ request: Request) {
+    private func subscribe(_ request: Request, snapshot: ApiSnapshot) {
         guard let names = request.members["topics"]?.arrayValue?.compactMap(\.stringValue), !names.isEmpty else {
             request.connection.send(Self.rejected(request.id, Rejection(reason: .missingArgument, message: "subscribe names its topics")))
             return
@@ -507,7 +518,12 @@ public final class ApiHub: @unchecked Sendable {
         lock.unlock()
         request.connection.send(.object(["id": request.id, "type": .string("result"), "result": .string("ok")]))
         for topic in added.sorted() {
-            if let current = publisher.current(topic) { request.connection.send(current) }
+            // Spec 12 §6 — timecode as it is now: the topic's kept event is up to a second old, and "the app counts between".
+            if topic == "timecode" {
+                request.connection.send(ApiEvents.timecode(in: snapshot, seq: snapshot.seq))
+            } else if let current = publisher.current(topic) {
+                request.connection.send(current)
+            }
         }
     }
 

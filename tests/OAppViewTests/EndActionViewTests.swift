@@ -246,7 +246,7 @@ final class EndActionViewTests: XCTestCase {
         XCTAssertEqual(inspector.clearLength.frame.minX, inspector.clearTransition.frame.maxX + Kit.controlGap)
         XCTAssertEqual(inspector.beforeEnd.frame.minX, inspector.startsField.frame.maxX + Kit.controlGap)
         XCTAssertEqual(inspector.frame.height, MediaInspectorView.height)
-        XCTAssertEqual(MediaInspectorView.height, 550, "two rows taller than Area 26's")
+        XCTAssertEqual(MediaInspectorView.height, 630, "Area 27's two rows and Area 30's two, taller than Area 26's")
 
         choose(inspector.endAction, "Clear")
         XCTAssertTrue(inspector.clearTransition.isEnabled)

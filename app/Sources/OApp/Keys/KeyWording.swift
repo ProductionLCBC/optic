@@ -107,6 +107,8 @@ public enum KeyWording {
         case .listCue(let list, let cue, let state): return Strings.text(state ? .commandListCueState : .commandListCue, list, cue)
         case .playlistLoad(let title): return Strings.text(.commandPlaylist, title)
         case .disarm: return Strings.text(.commandDisarm)
+        case .timecodeFollow(let state):
+            return Strings.text(state == .on ? .commandTimecodeOn : state == .off ? .commandTimecodeOff : .commandTimecodeToggle)
         case .systemClearAll: return Strings.text(.commandClearAll)
         case .systemPreflight: return Strings.text(.commandPreflight)
         case .systemSnapshot: return Strings.text(.commandSnapshot)

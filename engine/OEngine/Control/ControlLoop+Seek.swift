@@ -10,6 +10,11 @@ extension ControlLoop {
     /// playhead (Spec 3 §4); the projection gives them no effect, and the engine looks again here.
     func seek(channel: Int, positionMs: Double, frame: Int64) {
         // Spec 8 §6 (plan) — a parked item's "file opens only when the park ends": no reader for a seek either.
+        // Spec 12 §5 — a file still on its way "comes up on its first decoded frame, then does what was asked" (G-306).
+        if model.channels[channel]?.arriving != nil {
+            model.channels[channel]?.arriving?.seekMs = Int(positionMs)
+            return
+        }
         guard let rt = model.channels[channel], case .media(let m) = rt.live, !m.missing, !m.isStill, !m.parkedOpen else { return }
         let offset = m.outMs.isFinite ? min(max(0, positionMs), max(0, m.outMs - m.inMs - 1)) : max(0, positionMs)
         // A stopped instance shows its poster until the frame sought.
@@ -64,18 +69,9 @@ extension ControlLoop {
             pendingSourceRemovals.append((m.handle, frame))
         }
         m.pendingSeek = nil
-        m.source = pending.source
-        m.handle = pending.handle
-        m.startMs = pending.targetMs
-        m.layout = pending.source.layout
-        m.size = pending.source.size.pixelCount > 0 ? pending.source.size : m.size
-        m.matrix = (m.size.width <= 720 && m.size.height <= 576) ? .bt601 : .bt709
-        m.range = pending.source.layout.isYCbCr ? .limited : .full
-        m.clearIssued = false
-        // The new reader's first pass starts at the position; its frames are timed from there.
-        m.passOffsetMs = 0
+        adopt(pending.source, handle: pending.handle, startMs: pending.targetMs, into: &m)
         if m.ready {
-            m.clock = MediaClock(anchorFrame: frame, anchorMs: pending.targetMs, playing: m.transport == .playing)
+            m.clock = MediaClock(anchorFrame: frame, anchorMs: pending.targetMs, playing: m.plays)
         }
         if let place { anchor(&m, at: place, frame: frame) }
         if m.audio != nil || m.audioDecoder != nil || m.entry?.hasAudio == true {
@@ -83,11 +79,27 @@ extension ControlLoop {
         }
     }
 
+    /// The instance reads from `source` now, whose first pass starts at `startMs`: its layout, size and color description
+    /// are the reader's, and its frames are timed from there.
+    func adopt(_ source: any ContentSource, handle: InstanceHandle, startMs: Double, into m: inout MediaRuntime) {
+        m.source = source
+        m.handle = handle
+        m.startMs = startMs
+        m.layout = source.layout
+        m.size = source.size.pixelCount > 0 ? source.size : m.size
+        m.matrix = (m.size.width <= 720 && m.size.height <= 576) ? .bt601 : .bt709
+        m.range = source.layout.isYCbCr ? .limited : .full
+        m.clearIssued = false
+        m.passOffsetMs = 0
+    }
+
     /// Spec 4 §6 as corrected 2026-11-30, Loops — "the media time it is read at keeps rising" across a loop's passes,
     /// as the queue's frames do; `mediaTime` is the position, which wraps. Without a loop the two are the same.
     func sourceTime(_ m: MediaRuntime, at frame: Int64) -> Double {
         guard m.ready, m.transport != .stopped, !m.isStill else { return m.inMs }
-        let raw = rawMediaTime(m, at: frame)
+        // Found building Area 30: a negative sync offset puts the picture's time before the first frame its reader has,
+        // and the channel drew nothing until it got there. The first frame shows until its time ("never black", §1).
+        let raw = max(m.startMs ?? m.inMs, rawMediaTime(m, at: frame))
         guard m.outMs.isFinite else { return raw }
         // Spec 4 §6 as corrected 2026-12-08, Loops — held at the out-point of the pass that played, whose frames the
         // queue times after the passes before it; a hair short of it, as the decoder keeps a pass's frames, so the

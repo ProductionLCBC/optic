@@ -5,7 +5,8 @@ import Foundation
 /// Spec 1 §3 — a Playlist item: "Every item has a `uuid`, unique within the
 /// playlist, and is one of `{kind: \"header\", label}`, `{kind: \"linked\",
 /// list: list number, listUuid}`, or `{kind: \"local\", localUuid}` pointing at
-/// a local copy in the machine root (Spec 7 §3)."
+/// a local copy in the machine root (Spec 7 §3)." "A linked or local item may
+/// carry `timecodeStart`, where its song starts in timecode here (Spec 12 §4)."
 public struct PlaylistItem: Codable, Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case header(label: String)
@@ -18,12 +19,22 @@ public struct PlaylistItem: Codable, Equatable, Sendable {
 
     public var uuid: UUID
     public var kind: Kind
+    /// Spec 12 §4 — where its song starts in timecode here.
+    public var timecodeStart: TimecodeStart?
     public var extra: [String: JSONValue]
 
-    public init(uuid: UUID, kind: Kind, extra: [String: JSONValue] = [:]) {
+    public init(uuid: UUID, kind: Kind, timecodeStart: TimecodeStart? = nil, extra: [String: JSONValue] = [:]) {
         self.uuid = uuid
         self.kind = kind
+        self.timecodeStart = timecodeStart
         self.extra = extra
+    }
+
+    /// Spec 7 §3 — the item under another uuid, "as they do every field of an item": a playlist's copy or its archive.
+    func copy(uuid: UUID) -> PlaylistItem {
+        var copy = self
+        copy.uuid = uuid
+        return copy
     }
 
     public static func header(label: String, uuid: UUID) -> PlaylistItem {
@@ -55,11 +66,13 @@ public struct PlaylistItem: Codable, Equatable, Sendable {
     public struct Draft: Codable, Equatable, Sendable {
         public var uuid: UUID?
         public var kind: Kind
+        public var timecodeStart: TimecodeStart?
         public var extra: [String: JSONValue]
 
-        public init(uuid: UUID? = nil, kind: Kind, extra: [String: JSONValue] = [:]) {
+        public init(uuid: UUID? = nil, kind: Kind, timecodeStart: TimecodeStart? = nil, extra: [String: JSONValue] = [:]) {
             self.uuid = uuid
             self.kind = kind
+            self.timecodeStart = timecodeStart
             self.extra = extra
         }
 
@@ -73,6 +86,7 @@ public struct PlaylistItem: Codable, Equatable, Sendable {
             case let other:
                 throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "unknown item kind \(other)")
             }
+            timecodeStart = try c.decodeIfPresent(TimecodeStart.self, forKey: .timecodeStart)
             extra = try decoder.unknownKeys(besides: CodingKeys.known)
         }
 
@@ -80,6 +94,7 @@ public struct PlaylistItem: Codable, Equatable, Sendable {
             try encoder.encode(unknownKeys: extra)
             var c = encoder.container(keyedBy: CodingKeys.self)
             if let uuid { try c.encode(uuid: uuid, forKey: .uuid) }
+            try c.encodeIfPresent(timecodeStart, forKey: .timecodeStart)
             try PlaylistItem.encode(kind, into: &c)
         }
     }
@@ -114,7 +129,7 @@ public struct PlaylistItem: Codable, Equatable, Sendable {
             let count = earlier[key, default: 0]
             earlier[key] = count + 1
             if let uuid = own[index] {
-                items.append(PlaylistItem(uuid: uuid, kind: draft.kind, extra: draft.extra))
+                items.append(PlaylistItem(uuid: uuid, kind: draft.kind, timecodeStart: draft.timecodeStart, extra: draft.extra))
                 continue
             }
             var n = count
@@ -124,25 +139,26 @@ public struct PlaylistItem: Codable, Equatable, Sendable {
                 candidate = UUID.v5(namespace: namespace, name: key + ":" + String(n))
             }
             used.insert(candidate)
-            items.append(PlaylistItem(uuid: candidate, kind: draft.kind, extra: draft.extra))
+            items.append(PlaylistItem(uuid: candidate, kind: draft.kind, timecodeStart: draft.timecodeStart, extra: draft.extra))
         }
         return (items, repeated)
     }
 
-    fileprivate enum CodingKeys: String, CodingKey, CaseIterable { case kind, label, list, listUuid, localUuid, uuid }
+    fileprivate enum CodingKeys: String, CodingKey, CaseIterable { case kind, label, list, listUuid, localUuid, uuid, timecodeStart }
 
     public init(from decoder: Decoder) throws {
         let draft = try Draft(from: decoder)
         guard let uuid = draft.uuid else {
             throw DecodingError.dataCorrupted(DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "an item without a uuid"))
         }
-        self.init(uuid: uuid, kind: draft.kind, extra: draft.extra)
+        self.init(uuid: uuid, kind: draft.kind, timecodeStart: draft.timecodeStart, extra: draft.extra)
     }
 
     public func encode(to encoder: Encoder) throws {
         try encoder.encode(unknownKeys: extra)
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(uuid: uuid, forKey: .uuid)
+        try c.encodeIfPresent(timecodeStart, forKey: .timecodeStart)
         try PlaylistItem.encode(kind, into: &c)
     }
 

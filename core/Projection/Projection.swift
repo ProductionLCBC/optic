@@ -71,6 +71,9 @@ struct Fold {
     var state: ShowState
     var effects: [Effect] = []
     let context: ProjectionContext
+    /// Spec 3 §4, Timecode — "the item and list of the cue being fired, which the pointer doesn't name until the cue's
+    /// commands have run": set while a cue's commands apply, nil for a write no cue makes.
+    var firing: CuePosition?
 
     /// Spec 2 §5 — "A macro can call another macro up to 8 deep. Every macro
     /// entered and every cue fired inside one group uses up one of the 8
@@ -158,6 +161,9 @@ struct Fold {
             loadPlaylist(title, command: command)
         case .disarm:
             disarm(command: command)
+        // Spec 3 §6 as corrected 2026-12-23 — "`disarm` and `timecode follow`" (Spec 12 §6).
+        case .timecodeFollow(let switchState):
+            timecodeFollow(switchState, command: command)
 
         // System (§3 rule 6) and macros (§6)
         case .systemClearAll:

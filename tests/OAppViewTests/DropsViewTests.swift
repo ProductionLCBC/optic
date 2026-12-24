@@ -93,6 +93,8 @@ final class DropsViewTests: XCTestCase {
             for name in ["list-42", "list-7", "list-local"] { store.apply(list: try ShowWindowTests.Rig.load(name)) }
             store.apply(state: try ShowWindowTests.Rig.load("state"), now: clock.now)
             view.machineRoot = URL(fileURLWithPath: "/tmp/o/machine")
+            // Whatever the screen of the Mac that runs the tests: a runner's is short.
+            view.panelRoom = { _ in nil }
             view.chooseFiles = { [unowned self] choice, answer in
                 self.choices.append(choice)
                 answer(self.chosen)

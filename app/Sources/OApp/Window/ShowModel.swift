@@ -52,7 +52,7 @@ public final class ShowModel {
     public var onRevealCue: ((_ item: String?, _ list: String, _ cue: String) -> Void)?
 
     public let store: ShowStore
-    private let clock: any AppClock
+    let clock: any AppClock
 
     /// How a request reaches the engine: the session's `send`. Nil while no engine is connected.
     public var transmit: ((EngineRequest, @escaping (Reply?) -> Void) -> Void)?
@@ -61,6 +61,8 @@ public final class ShowModel {
     public internal(set) var editsAwaitingResult = 0
     /// Which lists the session should hold whole (Spec 10 §3).
     public var hold: ((Set<String>) -> Void)?
+    /// Spec 12 §7 — which playlists the tree shows open, whose songs' starts the session should ask for.
+    public var holdStarts: ((Set<String>) -> Void)?
     /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — whether the grid shows changes-only pictures, which the session
     /// then asks for "beside the full one": told at once when it changes.
     public var showsChangesOnly: ((Bool) -> Void)?
@@ -102,7 +104,9 @@ public final class ShowModel {
         }
     }
     private var isLoadingSettings = false
-    public private(set) var expandedPlaylists: Set<String> = []
+    public private(set) var expandedPlaylists: Set<String> = [] {
+        didSet { if expandedPlaylists != oldValue { holdStarts?(expandedPlaylists) } }
+    }
     public private(set) var gridSearch = ""
     public private(set) var librarySearch = ""
     public private(set) var poolFilter = MediaPool.Filter()
@@ -243,6 +247,7 @@ public final class ShowModel {
             out.formUnion([.grid, .pool, .strip])
         }
         if !changes.isDisjoint(with: [.channels, .stacks]) { out.formUnion([.strip, .right, .top]) }
+        if changes.contains(.songStarts) { out.insert(.left) }
         // "an output that stops presenting" is announced (Spec 10 §15).
         if !changes.isDisjoint(with: [.outputs, .stacks, .catalog]), store.hasState, store.catalog != nil {
             announcer.outputs(outputDots).forEach { onAnnounce?($0) }
@@ -544,7 +549,7 @@ public final class ShowModel {
     public var playlistRows: [PlaylistRow] {
         guard let catalog = store.catalog else { return [] }
         return PlaylistTree.rows(catalog: catalog, live: store.live, expanded: expandedPlaylists, shown: browse.shown,
-                                 showArchived: settings.showsArchivedPlaylists)
+                                 showArchived: settings.showsArchivedPlaylists, starts: store.songStarts)
     }
 
     public var libraryRows: [LibraryRow] {
@@ -603,7 +608,7 @@ public final class ShowModel {
         stripView.channels(store.catalog?.channels ?? [], stacks: store.catalog?.stacks ?? [])
     }
 
-    private func elapsedMs(channel: Int) -> Int {
+    func elapsedMs(channel: Int) -> Int {
         store.channelAt[channel].map { Int((clock.now - $0) * 1000) } ?? 0
     }
 

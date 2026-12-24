@@ -102,6 +102,8 @@ final class OSCMappingTests: XCTestCase {
         row(.systemCrash(target: .engine), "/o/system/crash", [s("engine")]),
         row(.systemCrash(target: .app), "/o/system/crash", [s("app")]),
         row(.systemHang, "/o/system/hang", [s("engine")]),
+        // Spec 2 §6 as corrected 2026-12-23 — "| `timecode follow on` | `/o/timecode/follow` `s:"on"` |".
+        row(.timecodeFollow(state: .on), "/o/timecode/follow", [s("on")]),
         // Spec 2 §6 as Spec 9 §9 corrected it — "| `system restore list 42 version 16` | `/o/system/restore` `s:"list 42 version 16"` |".
         row(.systemRestoreList(list: 42, version: 16), "/o/system/restore", [s("list 42 version 16")]),
         row(.systemRestoreSnapshot(id: "2026-11-08-085959"), "/o/system/restore", [s("snapshot \"2026-11-08-085959\"")]),

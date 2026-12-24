@@ -141,7 +141,7 @@ final class FirstRunDocumentTests: XCTestCase {
     func test_theRestOfTheMachineIsEmpty() {
         let machine = FirstRun.machine(request(), uuid: { UUID() })
         XCTAssertEqual(machine.inputs, [], "inputs.json empty")
-        XCTAssertEqual(machine.clocks, .object(["clocks": .array([])]), "clocks.json empty")
+        XCTAssertEqual(machine.clocks, Clocks(), "clocks.json empty")
         XCTAssertEqual(machine.playlists, [], "no playlists")
         XCTAssertEqual(machine.macros, [], "no macros")
         XCTAssertEqual(machine.localLists, [])

@@ -626,6 +626,7 @@ enum EditPopovers {
             pick.onPress = { choose(keep) }
             panel.addRow("", pick)
             panel.addRow("", inspector, height: MediaInspectorView.height)
+            panel.lastRowGives(atMost: MediaInspectorView.pictureGives) { [weak inspector] in inspector?.pictureHeight = MediaInspectorView.pictureHeight - $0 }
             inspector.onSave = { [weak panel] in panel?.commit() }
             inspector.onCancel = { [weak panel] in panel?.onClose?() }
             if session.inspector.isTimed { panel.focus = inspector.scrubber }
@@ -645,6 +646,7 @@ enum EditPopovers {
                 }
                 // The clear's length and Starts, typed and not yet applied, after the points they are checked against (Area 27).
                 if let refused = inspector.applyTypedClear() { return .invalid(MediaInspectorView.words(refused)) }
+                if let refused = inspector.applyTypedTimecode() { return .invalid(MediaInspectorView.words(refused)) }
                 // The Thumbnail field's time, typed and not yet applied (G-114, as Defaults…'s).
                 if inspector.thumbnailField.stringValue != (session.inspector.thumbnailMs.map { TrimClock.text(ms: $0) } ?? ""),
                    let refused = session.change({ $0.type(thumbnail: inspector.thumbnailField.stringValue) }) {

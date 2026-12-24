@@ -111,8 +111,8 @@ public enum Document: Equatable, Sendable {
     case outputs([Output])
     case audioOutputs([AudioOutput])
     case inputs([Input])
-    /// Spec 1 §5 — `clocks.json` is reserved; the body is kept as read.
-    case clocks(JSONValue)
+    /// Spec 12 §4 — `clocks.json`, this Mac's timecode input.
+    case clocks(Clocks)
     case keys([KeyBinding])
     case mediaLocal(MediaLocalIndex)
     case playlist(Playlist)

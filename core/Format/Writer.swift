@@ -69,7 +69,7 @@ public enum Writer {
         case .outputs(let items): members["outputs"] = encode(items)
         case .audioOutputs(let items): members["audioOutputs"] = encode(items)
         case .inputs(let items): members["inputs"] = encode(items)
-        case .clocks(let body): merge(body)
+        case .clocks(let clocks): merge(encode(clocks))
         case .keys(let items): members["bindings"] = encode(items)
         case .mediaLocal(let index): merge(encode(index))
         case .playlist(let playlist): merge(encode(playlist))

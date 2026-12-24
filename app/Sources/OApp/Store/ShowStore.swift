@@ -13,6 +13,10 @@ public enum StoreChange: Hashable, Sendable {
     case audio
     case popups
     case timers
+    /// Spec 12 §6 — this Mac's timecode.
+    case timecode
+    /// Spec 12 §7 — where an open playlist's songs start in timecode.
+    case songStarts
     case history
     case saving
     case engine
@@ -64,7 +68,7 @@ public enum StoreMoment: Equatable, Sendable {
 @MainActor
 public final class ShowStore {
     /// The topics whose standing the `state` query answers with (Spec 10 §3).
-    static let stateTopics: Set<String> = ["live", "channels", "outputs", "audio", "popups", "timers"]
+    static let stateTopics: Set<String> = ["live", "channels", "outputs", "audio", "popups", "timers", "timecode"]
 
     // MARK: What the engine reported
 
@@ -80,6 +84,8 @@ public final class ShowStore {
     public private(set) var audio: [Int: AudioStatus] = [:]
     public private(set) var popups: [Int: PopupStatus] = [:]
     public private(set) var timers: [Int: TimerStatus] = [:]
+    /// Spec 12 §6 — this Mac's timecode as the engine last said it.
+    public private(set) var timecode = TimecodeStatus()
     public private(set) var history = HistoryStatus()
     public private(set) var saving = SavingStatus()
     public private(set) var engine = EngineStatus()
@@ -96,6 +102,8 @@ public final class ShowStore {
     /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — the changes-only thumbnails' files, kept apart from the full
     /// ones, which edit mode shows whatever the grid does.
     public private(set) var changesThumbnails: [String: [String: String]] = [:]
+    /// Spec 12 §7 — by playlist, then by item: where each of its songs starts, for the playlists the tree shows open.
+    public private(set) var songStarts: [String: [String: SongStart]] = [:]
     /// What couldn't be read, newest last, for the log; never shown as a failure of the show.
     public private(set) var issues: [String] = []
     /// Spec 10 §9 as corrected 2026-12-08 (Area 28) — the command log's lines, "whether the bar is on or not".
@@ -109,6 +117,8 @@ public final class ShowStore {
     public private(set) var channelAt: [Int: TimeInterval] = [:]
     public private(set) var popupAt: [Int: TimeInterval] = [:]
     public private(set) var timerAt: [Int: TimeInterval] = [:]
+    /// When it did: "the app counts between" (Spec 12 §6).
+    public private(set) var timecodeAt: TimeInterval = 0
 
     // MARK: In step with the connection
 
@@ -280,6 +290,11 @@ public final class ShowStore {
             timers[status.slot] = status
             timerAt[status.slot] = now
             changed([.timers])
+        case "timecode":
+            guard let status = TimecodeStatus(event: fields) else { return note("a timecode event couldn't be read") }
+            timecode = status
+            timecodeAt = now
+            changed([.timecode])
         case "history":
             guard let status = HistoryStatus(event: fields) else { return note("a history event couldn't be read") }
             history = status
@@ -373,6 +388,8 @@ public final class ShowStore {
         channelAt = [:]
         popupAt = [:]
         timerAt = [:]
+        timecode = TimecodeStatus()
+        timecodeAt = now
         for value in (answer.items("events") ?? []) + (answer.items("timers") ?? []) {
             guard let fields = value.objectValue, let topic = fields.text("topic") else { continue }
             // The standing alone: nothing in an answer is a moment, apart from the standing live report (below).
@@ -385,11 +402,12 @@ public final class ShowStore {
             case "audio": if let status = AudioStatus(event: fields) { audio[status.number] = status }
             case "popups": if let status = PopupStatus(event: fields) { popups[status.slot] = status; popupAt[status.slot] = now }
             case "timers": if let status = TimerStatus(event: fields) { timers[status.slot] = status; timerAt[status.slot] = now }
+            case "timecode": if let status = TimecodeStatus(event: fields) { timecode = status }
             default: break
             }
         }
         happened(.live(live, standing: true))
-        changed([.live, .channels, .outputs, .stacks, .audio, .popups, .timers])
+        changed([.live, .channels, .outputs, .stacks, .audio, .popups, .timers, .timecode])
     }
 
     /// Spec 10 §3, `catalog`.
@@ -410,6 +428,19 @@ public final class ShowStore {
         guard let document = ListDocument(answer: answer) else { return note("a list couldn't be read") }
         lists[document.uuid] = document
         changed([.lists])
+    }
+
+    /// Spec 10 §3, `timecodeStarts` — where an open playlist's songs start in timecode, by item.
+    public func apply(starts answer: [String: JSONValue], playlist uuid: String) {
+        let read = SongStart.all(answer: answer)
+        guard songStarts[uuid] != read else { return }
+        songStarts[uuid] = read
+        changed([.songStarts])
+    }
+
+    /// The playlist is closed, or gone: its songs' starts needn't be held.
+    public func drop(startsOf uuid: String) {
+        songStarts[uuid] = nil
     }
 
     /// The app no longer shows this list, so it needn't be held.

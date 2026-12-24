@@ -13,7 +13,7 @@ enum ApiQueries {
     /// The queries answered from a snapshot. `versions` and `snapshots` read
     /// files and stay with the area that built them (Spec 9 §6); `render`
     /// draws, on the thumbnail job's queue (Spec 11 §3).
-    static let fromSnapshot: Set<String> = ["state", "catalog", "list", "media", "mediaUse", "listUse", "uses"]
+    static let fromSnapshot: Set<String> = ["state", "catalog", "list", "media", "mediaUse", "listUse", "uses", "timecodeStarts"]
 
     static func answer(_ what: String, _ request: [String: JSONValue], in snapshot: ApiSnapshot, machineRoot: URL?) -> Result<[String: JSONValue], Rejection> {
         switch what {
@@ -24,6 +24,7 @@ enum ApiQueries {
         case "mediaUse": return mediaUse(request, in: snapshot)
         case "listUse": return listUse(request, in: snapshot)
         case "uses": return uses(request, in: snapshot)
+        case "timecodeStarts": return timecodeStarts(request, in: snapshot)
         default: return .failure(Rejection(reason: .badValue, message: "there is no \(what) query"))
         }
     }
@@ -78,7 +79,8 @@ enum ApiQueries {
             ]),
             "machine": .object([
                 "settings": encoded(machine.settings), "stacks": encoded(machine.stacks), "outputs": encoded(machine.outputs),
-                "audioOutputs": encoded(machine.audioOutputs), "inputs": encoded(machine.inputs), "keys": encoded(machine.keys),
+                "audioOutputs": encoded(machine.audioOutputs), "inputs": encoded(machine.inputs), "clocks": encoded(machine.clocks),
+                "keys": encoded(machine.keys),
                 "macros": encoded(machine.macros), "playlists": .array(playlists),
             ]),
             "lists": .array(lists),
@@ -122,6 +124,31 @@ enum ApiQueries {
             return .success((list, "", true))
         }
         return .failure(Rejection(reason: .missingArgument, message: allowLocal ? "the query names its list as \"listUuid\", \"list\" or \"local\"" : "the query names its list as \"listUuid\" or \"list\""))
+    }
+
+    // MARK: - timecodeStarts
+
+    /// Spec 10 §3 as corrected 2026-12-23 — "For a `playlist` (its uuid), where each of its songs starts in timecode, one
+    /// entry an item but the headers, in order (Spec 12 §4)". "An item whose list is missing has none of the last four."
+    static func timecodeStarts(_ request: [String: JSONValue], in snapshot: ApiSnapshot) -> Result<[String: JSONValue], Rejection> {
+        guard let text = request["playlist"]?.stringValue, let uuid = UUID(uuidString: text) else {
+            return .failure(Rejection(reason: .badValue, message: "timecodeStarts takes a playlist, by its uuid"))
+        }
+        guard let playlist = snapshot.machine.playlists.first(where: { $0.uuid == uuid }) else {
+            return .failure(Rejection(reason: .unknownObject, message: "this Mac has no playlist \(text)"))
+        }
+        func written(_ start: TimecodeStart?) -> JSONValue { start.flatMap { try? JSONCoding.encode($0) } ?? .null }
+        let songs = TimecodeSongs(library: snapshot.library, machine: snapshot.machine).songs(of: playlist)
+        return .success(["starts": .array(songs.map { song in
+            var entry: [String: JSONValue] = ["item": .string(song.item.uuidString.lowercased()), "uses": .bool(song.uses)]
+            if let start = song.start, let from = song.from, let hour = song.hour {
+                entry["start"] = written(start)
+                entry["from"] = .string(from.rawValue)
+                entry["list"] = written(song.list)
+                entry["hour"] = .number(Double(hour))
+            }
+            return .object(entry)
+        })])
     }
 
     // MARK: - media, mediaUse, listUse

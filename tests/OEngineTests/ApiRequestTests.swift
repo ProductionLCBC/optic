@@ -22,7 +22,7 @@ final class ApiRequestTests: XCTestCase {
     func test_everyLocalRequestOnTheLanIsLocalOnly() throws {
         let api = try ApiFixture()
         let client = api.lan()
-        let local = ["ping", "stop", "releaseScreen", "retakeScreen", "passcode", "unlock", "resetPasscode", "token", "newToken", "app", "bye"]
+        let local = ["ping", "stop", "releaseScreen", "retakeScreen", "passcode", "unlock", "resetPasscode", "token", "newToken", "app", "bye", "askTimecode"]
         let ids = local.map { client.send($0, ["screen": .string("display:AAAAAAAA-0000-4000-8000-000000000001")]) }
         let render = client.send("query", ["what": .string("render")])
         api.tick()
@@ -35,6 +35,22 @@ final class ApiRequestTests: XCTestCase {
         XCTAssertFalse(client.connection.isClosed)
         XCTAssertTrue(api.engine.engine.isRunning || !api.disk.notes("stop").contains { _ in true }, "and the engine did not stop")
         XCTAssertEqual(api.disk.notes("stop").count, 0)
+    }
+
+    /// Spec 10 §3 as corrected 2026-12-24 — `askTimecode`: macOS asks for the timecode reader's microphone once more; an
+    /// engine that reads no LTC says it has nothing to ask for.
+    func test_askTimecode() throws {
+        let api = try ApiFixture()
+        let client = api.local()
+        let refused = client.send("askTimecode")
+        api.tick()
+        XCTAssertTrue(reason(client.answer(to: refused)).hasPrefix("conflict: "))
+        let asked = expectation(description: "asked")
+        api.hub.askTimecode = { asked.fulfill() }
+        let taken = client.send("askTimecode")
+        api.tick()
+        XCTAssertEqual(client.answer(to: taken)?["result"], .string("ok"))
+        wait(for: [asked], timeout: 2)
     }
 
     func test_aLanClientCanStillCommandSubscribeQueryAndNote() throws {

@@ -284,6 +284,9 @@ enum Vocabulary {
                       args: [Arg("list", .int), Arg("", .word("version")), Arg("version", .int)], lock: .passes, undo: .edit),
         VocabularyRow("system.restoreSnapshot", target: "system", verb: .word("restore"), subverb: "snapshot",
                       args: [Arg("id", .string)], lock: .passes, undo: .edit),
+        // Spec 2 §3 as corrected 2026-12-23 (Spec 12 §6) — the timecode switch, lock `passes`, undo `none`.
+        VocabularyRow("timecode.follow", target: "timecode", verb: .word("follow"), args: [Arg("state", .keyword(onOffToggle))],
+                      lock: .passes, undo: .none),
         // Spec 2 §3 as Spec 8 §2 corrected it — the media commands. "Channel lock
         // doesn't apply to any of them, so Spec 2's lock column reads `passes`."
         VocabularyRow("media.import", target: "media", verb: .word("import"),

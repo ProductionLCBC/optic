@@ -138,6 +138,7 @@ enum CommandPrinter {
                 if let t = end.transition { words += ["transition"] + transitionWords(t) }
                 if let o = end.offsetMs { words += ["offset", DurationText.text(ms: o, style: .seconds)] }
             }
+            if let timecode = m.timecode { words += timecodeWords(timecode) }
             if let g = m.gain { words += ["gain", decimalText(g)] }
             if let s = m.syncOffsetMs { words += ["sync", String(s)] }
         case .text(let fields):
@@ -190,6 +191,30 @@ enum CommandPrinter {
     /// A clear's transition after the word `transition`: its number, then its duration as seconds when it names one.
     static func transitionWords(_ t: TransitionSetting) -> [String] {
         [String(t.ref)] + (t.ms.map { [DurationText.text(ms: $0, style: .seconds)] } ?? [])
+    }
+
+    /// Spec 12 §6 — `timecode song [offset DURATION] | timecode at TIMECODE [rate RATE] | timecode off`, then `onstop
+    /// freeze | onstop runon DURATION | onstop play`, "after its end action, printed there". Its durations are positions
+    /// in the song and lengths of play, so clock style (Spec 2 §4).
+    static func timecodeWords(_ setting: TimecodeSetting) -> [String] {
+        var words: [String] = []
+        switch setting.follow {
+        case nil: break
+        case .off?: words += ["timecode", "off"]
+        case .song(let offsetMs)?:
+            words += ["timecode", "song"]
+            if offsetMs != 0 { words += ["offset", DurationText.text(ms: offsetMs, style: .clock)] }
+        case .at(let start)?:
+            words += ["timecode", "at", start.tc]
+            if let rate = start.typedRate { words += ["rate", rate.name] }
+        }
+        switch setting.stop {
+        case nil: break
+        case .freeze?: words += ["onstop", "freeze"]
+        case .runOn(let ms)?: words += ["onstop", "runon", DurationText.text(ms: ms, style: .clock)]
+        case .play?: words += ["onstop", "play"]
+        }
+        return words
     }
 
     static func targetText(_ target: Target) -> String {

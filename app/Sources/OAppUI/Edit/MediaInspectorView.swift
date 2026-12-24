@@ -245,11 +245,22 @@ final class MediaInspectorView: Surface {
     static let timeWidth: CGFloat = 52
     /// The picture, then the scrubber, In, Out, Thumbnail (G-108, in both places since G-114), At the end, Clear with and
     /// Starts: "The inspector is two rows taller" (Area 27).
-    static let height: CGFloat = pictureHeight + 7 * (Kit.rowGap + Kit.Height.regular)
+    /// Then Timecode and When it stops (Spec 12 §7), two more.
+    static let height: CGFloat = pictureHeight + 9 * (Kit.rowGap + Kit.Height.regular)
+    /// How much of the picture's height a screen too short for the popover may take: "the picture gives up the height that
+    /// is missing, and nothing else moves" (Spec 11 §4 as corrected 2026-12-24).
+    static let pictureGives: CGFloat = 150
+    /// The Timecode rows' pop-ups, and their tags: Item's Default, then the choices in order.
+    static let timecodeWidth: CGFloat = 180
+    static let followTags: [(tag: Int, choice: InOutInspector.FollowChoice?)] = [(-1, nil), (0, .off), (1, .song), (2, .at)]
+    static let stopTags: [(tag: Int, choice: InOutInspector.StopChoice?)] = [(-1, nil), (0, .freeze), (1, .runOn), (2, .play)]
     /// The end action pop-up's tags: Item's Default, then Loop, Hold and Clear.
     static let endTags: [(tag: Int, choice: InOutInspector.EndChoice?)] = [(-1, nil), (0, .loop), (1, .hold), (2, .clear)]
     /// The Clear with pop-up's tags besides each transition's number.
     static let itemsDefaultTag = -2, channelsTag = -1
+    private static let separatorTag = -100
+    /// The width the Timecode rows' own choices need, whichever is chosen, so the rows stand still.
+    private var timecodeChoices: CGFloat = 0
     /// "its reason in red where the length stands for three seconds" (G-97).
     static let refusalSeconds: TimeInterval = 3
 
@@ -260,7 +271,8 @@ final class MediaInspectorView: Surface {
     /// The column that holds every one of `labels` at Spec 10 §4's secondary size, with the inspector's own.
     static func column(for labels: [String]) -> CGFloat {
         let all = labels + [Strings.text(.inspectorIn), Strings.text(.inspectorOut), Strings.text(.inspectorThumbnail), Strings.text(.transportAtEnd),
-                            Strings.text(.inspectorClearWith), Strings.text(.inspectorStarts)]
+                            Strings.text(.inspectorClearWith), Strings.text(.inspectorStarts), Strings.text(.inspectorTimecode),
+                            Strings.text(.inspectorWhenItStops)]
         let widest = all.map { Kit.width(of: Kit.label($0, .secondary)) }.max() ?? 0
         return max(labelWidth, ceil(widest) + Kit.controlGap)
     }
@@ -301,6 +313,18 @@ final class MediaInspectorView: Surface {
     let thumbnailLabel = Kit.label(Strings.text(.inspectorThumbnail), .secondary, color: Palette.dimText)
     let thumbnailField = TrimField(kind: .edit)
     let setThumbnail = FlatButton(Strings.text(.inspectorSetThumbnail))
+    /// Spec 12 §7 — "two rows after At the end ... **Timecode** ... **When it stops**": each its pop-up, "then the field its
+    /// choice takes, then its words", the field kept and disabled when the choice takes none.
+    let followLabel = Kit.label(Strings.text(.inspectorTimecode), .secondary, color: Palette.dimText)
+    let follow = PickerPopUp()
+    let followField = TrimField(kind: .edit)
+    let afterStart = Kit.label(Strings.text(.inspectorFollowAfterStart), .secondary, color: Palette.dimText)
+    let stopLabel = Kit.label(Strings.text(.inspectorWhenItStops), .secondary, color: Palette.dimText)
+    let stop = PickerPopUp()
+    let stopField = TrimField(kind: .edit)
+    let thenFreezes = Kit.label(Strings.text(.inspectorStopThenFreezes), .secondary, color: Palette.dimText)
+    /// The picture's height: 270, or less on a screen too short for the popover.
+    var pictureHeight = MediaInspectorView.pictureHeight { didSet { needsLayout = true } }
     /// Return: Save; Escape: Cancel (the popover's).
     var onSave: (() -> Void)?
     var onCancel: (() -> Void)?
@@ -332,10 +356,13 @@ final class MediaInspectorView: Surface {
         Kit.dressField(thumbnailField, digits: .tabular)
         thumbnailField.alignment = .right
         thumbnailField.setAccessibilityLabel(Strings.text(.inspectorThumbnail))
-        for field in [clearLength, startsField] {
+        for field in [clearLength, startsField, followField, stopField] {
             Kit.dressField(field, digits: .tabular)
             field.alignment = .right
         }
+        follow.setAccessibilityLabel(Strings.text(.inspectorTimecodeSpoken))
+        stop.setAccessibilityLabel(Strings.text(.inspectorWhenItStops))
+        stopField.setAccessibilityLabel(Strings.text(.inspectorStopLength))
         clearLength.setAccessibilityLabel(Strings.text(.inspectorClearLength))
         startsField.setAccessibilityLabel(Strings.text(.inspectorStarts))
         endAction.setAccessibilityLabel(Strings.text(.transportAtEnd))
@@ -343,7 +370,7 @@ final class MediaInspectorView: Surface {
         fillMenus(transitions: session.inspector.transitions)
         for view in [picture, glyph, posterTag, missing, headTime, scrubber, lengthTime, inLabel, inField, setIn, outLabel, outField, setOut, length,
                      thumbnailLabel, thumbnailField, setThumbnail, endLabel, endAction, clearLabel, clearTransition, clearLength, startsLabel, startsField,
-                     beforeEnd] as [NSView] { addSubview(view) }
+                     beforeEnd, followLabel, follow, followField, afterStart, stopLabel, stop, stopField, thenFreezes] as [NSView] { addSubview(view) }
         wire()
         session.onChange = { [weak self] in self?.refresh() }
         refresh()
@@ -420,7 +447,7 @@ final class MediaInspectorView: Surface {
         // The end action (Area 27): a choice applies at once, so a Save reads it from the session.
         let ended = ClosureTarget { [weak self] in
             guard let self, let tag = self.endAction.selectedItem?.tag, let chosen = Self.endTags.first(where: { $0.tag == tag }) else { return }
-            self.session.change { $0.choose(end: chosen.choice); return nil }
+            self.say(self.session.change { $0.choose(end: chosen.choice) })
         }
         endAction.target = ended
         endAction.action = #selector(ClosureTarget.fire)
@@ -438,6 +465,7 @@ final class MediaInspectorView: Surface {
         clearTransition.target = transitioned
         clearTransition.action = #selector(ClosureTarget.fire)
         targets.append(transitioned)
+        wireTimecode()
         for field in [clearLength, startsField] {
             let returned = ClosureTarget { [weak self, weak field] in
                 guard let self, let field else { return }
@@ -457,6 +485,86 @@ final class MediaInspectorView: Surface {
         }
     }
 
+    /// Spec 12 §7 — the Timecode rows: a choice applies at once, a field on Return, Tab or Save.
+    private func wireTimecode() {
+        let followed = ClosureTarget { [weak self] in
+            guard let self, let tag = self.follow.selectedItem?.tag, let chosen = Self.followTags.first(where: { $0.tag == tag }) else { return }
+            self.session.change { $0.choose(follow: chosen.choice); return nil }
+            self.showFields(force: true)
+            // At a Timecode needs one: its field is where the next key goes.
+            if chosen.choice == .at, self.inspector.followText.isEmpty { self.window?.makeFirstResponder(self.followField) }
+        }
+        follow.target = followed
+        follow.action = #selector(ClosureTarget.fire)
+        let stopped = ClosureTarget { [weak self] in
+            guard let self, let tag = self.stop.selectedItem?.tag, let chosen = Self.stopTags.first(where: { $0.tag == tag }) else { return }
+            self.say(self.session.change { $0.choose(stop: chosen.choice) })
+            self.showFields(force: true)
+        }
+        stop.target = stopped
+        stop.action = #selector(ClosureTarget.fire)
+        targets += [followed, stopped]
+        for field in [followField, stopField] {
+            let returned = ClosureTarget { [weak self, weak field] in
+                guard let self, let field else { return }
+                if self.applyTimecode(field) { self.onSave?() }
+            }
+            field.target = returned
+            field.action = #selector(ClosureTarget.fire)
+            targets.append(returned)
+            field.onTab = { [weak self, weak field] in
+                guard let self, let field else { return }
+                _ = self.applyTimecode(field)
+            }
+            field.onEscape = { [weak self] in
+                self?.showFields(force: true)
+                self?.window?.makeFirstResponder(self?.scrubber)
+            }
+        }
+    }
+
+    /// Spec 12 §4 — a timecode typed holds the rate "being read when it was typed".
+    private func typeTimecode(_ field: NSTextField) -> InOutInspector.Refusal? {
+        let typed = field.stringValue, coming = model.timecodeRateComingIn
+        return session.change { inspector in
+            inspector.comingIn = coming
+            return field === followField ? inspector.type(follow: typed) : inspector.type(runOn: typed)
+        }
+    }
+
+    /// Applies what one of the Timecode rows' fields holds; false when it was refused.
+    @discardableResult
+    func applyTimecode(_ field: NSTextField) -> Bool {
+        let refused = typeTimecode(field)
+        say(refused)
+        if refused == nil { showFields(force: true) }
+        return refused == nil
+    }
+
+    /// What a Save applies first, as `applyTypedClear`: a timecode or a time typed and not yet applied.
+    func applyTypedTimecode() -> InOutInspector.Refusal? {
+        for (field, own) in [(followField, inspector.followText), (stopField, inspector.runOnText)] where field.isEnabled && field.stringValue != own {
+            if let refused = typeTimecode(field) { return refused }
+        }
+        return nil
+    }
+
+    static func words(_ choice: InOutInspector.FollowChoice, short: Bool = false) -> String {
+        switch choice {
+        case .off: return Strings.text(.inspectorFollowOff)
+        case .song: return Strings.text(short ? .inspectorFollowSongShort : .inspectorFollowSong)
+        case .at: return Strings.text(short ? .inspectorFollowAtShort : .inspectorFollowAt)
+        }
+    }
+
+    static func words(_ choice: InOutInspector.StopChoice, short: Bool = false) -> String {
+        switch choice {
+        case .freeze: return Strings.text(.inspectorStopFreeze)
+        case .runOn: return Strings.text(.inspectorStopRunOn)
+        case .play: return Strings.text(short ? .inspectorStopPlayShort : .inspectorStopPlay)
+        }
+    }
+
     private var targets: [ClosureTarget] = []
 
     /// The two pop-ups' items, made once: "In Defaults…, Loop, Hold and Clear ...; in the content popover, "Item's
@@ -465,27 +573,44 @@ final class MediaInspectorView: Surface {
     /// and a separator. A transition a write names that the library hasn't stands at the end, by its number.
     private func fillMenus(transitions: [Transition]) {
         let inspector = self.inspector
-        for menu in [endAction.menu, clearTransition.menu] { menu?.autoenablesItems = false }
+        for menu in [endAction.menu, clearTransition.menu, follow.menu, stop.menu] { menu?.autoenablesItems = false }
         func add(_ popup: NSPopUpButton, _ title: String, tag: Int) {
             popup.menu?.addItem(withTitle: title, action: nil, keyEquivalent: "").tag = tag
         }
+        // A line between the default and the choices holds a tag of its own: at 0 it would be Loop's, Off's or Freeze's, and
+        // the pop-up would show nothing for them.
+        func separate(_ popup: NSPopUpButton) {
+            let line = NSMenuItem.separator()
+            line.tag = Self.separatorTag
+            popup.menu?.addItem(line)
+        }
         if inspector.purpose == .write {
             add(endAction, Strings.text(.inspectorAtEndItemsDefault, Self.words(inspector.itemEnd)), tag: -1)
-            endAction.menu?.addItem(.separator())
+            separate(endAction)
         }
         for (tag, choice) in Self.endTags {
             if let choice { add(endAction, Self.words(choice), tag: tag) }
         }
+        // Spec 12 §7 — "In the popover each starts with Item's Default", naming the item's.
+        if inspector.purpose == .write {
+            add(follow, Strings.text(.inspectorAtEndItemsDefault, Self.words(inspector.itemFollow, short: true)), tag: -1)
+            add(stop, Strings.text(.inspectorAtEndItemsDefault, Self.words(inspector.itemStop, short: true)), tag: -1)
+            for popup in [follow, stop] { separate(popup) }
+        }
+        for (tag, choice) in Self.followTags { if let choice { add(follow, Self.words(choice), tag: tag) } }
+        for (tag, choice) in Self.stopTags { if let choice { add(stop, Self.words(choice), tag: tag) } }
+        timecodeChoices = (InOutInspector.FollowChoice.allCases.map { Self.words($0) } + InOutInspector.StopChoice.allCases.map { Self.words($0) })
+            .map { PickerPopUp.width(of: $0) }.max() ?? 0
         if inspector.purpose == .write {
             add(clearTransition, Strings.text(.inspectorItemsDefault), tag: Self.itemsDefaultTag)
-            clearTransition.menu?.addItem(.separator())
+            separate(clearTransition)
         }
         add(clearTransition, Strings.text(.inspectorChannelsTransition), tag: Self.channelsTag)
         if !inspector.choosesChannelsTransition, let channels = clearTransition.menu?.item(withTag: Self.channelsTag) {
             channels.isEnabled = false
             channels.toolTip = Strings.text(.inspectorItemNamesTransition)
         }
-        clearTransition.menu?.addItem(.separator())
+        separate(clearTransition)
         let pixels = transitions.filter { $0.type.appliesToPixels }.sorted { $0.number < $1.number }
         for transition in pixels { add(clearTransition, Self.name(transition), tag: transition.number) }
         if case .own(let own) = inspector.clearTransition, !pixels.contains(where: { $0.number == own.ref }) {
@@ -605,6 +730,11 @@ final class MediaInspectorView: Surface {
         case .channelSetsLength: return Strings.text(.inspectorChannelSetsLength)
         case .audioClear: return Strings.text(.inspectorAudioClear)
         case .itemNamesTransition: return Strings.text(.inspectorItemNamesTransition)
+        case .followsTimecode: return Strings.text(.inspectorFollowsTimecode)
+        case .doesntFollow: return Strings.text(.inspectorDoesntFollow)
+        case .notATimecode: return Strings.text(.inspectorRefuseNotATimecode)
+        case .needsTimecode: return Strings.text(.inspectorRefuseNeedsTimecode)
+        case .runOnRange: return Strings.text(.inspectorRefuseRunOnRange)
         }
     }
 
@@ -614,7 +744,10 @@ final class MediaInspectorView: Surface {
 
     /// A field takes its value when `force`, or when the value changed and the field isn't being typed in.
     private func show(_ ms: Int?, in field: NSTextField, force: Bool) {
-        let text = ms.map { TrimClock.text(ms: $0) } ?? ""
+        show(text: ms.map { TrimClock.text(ms: $0) } ?? "", in: field, force: force)
+    }
+
+    private func show(text: String, in field: NSTextField, force: Bool) {
         let key = ObjectIdentifier(field)
         if force || (field.currentEditor() == nil && given[key] != text) { field.stringValue = text }
         given[key] = text
@@ -635,6 +768,10 @@ final class MediaInspectorView: Surface {
         clearLength.placeholderString = inspector.lengthPlaceholderMs.map { TrimClock.text(ms: $0) } ?? ""
         show(inspector.clearOffsetMs, in: startsField, force: force)
         startsField.placeholderString = inspector.startPlaceholderMs.map { TrimClock.text(ms: $0) } ?? Strings.text(.inspectorItsLength)
+        show(text: inspector.followText, in: followField, force: force)
+        followField.placeholderString = inspector.followPlaceholder
+        show(text: inspector.runOnText, in: stopField, force: force)
+        stopField.placeholderString = inspector.runOnPlaceholder
     }
 
     /// Applies what the Thumbnail field holds; false when it was refused.
@@ -722,8 +859,20 @@ final class MediaInspectorView: Surface {
     /// sets its length")". A disabled control says why in its tooltip and to VoiceOver.
     private func showEnd(stillReason: String?) {
         let inspector = self.inspector
-        let tag = inspector.endChoice.map { choice in Self.endTags.first { $0.choice == choice }?.tag ?? 1 } ?? (inspector.purpose == .write ? -1 : 1)
+        let tag = inspector.shownEnd.map { choice in Self.endTags.first { $0.choice == choice }?.tag ?? 1 } ?? (inspector.purpose == .write ? -1 : 1)
         if endAction.selectedItem?.tag != tag { endAction.selectItem(withTag: tag) }
+        // Spec 12 §7 — "At the end's Loop is disabled, saying "A file that follows timecode doesn't loop"", and an item's Loop
+        // reads as the Hold it counts as.
+        let follows = inspector.followsTimecode
+        if let loop = endAction.menu?.item(withTag: 0), loop.isEnabled == follows {
+            loop.isEnabled = !follows
+            loop.toolTip = follows ? Strings.text(.inspectorFollowsTimecode) : nil
+        }
+        if let items = endAction.menu?.item(withTag: -1) {
+            let title = Strings.text(.inspectorAtEndItemsDefault, Self.words(inspector.itemEnd))
+            if items.title != title { items.title = title }
+        }
+        showTimecode()
         endAction.isEnabled = inspector.isTimed
         endAction.toolTip = stillReason
         endAction.setAccessibilityHelp(stillReason)
@@ -760,6 +909,36 @@ final class MediaInspectorView: Surface {
         scrubber.rampStartMs = inspector.rampStartMs
     }
 
+    /// Spec 12 §7 — the Timecode rows, as the session holds them. "A row's field stays in its place and is disabled when it
+    /// has nothing to say"; a write's fallback is dim.
+    private func showTimecode() {
+        let inspector = self.inspector
+        let never = inspector.takesTimecode ? nil : Strings.text(.inspectorNeverFollows)
+        let followTag = Self.followTags.first { $0.choice == inspector.followChoice }?.tag ?? 0
+        if follow.selectedItem?.tag != followTag { follow.selectItem(withTag: followTag) }
+        follow.dimsTitle = inspector.followIsItems
+        follow.isEnabled = inspector.takesTimecode
+        follow.toolTip = never ?? (inspector.followIsItems ? follow.titleOfSelectedItem : nil)
+        follow.setAccessibilityHelp(never)
+        let without = inspector.followsTimecode ? nil : never ?? Strings.text(.inspectorDoesntFollow)
+        followField.isEnabled = inspector.followsTimecode
+        followField.toolTip = without
+        followField.setAccessibilityHelp(without)
+        followField.setAccessibilityLabel(Strings.text(inspector.followInForce == .at ? .inspectorFollowLabel : .inspectorFollowOffset))
+        let lacks = inspector.followsTimecode && inspector.followChoice == .at && inspector.followText.isEmpty
+        followField.layer?.borderColor = (lacks && refusal == .needsTimecode ? Palette.live : Palette.hairlineStrong).cgColor
+        afterStart.isHidden = inspector.followInForce != .song || !inspector.takesTimecode
+        let stopTag = Self.stopTags.first { $0.choice == inspector.stopChoice }?.tag ?? 2
+        if stop.selectedItem?.tag != stopTag { stop.selectItem(withTag: stopTag) }
+        stop.dimsTitle = inspector.stopIsItems
+        stop.isEnabled = inspector.followsTimecode
+        stop.toolTip = without ?? (inspector.stopIsItems ? stop.titleOfSelectedItem : nil)
+        stop.setAccessibilityHelp(without)
+        stopField.isEnabled = inspector.takesRunOn
+        stopField.toolTip = without
+        thenFreezes.isHidden = !inspector.takesRunOn
+    }
+
     /// The Starts field: as In's, or wider where a language's "Its length" needs it, the placeholder and 13 (Area 27's
     /// measurements).
     var startsWidth: CGFloat {
@@ -770,13 +949,13 @@ final class MediaInspectorView: Surface {
     override func layout() {
         super.layout()
         let w = Self.width, row = Kit.Height.regular, gap = Kit.controlGap
-        picture.frame = NSRect(x: 0, y: 0, width: w, height: Self.pictureHeight)
-        glyph.frame = NSRect(x: 0, y: Self.pictureHeight / 2 - 14, width: w, height: 28)
+        picture.frame = NSRect(x: 0, y: 0, width: w, height: pictureHeight)
+        glyph.frame = NSRect(x: 0, y: pictureHeight / 2 - 14, width: w, height: 28)
         let posterWidth = posterTag.fitting.width
         posterTag.frame = NSRect(x: 8, y: 8, width: posterWidth, height: Kit.Height.tag)
         let missingWidth = missing.fitting.width
-        missing.frame = NSRect(x: (w - missingWidth) / 2, y: (Self.pictureHeight - Kit.Height.tag) / 2, width: missingWidth, height: Kit.Height.tag)
-        var y = Self.pictureHeight + Kit.rowGap
+        missing.frame = NSRect(x: (w - missingWidth) / 2, y: (pictureHeight - Kit.Height.tag) / 2, width: missingWidth, height: Kit.Height.tag)
+        var y = pictureHeight + Kit.rowGap
         headTime.frame = NSRect(x: 0, y: y + (row - 16) / 2, width: Self.timeWidth, height: 16)
         lengthTime.frame = NSRect(x: w - Self.timeWidth, y: y + (row - 16) / 2, width: Self.timeWidth, height: 16)
         let trackX = Self.timeWidth + gap - TrimScrubberView.inset
@@ -811,6 +990,19 @@ final class MediaInspectorView: Surface {
         startsField.frame = NSRect(x: labelColumn, y: y, width: startsWidth, height: row)
         let wordsX = startsField.frame.maxX + gap
         beforeEnd.frame = NSRect(x: wordsX, y: y + (row - 16) / 2, width: max(0, min(Kit.width(of: beforeEnd), w - wordsX)), height: 16)
+        // Timecode and When it stops: the pop-up, its field, its words. In a language whose choices are longer the pop-ups
+        // widen to them, and the words, which the fields' labels say too, go where there is no room for them whole.
+        let most = w - labelColumn - Self.fieldWidth - gap
+        let pop = min(most, max(Self.timecodeWidth, timecodeChoices))
+        let words = max(Kit.width(of: afterStart), Kit.width(of: thenFreezes)), left = most - pop - gap
+        for each in [afterStart, thenFreezes] { each.alphaValue = words <= left ? 1 : 0 }
+        for (label, popup, field, after) in [(followLabel, follow, followField, afterStart), (stopLabel, stop, stopField, thenFreezes)] {
+            y += row + Kit.rowGap
+            label.frame = NSRect(x: 0, y: y + (row - 16) / 2, width: labelColumn - gap, height: 16)
+            popup.frame = NSRect(x: labelColumn, y: y, width: pop, height: row)
+            field.frame = NSRect(x: popup.frame.maxX + gap, y: y, width: Self.fieldWidth, height: row)
+            after.frame = NSRect(x: field.frame.maxX + gap, y: y + (row - 16) / 2, width: max(0, min(Kit.width(of: after), w - field.frame.maxX - gap)), height: 16)
+        }
     }
 
     override var isFlipped: Bool { true }

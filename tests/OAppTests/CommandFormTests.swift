@@ -53,6 +53,55 @@ final class CommandFormTests: XCTestCase {
         XCTAssertEqual(roundTrip(state, context, "empty write"), 1)
     }
 
+    /// Spec 12 §6 — the write's two clauses, `timecode` and `onstop`, each from its row and back again.
+    func test_aWritesTimecodeRoundTrips() throws {
+        let context = try BrowserFixture.context()
+        let start = CommandForms.start(.write, context: context)
+        XCTAssertEqual(start.text("follow"), "default")
+        // `loose`: typed another way than the form writes it, so the form it opens as again shows the same time in its own.
+        func built(_ values: [(String, String)], loose: Bool = false) -> FormResult {
+            var state = start
+            for (key, value) in values { state = CommandForms.set(key, .text(value), in: state, context: context) }
+            if !loose, CommandForms.build(state, context: context).command != nil { XCTAssertEqual(roundTrip(state, context, "\(values)"), 1) }
+            return CommandForms.build(state, context: context)
+        }
+        func words(_ values: [(String, String)], loose: Bool = false) -> String? {
+            built(values, loose: loose).command.flatMap { CommandText.print($0) }.map { $0.components(separatedBy: " ").dropFirst(5).joined(separator: " ") }
+        }
+        XCTAssertEqual(words([]), "")
+        XCTAssertEqual(words([("follow", "off")]), "timecode off")
+        XCTAssertEqual(words([("follow", "song")]), "timecode song")
+        XCTAssertEqual(words([("follow", "song"), ("followOffset", "0:12"), ("onstop", "freeze")]), "timecode song offset 0:12 onstop freeze")
+        XCTAssertEqual(words([("follow", "song"), ("followOffset", "12")], loose: true), "timecode song offset 0:12")
+        XCTAssertEqual(words([("follow", "at"), ("followAt", "1:2:10:0"), ("onstop", "runOn")], loose: true), "timecode at 01:02:10:00 onstop runon 0:05",
+                       "Run On's own first length")
+        XCTAssertEqual(words([("follow", "at"), ("followAt", "01:02:10:00 rate 29.97df"), ("onstop", "play")]), "timecode at 01:02:10:00 rate 29.97df onstop play")
+        XCTAssertEqual(words([("onstop", "runOn"), ("runOn", "0:20")]), "onstop runon 0:20", "the stop alone: what it follows is the item's")
+        XCTAssertEqual(built([("follow", "at")]).problem, "At a Timecode is needed.")
+        XCTAssertEqual(built([("follow", "at"), ("followAt", "1:00")]).problem,
+                       "“1:00” isn’t a timecode: hours, minutes, seconds and frames, as 03:00:00:00.")
+        XCTAssertEqual(built([("onstop", "runOn"), ("runOn", "0.2")]).problem, "A file runs on for half a second to an hour.")
+        XCTAssertEqual(built([("end", "loop"), ("follow", "song")]).problem, "A file that follows timecode doesn’t loop")
+    }
+
+    /// A playlist's header has a label and a song a start in timecode: the form offers each item its own.
+    func test_anItemsFieldsAreItsKinds() throws {
+        let context = try BrowserFixture.context()
+        let items = try XCTUnwrap(context.catalog.playlist(uuid: Recorded.sunday)?.playlist.items)
+        func choices(_ state: FormState) -> [String: Bool] {
+            let field = CommandForms.rows(state, context: context).flatMap(\.controls).first { $0.key == "field" }
+            guard case .pick(let choices)? = field?.kind else { return [:] }
+            return Dictionary(uniqueKeysWithValues: choices.map { ($0.title, $0.canPick) })
+        }
+        var state = FormDriver.start(.items, .set, context, which: [("playlist", .text(Recorded.sunday)), ("item", .text(items[0].uuid.uuidString.lowercased()))])
+        XCTAssertEqual(choices(state), ["Label": true, "Timecode start": false])
+        XCTAssertEqual(state.text("value"), "Welcome", "its label as it stands")
+        state = CommandForms.set("item", .text(items[1].uuid.uuidString.lowercased()), in: state, context: context)
+        XCTAssertEqual(choices(state), ["Label": false, "Timecode start": true])
+        XCTAssertEqual(state.text("field"), "timecodeStart")
+        XCTAssertEqual(CommandForms.build(state, context: context).command.flatMap { CommandText.print($0) }?.hasSuffix("timecodeStart null"), true, "none")
+    }
+
     /// G-187 — "A command typed with such a part opens with that part dimmed and kept": a write's sync offset, a slide,
     /// and the later commands, which have no form and open with their text at the foot (G-207).
     func test_aLaterPartIsKeptAndALaterCommandOpensWithNoForm() throws {
@@ -144,6 +193,12 @@ final class CommandFormTests: XCTestCase {
         var write = CommandForms.start(.write, context: context)
         XCTAssertTrue(CommandForms.rows(write, context: context).contains { $0.label == "In" })
         write = CommandForms.set("in", .text("0:05"), in: write, context: context)
+        // Spec 12 §5 — nor does a set follow timecode: what a file was set to follow goes with its rows.
+        XCTAssertTrue(CommandForms.rows(write, context: context).contains { $0.label == "Timecode" })
+        write = CommandForms.set("follow", .text("song"), in: write, context: context)
+        let follows = CommandForms.set("media", .text(ids[3]), in: write, context: context)
+        XCTAssertFalse(CommandForms.rows(follows, context: context).contains { ["Timecode", "When it stops"].contains($0.label) })
+        XCTAssertEqual(CommandForms.build(follows, context: context).command.flatMap { CommandText.print($0) }, "channel 1 write media \(ids[3])")
         // A write opened with a sync offset, whose field is v1.5's: the set it becomes has none to keep.
         let synced = Command.channelWrite(ChannelWrite(channel: .number(1), content: .media(MediaContent(ref: ids[0], syncOffsetMs: 40))))
         write = CommandForms.set("media", .text(ids[3]), in: try XCTUnwrap(CommandForms.open(synced, context: context)), context: context)
@@ -239,7 +294,7 @@ final class CommandFormTests: XCTestCase {
                                             "Library Edits", "Machine Edits"])
         XCTAssertEqual(CommandCatalog.groups(context: context, scope: .keyBinding).map(\.title), macro.map(\.title),
                        "Spec 10 §11 as corrected — a binding's browser has everything a macro's has")
-        XCTAssertEqual(macro.last?.leaves.map(\.title), ["Settings", "Playlists", "Playlist Items", "Stacks", "Stack Slots", "Outputs",
+        XCTAssertEqual(macro.last?.leaves.map(\.title), ["Settings", "Timecode", "Playlists", "Playlist Items", "Stacks", "Stack Slots", "Outputs",
                                                          "Audio Outputs", "Key Bindings", "Inputs"])
     }
 

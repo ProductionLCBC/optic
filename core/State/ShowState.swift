@@ -88,9 +88,16 @@ public struct StackState: Codable, Equatable, Sendable {
     }
 }
 
+/// Spec 3 §2 as corrected 2026-12-23 — "`timecode` (`{on}`, whether files
+/// follow it, Spec 12 §5; an older state without it reads as on)".
+public struct TimecodeSwitch: Codable, Equatable, Sendable {
+    public var on: Bool
+    public init(on: Bool = true) { self.on = on }
+}
+
 /// Spec 3 §2 and §10 — `ShowState`: "one value holding everything the
 /// projection reads or writes: `channels`, `outputs` (live stack per output),
-/// `stacks`, `pointer`, `armed`, and `popups`." Timers are not in ShowState.
+/// `stacks`, `pointer`, `armed`, `popups`, and `timecode`." Timers are not in ShowState.
 public struct ShowState: Codable, Equatable, Sendable {
     public var channels: [Int: ChannelState]
     /// Output number to the number of its live stack.
@@ -99,16 +106,18 @@ public struct ShowState: Codable, Equatable, Sendable {
     public var pointer: LivePointer?
     public var armed: ArmedTrigger?
     public var popups: [Int: String]
+    public var timecode: TimecodeSwitch
 
     public init(channels: [Int: ChannelState] = [:], outputs: [Int: Int] = [:],
                 stacks: [Int: StackState] = [:], pointer: LivePointer? = nil,
-                armed: ArmedTrigger? = nil, popups: [Int: String] = [:]) {
+                armed: ArmedTrigger? = nil, popups: [Int: String] = [:], timecode: TimecodeSwitch = TimecodeSwitch()) {
         self.channels = channels
         self.outputs = outputs
         self.stacks = stacks
         self.pointer = pointer
         self.armed = armed
         self.popups = popups
+        self.timecode = timecode
     }
 
     /// Spec 3 §2 — "A fresh ShowState has every channel `empty` with every
@@ -128,7 +137,7 @@ public struct ShowState: Codable, Equatable, Sendable {
         return state
     }
 
-    private enum CodingKeys: String, CodingKey { case channels, outputs, stacks, pointer, armed, popups }
+    private enum CodingKeys: String, CodingKey { case channels, outputs, stacks, pointer, armed, popups, timecode }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -139,6 +148,7 @@ public struct ShowState: Codable, Equatable, Sendable {
         pointer = try c.decodeIfPresent(LivePointer.self, forKey: .pointer)
         armed = try c.decodeIfPresent(ArmedTrigger.self, forKey: .armed)
         popups = try IntKeyedCoding.intKeyed(try c.decodeIfPresent([String: String].self, forKey: .popups) ?? [:], at: path)
+        timecode = try c.decodeIfPresent(TimecodeSwitch.self, forKey: .timecode) ?? TimecodeSwitch()
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -149,5 +159,7 @@ public struct ShowState: Codable, Equatable, Sendable {
         try c.encodeIfPresent(pointer, forKey: .pointer)
         try c.encodeIfPresent(armed, forKey: .armed)
         try c.encode(IntKeyedCoding.stringKeyed(popups), forKey: .popups)
+        // Left out while it is on, as every state before it had it.
+        if !timecode.on { try c.encode(timecode, forKey: .timecode) }
     }
 }

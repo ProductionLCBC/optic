@@ -520,10 +520,13 @@ final class LeftColumnView: Surface {
                 if row.isMissing, !row.title.isEmpty { content.tags.append((Strings.text(.tagMissing), .red)) }
                 if row.isLocal { content.tags.append((Strings.text(.tagLocal), .quiet)) }
                 content.isSelected = editing && edited.source == .playlist(row.playlist) && row.itemUuid != nil && edited.itemUuid == row.itemUuid
+                // Spec 12 §7 — "A playlist item whose song uses timecode shows its start, dim, at its row's right."
+                content.trailing = row.start
             }
             content.hasLiveDot = row.isLive
             if row.isLive { spoken.append(Strings.text(.tagLive)) }
             spoken.append(contentsOf: content.tags.map(\.text))
+            if let start = row.start { spoken.append(Strings.text(.timecodeSpoken, start)) }
             content.spoken = spoken.joined(separator: ", ")
             return content
         }) { view, index in
@@ -675,8 +678,7 @@ final class LeftColumnView: Surface {
     private func itemMenu(_ row: PlaylistRow, over view: RowView?) -> NSMenu? {
         guard let entry = model.store.catalog?.playlist(uuid: row.playlist), let uuid = row.itemUuid,
               let item = entry.playlist.items.first(where: { $0.uuid.uuidString.lowercased() == uuid }) else { return nil }
-        // A linked item whose list is gone has nothing to show in the library.
-        let entries = Menus.item(item, in: entry, cannotEdit: model.cannotEditMachine).filter { !($0.kind == .showInLibrary && row.isMissing) }
+        let entries = Menus.item(item, in: entry, cannotEdit: model.cannotEditMachine, isMissing: row.isMissing)
         return MenuBuilder.menu(entries) { [weak self, weak view] chosen in self?.perform(chosen, item: uuid, row: row, over: view) }
     }
 
@@ -694,11 +696,18 @@ final class LeftColumnView: Surface {
             host?.editInPlace(over: view, text: row.title, label: Strings.text(.fieldRename, row.title)) { [weak model] in
                 model?.rename(header: item, in: row.playlist, to: $0)
             }
+        case .timecodeStart:
+            model.timecodeStart(item: item, in: row.playlist) { [weak self, weak view] form in self?.present(form, at: view) }
         case .showInLibrary:
             if let list = row.listUuid { model.showInLibrary(list: list) }
         default:
             break
         }
+    }
+
+    /// Spec 12 §7 — Timecode Start…, from the row whose menu it was chosen in.
+    private func present(_ form: SongStartForm, at view: RowView?) {
+        host?.present(SongStartPanel.make(form, model: model).panel, at: view ?? self)
     }
 
     // MARK: - The library's edits (Spec 10 §5)
@@ -723,6 +732,8 @@ final class LeftColumnView: Surface {
         case .openInTextEditor:
             // Spec 11 §2 — "a list's menu in the Library window, opens the Text page on that list".
             model.editing.openText(list: list.uuid, from: .list(list.uuid), item: nil)
+        case .timecodeStart:
+            model.timecodeStart(list: list.uuid) { [weak self, weak view] form in self?.present(form, at: view) }
         case .restoreVersion:
             host?.restoreVersion(of: list.uuid)
         case .deleteList:

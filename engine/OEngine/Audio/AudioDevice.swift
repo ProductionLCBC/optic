@@ -243,19 +243,35 @@ public final class HALOutputDevice: AudioDevice, @unchecked Sendable {
     /// channel count, whether it is the system default)": every device with
     /// at least one output channel, in Core Audio's order.
     public static func outputDevices() -> [DetectedAudioDevice] {
+        let systemDefault = deviceID(forUID: nil)
+        return allDevices().compactMap { device in
+            let channels = channelCount(of: device, scope: kAudioDevicePropertyScopeOutput)
+            guard channels > 0, let uid = string(kAudioDevicePropertyDeviceUID, of: device) else { return nil }
+            return DetectedAudioDevice(uid: uid, name: string(kAudioObjectPropertyName, of: device) ?? uid, channels: channels,
+                                       isDefault: device == systemDefault)
+        }
+    }
+
+    /// Spec 10 §3, the `devices` query — "audio input devices (UID, name,
+    /// channel count)" (Spec 12): every device with at least one input channel,
+    /// in Core Audio's order. It reads what Core Audio lists and opens nothing,
+    /// so macOS doesn't ask about the microphone (Spec 12 §3).
+    public static func inputDevices() -> [DetectedAudioInput] {
+        allDevices().compactMap { device in
+            let channels = channelCount(of: device, scope: kAudioDevicePropertyScopeInput)
+            guard channels > 0, let uid = string(kAudioDevicePropertyDeviceUID, of: device) else { return nil }
+            return DetectedAudioInput(uid: uid, name: string(kAudioObjectPropertyName, of: device) ?? uid, channels: channels)
+        }
+    }
+
+    private static func allDevices() -> [AudioDeviceID] {
         let system = AudioObjectID(kAudioObjectSystemObject)
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var size: UInt32 = 0
         guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size) == noErr else { return [] }
         var devices = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
         guard AudioObjectGetPropertyData(system, &address, 0, nil, &size, &devices) == noErr else { return [] }
-        let systemDefault = deviceID(forUID: nil)
-        return devices.compactMap { device in
-            let channels = outputChannelCount(of: device)
-            guard channels > 0, let uid = string(kAudioDevicePropertyDeviceUID, of: device) else { return nil }
-            return DetectedAudioDevice(uid: uid, name: string(kAudioObjectPropertyName, of: device) ?? uid, channels: channels,
-                                       isDefault: device == systemDefault)
-        }
+        return devices
     }
 
     private static func string(_ selector: AudioObjectPropertySelector, of device: AudioDeviceID) -> String? {
@@ -266,9 +282,9 @@ public final class HALOutputDevice: AudioDevice, @unchecked Sendable {
         return value.takeUnretainedValue() as String
     }
 
-    /// The channels a device can play: the sum over its output streams.
-    private static func outputChannelCount(of device: AudioDeviceID) -> Int {
-        var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreamConfiguration, mScope: kAudioDevicePropertyScopeOutput,
+    /// The channels a device can play, or hear: the sum over its output streams, or its input ones.
+    private static func channelCount(of device: AudioDeviceID, scope: AudioObjectPropertyScope) -> Int {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreamConfiguration, mScope: scope,
                                                  mElement: kAudioObjectPropertyElementMain)
         var size: UInt32 = 0
         guard AudioObjectGetPropertyDataSize(device, &address, 0, nil, &size) == noErr, size >= UInt32(MemoryLayout<AudioBufferList>.size) else { return 0 }

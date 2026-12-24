@@ -203,6 +203,7 @@ public enum ShowWording {
         case .counting(let ms): return Strings.text(.stripRemaining, TimeText.clock(ms: ms, roundUp: true))
         case .loops: return Strings.text(.stripLoops)
         case .paused(let ms): return Strings.text(.stripPaused, TimeText.clock(ms: ms, roundUp: true))
+        case .timecode(let state, let left): return TimecodeWording.state(state, leftMs: left)
         }
     }
 

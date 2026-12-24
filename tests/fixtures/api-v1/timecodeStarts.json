@@ -1,0 +1,29 @@
+{
+  "starts": [
+    {
+      "from": "place",
+      "hour": 1,
+      "item": "ae3aafe3-4744-5aa5-ab4a-37d19b07310e",
+      "list": null,
+      "start": { "tc": "01:00:00:00" },
+      "uses": false
+    },
+    {
+      "from": "place",
+      "hour": 1,
+      "item": "31845941-cc66-5ef9-be93-51543ea04243",
+      "list": null,
+      "start": { "tc": "01:00:00:00" },
+      "uses": false
+    },
+    {
+      "from": "place",
+      "hour": 1,
+      "item": "22c65e63-afbb-56ce-b638-3e9bb342e0b9",
+      "list": null,
+      "start": { "tc": "01:00:00:00" },
+      "uses": false
+    }
+  ],
+  "type": "answer"
+}

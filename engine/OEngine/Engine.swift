@@ -34,6 +34,12 @@ public final class Engine: @unchecked Sendable {
     public var metricsSource: (@Sendable () -> MetricsSnapshot)?
     /// Spec 10 §3 — the devices this Mac has, for the `devices` query and topic.
     public var deviceLister: (any DeviceLister)?
+    /// Spec 4 §14 — what reads this Mac's timecode input (Spec 12 §3): the process's reader, a test's scripted source.
+    /// Set before the engine runs.
+    public var timecodeSources: TimecodeSourceMaker? {
+        get { control.timecode.maker }
+        set { control.timecode.maker = newValue }
+    }
     /// Spec 10 §12 — the keeper of the passcode and the API token (`attachSecrets`); nil until one is attached.
     public private(set) var secrets: SecretKeeper?
 
@@ -206,6 +212,8 @@ public final class Engine: @unchecked Sendable {
                               sources: sources, sourceFactory: sourceFactory, posters: posters, text: text, variables: variables,
                               encodeKinds: byOutput.mapValues(\.encode), audio: audio, mediaCache: mediaCache, log: log)
         control.outputSinks = outputSinks
+        // Spec 12 §2 — "the moment on this Mac's clock at which that label began" is read against this clock.
+        control.timecode.hostNow = { clock.now().nanoseconds }
         render = RenderLoop(backend: backend, planRing: planRing, sources: sources, metrics: metrics, pacing: pacing,
                             maxChannelPasses: channelLimit)
         // Spec 4 §3 — what the render thread has taken decides when a released source's slot is used again.
@@ -715,6 +723,7 @@ public final class Engine: @unchecked Sendable {
                          text: report.unsaved.isEmpty ? "Engine stopped" : "Engine stopped with \(report.unsaved.count) document(s) unwritten")
             // Spec 9 §4 — "then writes the file at once with `clean: true`."
             control.endLastState(now: clock.now())
+            control.stopTimecode()
         } else {
             log.error("the control thread did not stop in time: the last edits and the stop note are not written")
         }

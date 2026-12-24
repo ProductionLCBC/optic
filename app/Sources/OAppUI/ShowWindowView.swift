@@ -361,12 +361,21 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         inlineEditor?.commitNow() ?? true
     }
 
+    /// Spec 11 §4 as corrected 2026-12-24 — how tall a panel may be on the window's screen: what is under the menu bar and over
+    /// the Dock, less the popover's arrow and a little air above and below. A test says its own, or none.
+    var panelRoom: (NSWindow?) -> CGFloat? = { window in (window?.screen ?? NSScreen.main).map { $0.visibleFrame.height - 32 } }
+
     /// Shows a small panel in a popover beside `anchor`.
     /// `stays` keeps it open through a click elsewhere in the window: Edit Set…, which songs are dragged to (Spec 13 §9).
     func present(_ panel: PromptView, at anchor: NSView?, rect: NSRect? = nil, stays: Bool = false) {
         closePrompt()
+        panel.room = panelRoom(window)
         panel.finish()
         panel.onClose = { [weak self] in self?.closePrompt() }
+        panel.onResize = { [weak self, weak panel] size in
+            guard let self, let panel, self.prompt === panel else { return }
+            self.promptPopover?.contentSize = size
+        }
         prompt = panel
         promptStays = stays
         promptAnchor = anchor
@@ -1022,6 +1031,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
 
     func drawPictures() {
         mach?.poll()
+        topBar.stepTimecode()
         if model.mode == .edit {
             programPanel.draw()
             previewPanel.draw()

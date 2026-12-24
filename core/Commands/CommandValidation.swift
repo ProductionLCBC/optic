@@ -91,6 +91,7 @@ struct Checker {
         try references(command)
         try ranges(command)
         try endActions(command)
+        try timecode(command)
         try sets(command)
         try media(command)
         try macros(command)
@@ -327,6 +328,14 @@ struct Checker {
         }
     }
 
+    /// Spec 2 §8 as corrected 2026-12-23 — "a media write that follows timecode doesn't say `loop`, and its timecode is
+    /// as Spec 12 §4 has it, `badValue` otherwise".
+    func timecode(_ command: Command) throws {
+        guard case .channelWrite(let write) = command, case .media(let m) = write.content, let timecode = m.timecode else { return }
+        if m.loop, timecode.follow?.follows == true { throw reject(.badValue, "a file that follows timecode doesn't loop") }
+        if let problem = timecode.problem { throw reject(.badValue, problem) }
+    }
+
     /// Spec 1 §2 as corrected 2026-12-08 — "A clear with its own transition, a media write's end action and an item's
     /// ... name one that applies to pixels". A transition that doesn't exist is the reference check's.
     func pixels(_ ref: Int) throws {
@@ -344,6 +353,8 @@ struct Checker {
         guard case .channelWrite(let write) = command, case .media(let m) = write.content, MediaID.isSet(m.ref) else { return }
         if m.inMs != nil || m.outMs != nil { throw reject(.badValue, "an audio set has no in or out: its songs have their own") }
         if m.syncOffsetMs != nil { throw reject(.badValue, "an audio set has no sync offset") }
+        // Spec 12 §5 — "Stills, text, audio sets and missing files don't follow".
+        if m.timecode != nil { throw reject(.badValue, "an audio set doesn't follow timecode") }
     }
 
     // MARK: - "content references resolve in the media index"

@@ -509,6 +509,7 @@ extension Prompts {
                                    pixels: Int(MediaInspectorView.width * scale))
         let inspector = MediaInspectorView(session: session, model: model, machineRoot: machineRoot)
         panel.addRow("", inspector, height: MediaInspectorView.height)
+        panel.lastRowGives(atMost: MediaInspectorView.pictureGives) { [weak inspector] in inspector?.pictureHeight = MediaInspectorView.pictureHeight - $0 }
         inspector.onSave = { [weak panel] in panel?.commit() }
         inspector.onCancel = { [weak panel] in panel?.onClose?() }
         if session.inspector.isTimed { panel.focus = inspector.scrubber }
@@ -533,6 +534,8 @@ extension Prompts {
             }
             // The clear's length and Starts, typed and not yet applied (Area 27).
             if let refused = inspector.applyTypedClear() { return .invalid(MediaInspectorView.words(refused)) }
+            // The Timecode rows' fields, the same (Spec 12 §7).
+            if let refused = inspector.applyTypedTimecode() { return .invalid(MediaInspectorView.words(refused)) }
             // The Thumbnail field's time, typed and not yet applied (G-108).
             if inspector.thumbnailField.stringValue != (session.inspector.thumbnailMs.map { TrimClock.text(ms: $0) } ?? ""),
                let refused = session.change({ $0.type(thumbnail: inspector.thumbnailField.stringValue) }) {

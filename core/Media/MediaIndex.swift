@@ -28,12 +28,15 @@ public struct MediaDefaults: Codable, Equatable, Sendable {
     public var thumbnailMs: Int?
     /// Spec 1 §7 as corrected 2026-12-08 (Area 27) — the item's Hold or Clear; none is Hold, and `loop` wins (Spec 3 §4).
     public var end: EndAction?
+    /// Spec 1 §7 as corrected 2026-12-23 — how the file follows timecode, "the same object a media write's is" (Spec 12 §4).
+    public var timecode: TimecodeSetting?
     public var extra: [String: JSONValue]
 
     public init(trimInMs: Int? = nil, trimOutMs: Int? = nil, loop: Bool = false, gain: Double? = nil, grade: Int? = nil,
                 syncOffsetMs: Int? = nil, defaultChannel: Int? = nil, thumbnailMs: Int? = nil, end: EndAction? = nil,
-                extra: [String: JSONValue] = [:]) {
+                timecode: TimecodeSetting? = nil, extra: [String: JSONValue] = [:]) {
         self.end = end
+        self.timecode = timecode
         self.thumbnailMs = thumbnailMs
         self.trimInMs = trimInMs
         self.trimOutMs = trimOutMs
@@ -46,7 +49,7 @@ public struct MediaDefaults: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
-        case trimInMs, trimOutMs, loop, gain, grade, syncOffsetMs, defaultChannel, thumbnailMs, end
+        case trimInMs, trimOutMs, loop, gain, grade, syncOffsetMs, defaultChannel, thumbnailMs, end, timecode
     }
 
     public init(from decoder: Decoder) throws {
@@ -60,6 +63,7 @@ public struct MediaDefaults: Codable, Equatable, Sendable {
         defaultChannel = try c.decodeIfPresent(Int.self, forKey: .defaultChannel)
         thumbnailMs = try c.decodeIfPresent(Int.self, forKey: .thumbnailMs)
         end = try c.decodeIfPresent(EndAction.self, forKey: .end)
+        timecode = try c.decodeIfPresent(TimecodeSetting.self, forKey: .timecode)
         extra = try decoder.unknownKeys(besides: CodingKeys.known)
     }
 
@@ -77,6 +81,8 @@ public struct MediaDefaults: Codable, Equatable, Sendable {
         try c.encodeIfPresent(thumbnailMs, forKey: .thumbnailMs)
         // Spec 8 §5 as corrected 2026-12-08 — "It is written only when set".
         try c.encodeIfPresent(end, forKey: .end)
+        // Spec 8 §5 as corrected 2026-12-23 — "It is written only when set".
+        try c.encodeIfPresent(timecode, forKey: .timecode)
     }
 }
 

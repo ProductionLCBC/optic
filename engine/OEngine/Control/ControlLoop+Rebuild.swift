@@ -237,6 +237,7 @@ extension ControlLoop {
     /// clear would release them, and its textures.
     private func dropChannel(_ number: Int, frame: Int64) {
         if let runtime = model.channels.removeValue(forKey: number) {
+            if let waiting = runtime.arriving { release(.media(waiting.media), frame: frame) }
             if case .content(let content)? = runtime.outgoing { release(content, frame: frame) }
             for tail in runtime.soundTails { release(.media(tail.media), frame: frame) }
             release(runtime.live, frame: frame)

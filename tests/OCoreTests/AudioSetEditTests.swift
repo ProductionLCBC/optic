@@ -154,7 +154,7 @@ final class AudioSetEditTests: XCTestCase {
         refused("crossfadeMs null", .badValue)
         refused("unset crossfadeMs", .badValue)
         // "Its trims, grade, sync offset, thumbnail frame and timecode can't be set: `badValue`".
-        for field in ["trimInMs 500", "trimOutMs 9000", "grade 1", "syncOffsetMs 40", "thumbnailMs 0"] { refused("defaults.\(field)", .badValue, field) }
+        for field in ["trimInMs 500", "trimOutMs 9000", "grade 1", "syncOffsetMs 40", "thumbnailMs 0", "timecode { \"follow\": \"song\" }"] { refused("defaults.\(field)", .badValue, field) }
         refused("folder \"imports\"", .readOnlyField)
         refused("durationMs 5", .readOnlyField)
         refused("shuffle true", .unknownPath)

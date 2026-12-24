@@ -85,15 +85,18 @@ extension Editor {
     /// `trackThrough` are set like any field"; cues have their own verbs.
     func checkListPath(_ path: String) throws {
         switch path {
-        case "title", "author", "copyright", "ccli", "trackThrough":
+        // Spec 7 §2 as corrected 2026-12-23 — "and `timeline.start` (Spec 12 §4) are set like any field".
+        case "title", "author", "copyright", "ccli", "trackThrough", "timeline.start":
             return
         case "uuid", "number", "version", "schema", "app", "kind", "builtIn":
             throw reject(.readOnlyField, "a list's \(path) is never edited" + (path == "number" ? "; renumber the list instead" : ""))
         case "cues":
             throw reject(.readOnlyField, "a list's cues are edited with insert, remove and move")
         case "timeline":
-            throw reject(.notInV1, "timelines are v2")
+            throw reject(.notInV1, "a list's timeline comes with the timecode timeline; its start is timeline.start")
         default:
+            // Spec 5 §6 — "The rest of a list's `timeline` stays `notInV1`."
+            if path.hasPrefix("timeline.") { throw reject(.notInV1, "a list's timeline comes with the timecode timeline; its start is timeline.start") }
             if path.hasPrefix("cues.") {
                 throw reject(.readOnlyField, "a cue is named by its uuid: edit list N cue <uuid> ...")
             }
@@ -118,6 +121,9 @@ extension Editor {
         case "ccli":
             previous = .string(list.ccli)
             updated.ccli = try string(value, path)
+        case "timeline.start":
+            previous = list.timeline["start"] ?? .null
+            updated.timecodeStart = try timecodeStart(value)
         default:
             previous = .bool(list.trackThrough)
             updated.trackThrough = try bool(value, path)
@@ -171,6 +177,7 @@ extension Editor {
             throw reject(.badValue, "the list did not read: \(JSONCoding.describe(error))")
         }
         guard list.version >= 0 else { throw reject(.badValue, "a list's version is 0 or more") }
+        if let start = list.timeline["start"], !context.restoring { _ = try timecodeStart(start) }
         for cue in list.cues { try checkCue(cue, old: nil) }
         if library.list(uuid: uuid) != nil { throw reject(.duplicate, "a list with uuid \(uuid.uuidString.lowercased()) exists") }
         try checkCueUuidsUnique(list.cues)

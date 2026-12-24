@@ -276,6 +276,8 @@ struct Editor {
         case .machine: return try editMachine(edit.action)
         // Spec 5 §3 as corrected 2026-12-07 (Area 25) — "`library` for `library.json`".
         case .library: return try editLibrary(edit.action)
+        // Spec 5 §3 — "`clocks` for this Mac's timecode input" (Area 30).
+        case .clocks: return try editClocks(edit.action)
         case .media(let id): return try editMedia(id, edit.action, makeUUID: makeUUID)
         }
     }
@@ -323,7 +325,7 @@ struct Editor {
         // Spec 13 §9 — a new set goes into whichever index this machine may write.
         case .media(nil): return false
         case .media(let id?): return MediaResolver.entry(for: id, library: library.mediaIndex, machine: machine.mediaLocal)?.tier == .library
-        case .playlist, .item, .slot, .key, .keys, .machine: return false
+        case .playlist, .item, .slot, .key, .keys, .machine, .clocks: return false
         }
     }
 

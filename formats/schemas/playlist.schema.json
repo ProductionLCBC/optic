@@ -21,14 +21,17 @@
           { "type": "object", "required": ["kind", "label", "uuid"],
             "properties": { "kind": { "const": "header" }, "label": { "type": "string" }, "uuid": { "$ref": "#/$defs/uuid" } } },
           { "type": "object", "required": ["kind", "list", "uuid"],
-            "properties": { "kind": { "const": "linked" }, "list": { "type": "integer", "minimum": 1 }, "listUuid": { "$ref": "#/$defs/uuid" }, "uuid": { "$ref": "#/$defs/uuid" } } },
+            "properties": { "kind": { "const": "linked" }, "list": { "type": "integer", "minimum": 1 }, "listUuid": { "$ref": "#/$defs/uuid" }, "uuid": { "$ref": "#/$defs/uuid" }, "timecodeStart": { "$ref": "#/$defs/timecodeStart" } } },
           { "type": "object", "required": ["kind", "localUuid", "uuid"],
-            "properties": { "kind": { "const": "local" }, "localUuid": { "$ref": "#/$defs/uuid" }, "uuid": { "$ref": "#/$defs/uuid" } } }
+            "properties": { "kind": { "const": "local" }, "localUuid": { "$ref": "#/$defs/uuid" }, "uuid": { "$ref": "#/$defs/uuid" }, "timecodeStart": { "$ref": "#/$defs/timecodeStart" } } }
         ]
       }
     }
   },
   "$defs": {
+    "tc": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]:[0-2][0-9]$" },
+    "tcRate": { "type": "object", "required": ["num", "den"], "properties": { "num": { "type": "integer", "minimum": 1 }, "den": { "type": "integer", "minimum": 1 } } },
+    "timecodeStart": { "type": "object", "required": ["tc"], "properties": { "tc": { "$ref": "#/$defs/tc" }, "rate": { "$ref": "#/$defs/tcRate" }, "drop": { "type": "boolean" } }, "description": "Spec 12 §4 — a label, with the rate and drop-frame that were being read when it was typed." },
     "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
   }
 }

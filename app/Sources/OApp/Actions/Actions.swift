@@ -74,6 +74,9 @@ public enum Actions {
         Sending(Selection.expand(channels) { .channelTransport(channel: .number($0), mode: mode) })
     }
 
+    /// Spec 12 §7 — the top bar's readout: "a click sends `timecode follow toggle`".
+    public static func toggleTimecode() -> Sending { Sending([.timecodeFollow(state: .toggle)]) }
+
     /// Spec 13 §9 — Next Song and Previous Song on an audio set: "`channel N skip` and `back` move between songs".
     public static func song(_ direction: TrackDirection, channel: Int) -> Sending {
         Sending([.channelTrack(channel: .number(channel), direction: direction)])

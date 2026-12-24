@@ -386,6 +386,18 @@ public enum OSCFeedback {
         OSCMessage("/o/lock/\(channel)", [.int32(locked ? 1 : 0)])
     }
 
+    /// Spec 12 §6 — "`/o/timecode/state` `s` on change".
+    public static func timecodeState(_ state: String) -> OSCMessage {
+        OSCMessage("/o/timecode/state", [.string(state)])
+    }
+
+    /// Spec 12 §6 — "`/o/timecode/position` `s:\"01:02:11:08\"` once a second while it runs, to clients that subscribe to it".
+    public static func timecodePosition(_ label: TimecodeLabel?) -> OSCMessage {
+        OSCMessage(timecodePositionAddress, [.string(label?.description ?? "")])
+    }
+
+    public static let timecodePositionAddress = "/o/timecode/position"
+
     /// "Errors go back to the sender as `/o/error` `s:address` `s:reason`."
     public static func error(address: String, reason: String) -> OSCMessage {
         OSCMessage("/o/error", [.string(address), .string(reason)])

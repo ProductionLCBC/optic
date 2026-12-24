@@ -9,7 +9,8 @@ import ODeckLink
 
 /// Spec 10 §3 — the `devices` query's answer, read from the Mac: the screens
 /// from AppKit and Core Graphics, the DeckLink output ports from the driver
-/// through the DeckLink module, the audio output devices from Core Audio.
+/// through the DeckLink module, the audio devices from Core Audio, and the
+/// MIDI sources as `MIDIInputs` last read them.
 ///
 /// AppKit names screens only on the main thread, so the screens are read
 /// there (`refreshScreens`, at launch and at every change of screens) and
@@ -18,9 +19,12 @@ import ODeckLink
 public final class SystemDevices: DeviceLister, @unchecked Sendable {
     private let lock = NSLock()
     private var screens: [DetectedScreen] = []
+    /// Spec 12 §3 — this Mac's MIDI sources, as they were last read; none where nothing listens for them.
+    private let midi: MIDIInputs?
 
     @MainActor
-    public init() {
+    public init(midi: MIDIInputs? = nil) {
+        self.midi = midi
         refreshScreens()
     }
 
@@ -41,7 +45,8 @@ public final class SystemDevices: DeviceLister, @unchecked Sendable {
     }
 
     public func devices() -> DetectedDevices {
-        DetectedDevices(screens: keptScreens, ports: Self.readPorts(), audio: HALOutputDevice.outputDevices())
+        DetectedDevices(screens: keptScreens, ports: Self.readPorts(), audio: HALOutputDevice.outputDevices(),
+                        audioInputs: HALOutputDevice.inputDevices(), midiSources: midi?.sources ?? [])
     }
 
     /// Spec 10 §3, the `devices` topic — "when ... an audio device comes or

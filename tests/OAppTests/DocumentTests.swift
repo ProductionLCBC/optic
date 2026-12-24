@@ -27,6 +27,7 @@ final class DocumentTests: XCTestCase {
         XCTAssertEqual(catalog.settings?.campusName, "Manheim")
         XCTAssertFalse(catalog.mastersAreReadOnly)
         XCTAssertEqual(catalog.macros.map(\.number), [1, 2], "the library's and the machine's, by number")
+        XCTAssertEqual(catalog.clocks, Clocks(), "no timecode input is set on the fixture")
         XCTAssertEqual(catalog.keys.count, 6, "every row, the other devices' too; the keys pick out the keyboard's (Spec 10 §9)")
     }
 

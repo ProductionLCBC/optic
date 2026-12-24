@@ -50,6 +50,8 @@ public final class HeadlessEngine: @unchecked Sendable {
     public var fakePosters: FakePosterProvider? { posters as? FakePosterProvider }
     public var fakeText: FakeTextProvider? { textProvider as? FakeTextProvider }
     public var textCache: TextCache? { textProvider as? TextCache }
+    /// Spec 12 §9 — the harness's timecode: whatever input a test sets is this scripted source.
+    public let timecode = ScriptedTimecodeSource()
 
     /// A fixed wall clock so `[Time]` resolves the same in every run.
     public static let fixedWallClock: @Sendable () -> Date = {
@@ -126,6 +128,7 @@ public final class HeadlessEngine: @unchecked Sendable {
                             sinks: made, sourceFactory: sourceFactory, posters: posters, text: text,
                             variables: variables, audio: audio, mediaCache: mediaCache, log: log)
         engine.sinkFactory = factory
+        engine.timecodeSources = timecode.maker
         // Spec 2 §3 as corrected 2026-12-08 (Area 28) — the crash and the hang are recorded, never done, in a test.
         engine.crashEngine = { [weak self] in
             guard let self, self.crashedAt == nil else { return }
@@ -148,6 +151,7 @@ public final class HeadlessEngine: @unchecked Sendable {
 
     private func handleTick(_ time: TickTime) {
         fakeSources?.advance()
+        timecode.advance(to: clock.now().nanoseconds)
         if let request = lateRequested {
             lateRequested = nil
             late = (engine.buildPlan(time), request.reuses, request.check)

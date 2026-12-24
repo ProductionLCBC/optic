@@ -8,13 +8,54 @@ import Foundation
 /// ```json
 /// { "schema": 1, "app": "0.1.0", "kind": "state", "writtenAt": "2026-11-08T09:41:07.002-05:00",
 ///   "run": "51e2…", "clean": false, "restored": false, "pendingClears": [3],
-///   "playheads": { "3": 81234 },
+///   "playheads": { "3": 81234 }, "timecode": { "3": { "state": "following" } },
 ///   "state": { … } }
 /// ```
 ///
 /// "The new keys are optional, so the fixture's file reads as before": a fact
 /// the file doesn't give, or gives in another shape, is nil here, and the
 /// pending clears are then none. The engine writes every one of them.
+/// Spec 9 §4 as corrected 2026-12-23 — "`timecode` gives, by channel, the state
+/// Spec 12 §5 has a file set to follow in and any time it has left to run on".
+public struct KeptTimecode: Equatable, Sendable {
+    public enum State: String, Equatable, Sendable, CaseIterable {
+        case waiting, following, ended, runningOn, frozen, letGo
+    }
+
+    public var state: State
+    /// The time left of a file set to run on for a time.
+    public var leftMs: Int?
+
+    public init(state: State, leftMs: Int? = nil) {
+        self.state = state
+        self.leftMs = leftMs
+    }
+
+    /// As the file has it; nil for a state this version doesn't know.
+    init?(_ value: JSONValue) {
+        guard let members = value.objectValue, let state = members["state"]?.stringValue.flatMap(State.init(rawValue:)) else { return nil }
+        self.init(state: state, leftMs: members["leftMs"]?.intValue.flatMap { $0 >= 0 ? $0 : nil })
+    }
+
+    var json: JSONValue {
+        var members: [String: JSONValue] = ["state": .string(state.rawValue)]
+        if let leftMs { members["leftMs"] = .number(Double(leftMs)) }
+        return .object(members)
+    }
+}
+
+/// Spec 9 §4 — what the file keeps of the media on the channels beside
+/// ShowState: where each stood, and what timecode had it do.
+public struct KeptMedia: Equatable, Sendable {
+    public var playheads: [Int: Int]
+    public var timecode: [Int: KeptTimecode]
+
+    public init(playheads: [Int: Int] = [:], timecode: [Int: KeptTimecode] = [:]) {
+        self.playheads = playheads
+        self.timecode = timecode
+    }
+}
+
 public struct LastState: Equatable, Sendable {
     /// Spec 9 §4 — when the file was written, so it "says when the run was
     /// last alive, not when the last cue was fired".
@@ -36,16 +77,20 @@ public struct LastState: Equatable, Sendable {
     /// `channels` topic counts them (Spec 10 §3), whether playing, paused or
     /// held at its end. A still has none." Empty in a file written before.
     public var playheads: [Int: Int]
+    /// Spec 9 §4 as corrected 2026-12-23 — what each file that follows
+    /// timecode was doing (Spec 12 §5). Empty in a file written before.
+    public var timecode: [Int: KeptTimecode]
     public var state: ShowState
 
     public init(writtenAt: String? = nil, run: UUID? = nil, clean: Bool? = nil, restored: Bool? = nil,
-                pendingClears: [Int] = [], playheads: [Int: Int] = [:], state: ShowState) {
+                pendingClears: [Int] = [], playheads: [Int: Int] = [:], timecode: [Int: KeptTimecode] = [:], state: ShowState) {
         self.writtenAt = writtenAt
         self.run = run
         self.clean = clean
         self.restored = restored
         self.pendingClears = pendingClears.sorted()
         self.playheads = playheads
+        self.timecode = timecode
         self.state = state
     }
 
@@ -66,13 +111,21 @@ public struct LastState: Equatable, Sendable {
             playheads[channel] = ms
         }
         self.playheads = playheads
+        var timecode: [Int: KeptTimecode] = [:]
+        for (key, value) in members["timecode"]?.objectValue ?? [:] {
+            guard let channel = Int(key), let kept = KeptTimecode(value) else { continue }
+            timecode[channel] = kept
+        }
+        self.timecode = timecode
     }
 
     /// The members the file carries beside its header and its `state`: every
-    /// fact that is known, the pending clears and the playheads.
+    /// fact that is known, the pending clears and the playheads; `timecode`
+    /// only when a file follows it.
     public var members: [String: JSONValue] {
         var out: [String: JSONValue] = ["pendingClears": .array(pendingClears.sorted().map { .number(Double($0)) }),
                                         "playheads": .object(Dictionary(uniqueKeysWithValues: playheads.map { (String($0.key), .number(Double($0.value))) }))]
+        if !timecode.isEmpty { out["timecode"] = .object(Dictionary(uniqueKeysWithValues: timecode.map { (String($0.key), $0.value.json) })) }
         if let writtenAt { out["writtenAt"] = .string(writtenAt) }
         if let run { out["run"] = .string(run.uuidString.lowercased()) }
         if let clean { out["clean"] = .bool(clean) }
@@ -211,6 +264,8 @@ extension LastState {
         /// the kept playheads of the channels whose media came back present.
         /// The engine puts each there "as a seek puts them there (Spec 4 §6)".
         public var playheads: [Int: Int] = [:]
+        /// Spec 12 §5, A relaunch — what the files among them that follow timecode were doing.
+        public var timecode: [Int: KeptTimecode] = [:]
     }
 
     /// Spec 9 §4 — "What comes back, the way Spec 3 §8 replaces ShowState":
@@ -246,6 +301,7 @@ extension LastState {
         var out = ShowState.fresh(library: library, machine: machine)
         var left: [Left] = []
         var picksUp: [Int: Int] = [:]
+        var follows: [Int: KeptTimecode] = [:]
 
         /// Spec 3 §4's flag, with Spec 9 §4's "no index knows".
         func isMissing(_ ref: String) -> Bool {
@@ -269,6 +325,7 @@ extension LastState {
                 media.missing = isMissing(media.ref)
                 if media.missing { left.append(Left(kind: .channel, number: number, why: .missing, media: media.ref)) }
                 if !media.missing, let playhead = playheads[number] { picksUp[number] = playhead }
+                if !media.missing, media.timecode != nil, let kept = timecode[number] { follows[number] = kept }
                 channel.content = .media(media)
             case .slide(var slide):
                 slide.missing = isMissing(slide.ref)
@@ -312,7 +369,9 @@ extension LastState {
 
         out.pointer = state.pointer
         out.armed = nil
-        return Restored(state: out, left: left, playheads: picksUp)
+        // Spec 12 §5, A relaunch — "The switch comes back as it was too."
+        out.timecode = state.timecode
+        return Restored(state: out, left: left, playheads: picksUp, timecode: follows)
     }
 }
 

@@ -355,6 +355,16 @@ final class PromptView: Surface {
         fixedLabelWidth = labelWidth
     }
 
+    /// Spec 11 §4 as corrected 2026-12-24 — "On a screen too short for one, the picture gives up the height that is missing,
+    /// and nothing else moves": how tall the panel may be, and the row that gives, by at most so much.
+    var room: CGFloat?
+    private var giving: (row: Int, most: CGFloat, take: (CGFloat) -> Void)?
+
+    /// The row just added gives up height where the panel hasn't the room.
+    func lastRowGives(atMost most: CGFloat, take: @escaping (CGFloat) -> Void) {
+        giving = (rows.count - 1, most, take)
+    }
+
     private var edge: CGFloat = Kit.inset
     private var rowGap: CGFloat = Kit.rowGap
     /// What stands at the foot's left, level with the buttons: the browser's warning that a command changes the library.
@@ -368,8 +378,45 @@ final class PromptView: Surface {
     /// fields); nil measures the labels.
     private var fixedLabelWidth: CGFloat?
 
-    /// Sizes the panel to what it holds.
+    /// A borderless button at the foot's left, level with Cancel and Save, its words on the panel's edge (Clear).
+    var lead: FlatButton? {
+        didSet {
+            oldValue?.removeFromSuperview()
+            if let lead { addSubview(lead) }
+        }
+    }
+
+    /// A line of words under the last row's field, as it is typed in: dim, or red for what can't be read. Nil takes it away.
+    func say(_ line: String?, isWrong: Bool) {
+        guard problem.stringValue != line ?? "" || problem.isHidden != (line == nil) else { return }
+        problem.stringValue = line ?? ""
+        problem.textColor = isWrong ? Palette.live : Palette.dimText
+        problem.isHidden = line == nil
+        saysLine = true
+        finish()
+        needsDisplay = true
+    }
+    /// The line belongs to the field over it, 4 points under it, and isn't a row of its own.
+    private var saysLine = false
+
+    /// Called when the panel's size changes while it is open, so the popover it is in changes with it.
+    var onResize: ((NSSize) -> Void)?
+
+    /// Sizes the panel to what it holds, and to the room there is.
     func finish() {
+        let before = frame.size
+        defer { if frame.size != before { onResize?(frame.size) } }
+        layOut(gives: 0)
+        guard let room, let giving, frame.height > room else {
+            giving?.take(0)
+            return
+        }
+        let gives = min(giving.most, ceil(frame.height - room))
+        giving.take(gives)
+        layOut(gives: gives)
+    }
+
+    private func layOut(gives: CGFloat) {
         let edge = self.edge, gap = rowGap
         let inner = width - 2 * edge
         // Spec 10 §4, "Spacing" — on the 4-point grid: a title's line takes 20.
@@ -380,7 +427,7 @@ final class PromptView: Surface {
         y += headingHeight + gap
         let labelWidth = fixedLabelWidth ?? min(inner * 0.4, (rows.map { Kit.width(of: $0.label) }.max() ?? 0) + 6)
         for (index, row) in rows.enumerated() {
-            let height = index < heights.count ? heights[index] : Kit.Height.regular
+            let height = (index < heights.count ? heights[index] : Kit.Height.regular) - (giving?.row == index ? gives : 0)
             // A row with no label gives its control the panel's whole width.
             if row.label.stringValue.isEmpty {
                 row.label.frame = .zero
@@ -399,7 +446,8 @@ final class PromptView: Surface {
             y += height + gap
         }
         if !problem.isHidden {
-            let height = ceil(problem.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: inner, height: 100)).height ?? 16)
+            let height = saysLine ? 16 : ceil(problem.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: inner, height: 100)).height ?? 16)
+            if saysLine { y -= gap - 4 }
             problem.frame = NSRect(x: edge, y: y, width: inner, height: height)
             y += height + gap
         }
@@ -408,6 +456,11 @@ final class PromptView: Surface {
         let buttonsTop = y
         save.frame = NSRect(x: width - edge - saveWidth, y: buttonsTop, width: saveWidth, height: Kit.Height.regular)
         cancel.frame = NSRect(x: save.frame.minX - Kit.controlGap - cancelWidth, y: buttonsTop, width: cancelWidth, height: Kit.Height.regular)
+        // A borderless button is placed by its words, on the panel's edge.
+        if let lead {
+            let size = lead.fitting
+            lead.frame = NSRect(x: edge - lead.wordsInset, y: buttonsTop, width: size.width, height: Kit.Height.regular)
+        }
         // A line of words sits on the buttons' middle; anything else takes their height.
         let footHeight: CGFloat = foot is NSTextField ? 16 : Kit.Height.regular
         foot?.frame = NSRect(x: edge, y: buttonsTop + (Kit.Height.regular - footHeight) / 2, width: max(0, cancel.frame.minX - Kit.controlGap - edge),
@@ -419,7 +472,12 @@ final class PromptView: Surface {
     /// Save, or Return in a field. The panel closes when what it holds was sent, or there was nothing to send.
     func commit() {
         for row in rows { (row.control as? NSTextField)?.validateEditing() }
-        switch onSave?() {
+        close(after: onSave?())
+    }
+
+    /// Closes the panel when what it holds was sent, or there was nothing to send; else says why it couldn't be.
+    func close(after result: PromptProblem?) {
+        switch result {
         case nil:
             onClose?()
         case .cannot(let reason)?:
@@ -432,7 +490,9 @@ final class PromptView: Surface {
     /// Says at the panel's foot why something wasn't taken.
     func show(problem text: String) {
         problem.stringValue = text
+        problem.textColor = Palette.live
         problem.isHidden = false
+        saysLine = false
         finish()
         needsDisplay = true
     }

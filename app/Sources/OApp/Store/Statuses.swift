@@ -154,6 +154,8 @@ public struct ChannelContent: Equatable, Sendable {
     public var endTransition: TransitionSetting?
     public var endOffsetMs: Int?
     public var endStartMs: Int?
+    /// Spec 12 §6 — what a file that follows timecode is doing; nil for one that doesn't.
+    public var timecode: FileTimecode?
     /// Spec 13 §9 — the song of an audio set that plays; nil for anything else.
     public var song: Song?
     /// Spec 13 §9 — "`songStarts`, where each of them starts in the set, in milliseconds, for the scrubber's marks".
@@ -161,7 +163,7 @@ public struct ChannelContent: Equatable, Sendable {
 
     public init(kind: Kind, label: String, hasPicture: Bool = false, hasAudio: Bool = false, durationMs: Int? = nil, positionMs: Int? = nil,
                 soundFailed: Bool = false, endTransition: TransitionSetting? = nil, endOffsetMs: Int? = nil, endStartMs: Int? = nil,
-                song: Song? = nil, songStarts: [Int] = []) {
+                timecode: FileTimecode? = nil, song: Song? = nil, songStarts: [Int] = []) {
         self.song = song
         self.songStarts = songStarts
         self.kind = kind
@@ -174,6 +176,7 @@ public struct ChannelContent: Equatable, Sendable {
         self.endTransition = endTransition
         self.endOffsetMs = endOffsetMs
         self.endStartMs = endStartMs
+        self.timecode = timecode
     }
 
     public init?(_ content: [String: JSONValue]) {
@@ -204,6 +207,7 @@ public struct ChannelContent: Equatable, Sendable {
         }
         endOffsetMs = content.integer("endOffsetMs")
         endStartMs = content.integer("endStartMs")
+        timecode = content.members("timecode").flatMap(FileTimecode.init)
         song = Song(content.members("song"))
         songStarts = (content.items("songStarts") ?? []).compactMap(\.intValue)
     }
@@ -430,6 +434,48 @@ public struct TimerStatus: Equatable, Sendable {
     }
 
     public var isRunning: Bool { state == "running" }
+}
+
+// MARK: - timecode (Spec 12 §6)
+
+/// Spec 12 §6, the `timecode` topic — whether files follow it, this Mac's
+/// input, its state, and the newest label as read, which "the app counts between"
+/// the once-a-second events.
+public struct TimecodeStatus: Equatable, Sendable {
+    /// "`noInput`, `absent` (the device isn't there), `notAllowed`, `silent`
+    /// (nothing that reads as timecode since the input opened), `stopped` or `running`."
+    public enum State: String, Sendable {
+        case noInput, absent, notAllowed, silent, stopped, running
+    }
+
+    public var on: Bool
+    public var state: State
+    public var input: TimecodeInput?
+    public var offsetMs: Int
+    /// The label as read; the last one while it is stopped.
+    public var label: TimecodeLabel?
+    public var rate: TimecodeRate?
+    /// LTC's level, in dBFS.
+    public var levelDb: Double?
+
+    public init(on: Bool = true, state: State = .noInput, input: TimecodeInput? = nil, offsetMs: Int = 0, label: TimecodeLabel? = nil,
+                rate: TimecodeRate? = nil, levelDb: Double? = nil) {
+        self.on = on
+        self.state = state
+        self.input = input
+        self.offsetMs = offsetMs
+        self.label = label
+        self.rate = rate
+        self.levelDb = levelDb
+    }
+
+    public init?(event: [String: JSONValue]) {
+        guard event.text("topic") == "timecode", let state = event.text("state").flatMap(State.init) else { return nil }
+        let rate = event["rate"].flatMap { try? JSONCoding.decode(FrameRate.self, from: $0) }
+        self.init(on: event.flag("on") ?? true, state: state, input: event["input"].flatMap { try? JSONCoding.decode(TimecodeInput.self, from: $0) },
+                  offsetMs: event.integer("offsetMs") ?? 0, label: event.text("tc").flatMap(TimecodeLabel.init),
+                  rate: rate.flatMap { TimecodeRate(rate: $0, drop: event.flag("drop") ?? false) }, levelDb: event["levelDb"]?.doubleValue)
+    }
 }
 
 // MARK: - history, saving (Spec 9 §5, §7)

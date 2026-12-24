@@ -114,7 +114,8 @@ final class ApiQueryTests: XCTestCase {
         let library = try XCTUnwrap(answer["library"]?.objectValue), machine = try XCTUnwrap(answer["machine"]?.objectValue)
         let roots = (library: api.engine.engine.library, machine: api.engine.engine.machine)
         XCTAssertEqual(Set(library.keys), ["info", "channels", "textStyles", "grades", "transitions", "audioTransitions", "presets", "macros", "folders"])
-        XCTAssertEqual(Set(machine.keys), ["settings", "stacks", "outputs", "audioOutputs", "inputs", "keys", "macros", "playlists"])
+        XCTAssertEqual(Set(machine.keys), ["settings", "stacks", "outputs", "audioOutputs", "inputs", "clocks", "keys", "macros", "playlists"])
+        XCTAssertEqual(machine["clocks"], try JSONCoding.encode(roots.machine.clocks))
         XCTAssertEqual(library["channels"], try JSONCoding.encode(roots.library.channels), "each document as it is")
         XCTAssertEqual(library["presets"]?.arrayValue?.count, roots.library.presets.count)
         XCTAssertEqual(machine["settings"], try JSONCoding.encode(roots.machine.settings))
@@ -242,7 +243,9 @@ final class ApiQueryTests: XCTestCase {
         let fake = FakeDevices(DetectedDevices(
             screens: [FakeDevices.screen("AAAAAAAA-0000-4000-8000-000000000001", name: "DELL U2720Q", x: 1920)],
             ports: [DetectedPort(device: "decklink:8f3a21c0", name: "DeckLink 8K Pro (1)", modes: [VideoFormat(rate: FrameRate(num: 60000, den: 1001))])],
-            audio: [DetectedAudioDevice(uid: "BuiltInSpeakerDevice", name: "Mac mini Speakers", channels: 2, isDefault: true)]))
+            audio: [DetectedAudioDevice(uid: "BuiltInSpeakerDevice", name: "Mac mini Speakers", channels: 2, isDefault: true)],
+            audioInputs: [DetectedAudioInput(uid: "BlackHole2ch_UID", name: "BlackHole 2ch", channels: 2)],
+            midiSources: [DetectedMIDISource(id: "-1234567890", name: "Console")]))
         api.engine.engine.deviceLister = fake
         let answer = try ask(api, client, "devices")
         XCTAssertEqual(answer["type"], .string("answer"))
@@ -255,6 +258,9 @@ final class ApiQueryTests: XCTestCase {
         XCTAssertEqual(answer["ports"]?.arrayValue?.first?.objectValue?["device"], .string("decklink:8f3a21c0"))
         XCTAssertEqual(answer["ports"]?.arrayValue?.first?.objectValue?["modes"]?.arrayValue?.count, 1)
         XCTAssertEqual(answer["audio"]?.arrayValue?.first?.objectValue?["isDefault"], .bool(true))
+        // Spec 12 — what Settings' Timecode page picks an input from.
+        XCTAssertEqual(answer["audioInputs"], .array([.object(["uid": .string("BlackHole2ch_UID"), "name": .string("BlackHole 2ch"), "channels": .number(2)])]))
+        XCTAssertEqual(answer["midiSources"], .array([.object(["id": .string("-1234567890"), "name": .string("Console")])]))
     }
 
     /// Spec 10 §3, the `devices` topic — "On subscribe and when a screen, a

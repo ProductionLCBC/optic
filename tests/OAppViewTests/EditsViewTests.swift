@@ -233,7 +233,7 @@ final class EditsViewTests: XCTestCase {
         try rig.retype("Evening Service")
         rig.pressReturn(in: try XCTUnwrap(rig.view.inlineEditor).field)
         let song = try XCTUnwrap(rig.view.left.playlists.rows.first { $0.title.stringValue == "Doxology" })
-        XCTAssertEqual(song.menuNow?.titles, ["Remove from Playlist", "Add Header Above", "Show in Library"])
+        XCTAssertEqual(song.menuNow?.titles, ["Remove from Playlist", "Add Header Above", "Timecode Start…", "Show in Library"])
         try XCTUnwrap(song.menuNow?.entry("Add Header Above")).choose()
         XCTAssertEqual(rig.view.inlineEditor?.field.placeholderString, "Header label")
         try rig.retype("Response")
@@ -255,7 +255,7 @@ final class EditsViewTests: XCTestCase {
         rig.view.layoutSubtreeIfNeeded()
         let row = try rig.libraryRow("Great Is Thy Faithfulness")
         let menu = try XCTUnwrap(row.menuNow)
-        XCTAssertEqual(menu.titles, ["Add to Playlist", "  Sunday Night", "  Sunday", "Rename", "Duplicate", "Open in Text Editor", "Restore a Version…", "Delete…",
+        XCTAssertEqual(menu.titles, ["Add to Playlist", "  Sunday Night", "  Sunday", "Rename", "Duplicate", "Open in Text Editor", "Timecode Start…", "Restore a Version…", "Delete…",
                                      "New List Here"])
         XCTAssertEqual(menu.items.first { $0.title == "Open in Text Editor" }?.isEnabled, true, "since Area 10")
         try XCTUnwrap(menu.entry("Sunday Night")).choose()

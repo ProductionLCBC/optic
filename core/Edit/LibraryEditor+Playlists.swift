@@ -198,7 +198,10 @@ extension Editor {
         }
         if let date = playlist.serviceDate, !Editor.isServiceDate(date) { throw reject(.badValue, "a service date is YYYY-MM-DD") }
         if let time = playlist.serviceTime, !Editor.isServiceTime(time) { throw reject(.badValue, "a service time is HH:MM") }
-        for item in playlist.items { _ = try checkItemKind(item.kind) }
+        for item in playlist.items {
+            _ = try checkItemKind(item.kind)
+            try checkItemStart(item.timecodeStart, kind: item.kind)
+        }
         insertInOrder(playlist)
         nameFile(playlist)
         changes.append(.playlist(uuid))
@@ -258,17 +261,25 @@ extension Editor {
             throw reject(.badValue, "the item did not read: \(JSONCoding.describe(error))")
         }
         let kind = try checkItemKind(draft.kind)
+        try checkItemStart(draft.timecodeStart, kind: kind)
         let uuid = draft.uuid ?? makeUUID()
         if playlist.items.contains(where: { $0.uuid == uuid }) {
             throw reject(.duplicate, "the playlist already has an item \(uuid.uuidString.lowercased())")
         }
-        let item = PlaylistItem(uuid: uuid, kind: kind, extra: draft.extra)
+        let item = PlaylistItem(uuid: uuid, kind: kind, timecodeStart: draft.timecodeStart, extra: draft.extra)
         var updated = playlist
         updated.items.insert(item, at: at)
         machine.playlists[index] = updated
         changes.append(.playlist(playlist.uuid, paths: ["items"]))
         return (EditCommand(.playlist(playlist.uuid), .insert(path: "items", at: at, value: encode(item))),
                 EditCommand(.item(playlist: playlist.uuid, item: uuid), .remove(path: nil, at: nil)))
+    }
+
+    /// Spec 1 §3 — "A linked or local item may carry `timecodeStart`", as Spec 12 §4 has one; a header has no song.
+    func checkItemStart(_ start: TimecodeStart?, kind: PlaylistItem.Kind) throws {
+        guard let start, !context.restoring else { return }
+        if case .header = kind { throw reject(.badValue, "a header has no song to start in timecode") }
+        if let problem = start.problem { throw reject(.badValue, problem) }
     }
 
     /// The new uuids of a copy: the playlist's and its items', as picked or given.
@@ -295,7 +306,7 @@ extension Editor {
         guard !trimmed.isEmpty else { throw reject(.badValue, "the copy needs a title, never empty") }
         if titleTaken(trimmed, except: nil) { throw reject(.duplicate, "another playlist is titled \"\(trimmed)\"") }
         let (uuid, itemUuids) = try copyUuids(playlist, picks, makeUUID: makeUUID)
-        let items = zip(playlist.items, itemUuids).map { PlaylistItem(uuid: $1, kind: $0.kind, extra: $0.extra) }
+        let items = zip(playlist.items, itemUuids).map { $0.copy(uuid: $1) }
         let copy = Playlist(uuid: uuid, title: trimmed, serviceDate: nil, serviceTime: playlist.serviceTime, items: items,
                             archived: false, extra: playlist.extra)
         insertInOrder(copy)
@@ -332,7 +343,7 @@ extension Editor {
             dated = candidate
         }
         let (uuid, itemUuids) = try copyUuids(playlist, picks, makeUUID: makeUUID)
-        let items = zip(playlist.items, itemUuids).map { PlaylistItem(uuid: $1, kind: $0.kind, extra: $0.extra) }
+        let items = zip(playlist.items, itemUuids).map { $0.copy(uuid: $1) }
         let copy = Playlist(uuid: uuid, title: dated, serviceDate: playlist.serviceDate, serviceTime: playlist.serviceTime,
                             items: items, archived: true, extra: playlist.extra)
         insertInOrder(copy)
@@ -392,6 +403,19 @@ extension Editor {
             case .local:
                 throw reject(.notInV1, "local items are edited with library mode, after v1")
             }
+        case .set("timecodeStart", let value):
+            // Spec 7 §3 as corrected 2026-12-23 — "`edit playlist P item I timecodeStart {"tc": "03:00:00:00"}`, where the
+            // song starts in timecode here, `null` clearing it (Spec 12 §4)".
+            if case .header = item.kind { throw reject(.unknownPath, "a header has no song to start in timecode") }
+            let start = try timecodeStart(value)
+            let logged = EditCommand(address, .set(path: "timecodeStart", value: value))
+            if start == item.timecodeStart { return (logged, nil) }
+            updated.items[itemIndex].timecodeStart = start
+            machine.playlists[index] = updated
+            changes.append(.item(uuid, itemUuid, paths: ["timecodeStart"]))
+            return (logged, EditCommand(address, .set(path: "timecodeStart", value: item.timecodeStart.map { encode($0) } ?? .null)))
+        case .unset("timecodeStart"):
+            throw reject(.badValue, "set timecodeStart to null instead of removing it")
         case .set(let path, _), .unset(let path):
             switch path {
             case "uuid", "kind", "list", "listUuid", "localUuid":

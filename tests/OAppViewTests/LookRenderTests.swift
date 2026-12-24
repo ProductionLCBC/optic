@@ -514,6 +514,122 @@ final class LookRenderTests: XCTestCase {
         }
     }
 
+    // MARK: - Timecode (Spec 12 §7), as `docs/mockups/timecode.mockup.html` has it
+
+    func test_timecodeDraws() throws {
+        let rig = try Rig()
+        let view = rig.view, bar = rig.view.topBar
+        try rig.input()
+        // The readout in each state, in show mode and in edit mode.
+        let states: [(String, () -> Void)] = [
+            ("running", { rig.timecode("running", "01:02:11:08", rate: .fps2997Drop) }), ("stopped", { rig.timecode("stopped", "01:04:20:11", rate: .fps2997Drop) }),
+            ("none", { rig.timecode("silent") }), ("off", { rig.timecode("running", "01:02:11:08", rate: .fps2997Drop, on: false) }),
+            ("lost", { rig.timecode("absent") }), ("not-allowed", { rig.timecode("notAllowed") }),
+            ("wanted", { rig.timecode("silent"); rig.file("waiting") }),
+            ("other-rate", { rig.timecode("running", "01:02:11:08", rate: .fps25); rig.file("following", typed: .fps2997Drop) }),
+        ]
+        for (name, show) in states {
+            show()
+            try region(view, bar, "timecode-bar-\(name)", pad: 0)
+        }
+        // The narrowest window, browsing, with an operator's countdown beside it.
+        view.frame = NSRect(x: 0, y: 0, width: 1180, height: 760)
+        rig.model.browse(.list(ShowWindowTests.list7))
+        rig.settle()
+        try region(view, bar, "timecode-bar-narrow", pad: 0)
+        view.frame = NSRect(x: 0, y: 0, width: 1440, height: 1100)
+        rig.model.browse(.playlist(ShowWindowTests.sunday))
+        view.enterEdit()
+        for (name, show) in states {
+            show()
+            try region(view, bar, "timecode-edit-bar-\(name)", pad: 0)
+        }
+        view.leaveEdit()
+
+        // The strip's cell and the Transport tab for each state of a file that follows.
+        rig.timecode("running", "01:02:11:08", rate: .fps2997Drop)
+        view.tabs.show(.transport)
+        rig.model.selectOnly(1)
+        for (name, left) in [("waiting", nil), ("following", nil), ("ended", nil), ("runningOn", 4_200), ("frozen", nil), ("letGo", nil), ("off", nil)] as [(String, Int?)] {
+            rig.file(name, left: left)
+            try region(view, try rig.stripCell(1), "timecode-strip-\(name)")
+            try region(view, view.tabs, "timecode-transport-\(name)")
+        }
+        rig.file("runningOn")
+        try region(view, view.tabs, "timecode-transport-runningOn-ToItsEnd")
+        rig.file("runningOn", left: 4_200, name: "Great Is Thy Faithfulness, lyric backgrounds, final export 3.mov")
+        try region(view, view.tabs, "timecode-transport-long-name")
+
+        // The left column's starts, and the form's four states.
+        let playlist = try XCTUnwrap(rig.model.store.catalog?.playlist(uuid: ShowWindowTests.sunday)?.playlist)
+        rig.model.choose(playlist: ShowWindowTests.sunday, option: false)
+        rig.store.apply(starts: ["starts": .array(playlist.items.enumerated().map { index, item in
+            .object(["item": .string(item.uuid.uuidString.lowercased()), "uses": .bool(true), "start": .object(["tc": .string("0\(index):00:00:00")])])
+        })], playlist: ShowWindowTests.sunday)
+        rig.settle()
+        try region(view, view.left, "timecode-left")
+        let place = SongStartForm.Place.item(playlist.items[1].uuid, playlist: playlist.uuid)
+        for (name, own, otherwise, typed) in [
+            ("empty", nil, .hour(2), nil), ("set", TimecodeStart(tc: "03:00:00:00"), .hour(2), nil),
+            ("songs", nil, .songsOwn(TimecodeStart(tc: "05:00:00:00")), nil), ("wrong", nil, .hour(2), "3:00"),
+        ] as [(String, TimecodeStart?, SongStartForm.Otherwise, String?)] {
+            let made = SongStartPanel.make(SongStartForm(place: place, own: own, otherwise: otherwise), model: rig.model)
+            if let typed {
+                made.field.stringValue = typed
+                made.field.onType?()
+            }
+            try alone(made.panel, "timecode-start-\(name)")
+        }
+
+        // The media inspector's two rows, in Defaults… and in a cue's content popover.
+        let mountains = try rig.tile("mountains.mp4").tile.id
+        for (name, setting) in [
+            ("song", TimecodeSetting(follow: .song(offsetMs: 12_000), stop: .runOn(ms: 5_000))),
+            ("at", TimecodeSetting(follow: .at(TimecodeStart(tc: "01:02:10:00")), stop: .freeze)), ("off", TimecodeSetting(follow: .off)), ("default", nil),
+        ] as [(String, TimecodeSetting?)] {
+            var media = MediaContent(ref: mountains)
+            media.timecode = setting
+            let content = EditPopovers.content(model: rig.model, machineRoot: view.machineRoot,
+                                               draft: ContentDraft(kind: .media, fields: [("body", "")], media: media))
+            try alone(content, "timecode-popover-write-\(name)")
+        }
+        try XCTUnwrap(try rig.tile("mountains.mp4").menuNow?.entry("Defaults…")).choose()
+        if let made = view.defaultsPanel { try alone(made.panel, "timecode-popover-defaults") }
+        view.closePrompt()
+
+        // The command browser's write.
+        let (panel, browser) = CommandBrowser.panel(model: rig.model, scope: .macro(99), action: "Add") { _ in }
+        panel.finish()
+        _ = browser.select(.write)
+        browser.set("follow", .text("song"))
+        browser.set("onstop", .text("runOn"))
+        try alone(panel, "timecode-command-browser-song")
+        browser.set("follow", .text("at"))
+        try alone(panel, "timecode-command-browser-at")
+
+        // Settings ▸ Timecode in each of its states, and its question.
+        let observer = SettingsObserver(model: rig.model, clock: SystemAppClock())
+        observer.page = .timecode
+        let size = NSSize(width: 920, height: 640)
+        // LTC as Area 34 will switch it on, then as it is until then: one a command has set.
+        let ltc = VStack(alignment: .leading, spacing: 0) { TimecodePage(observer: observer, readsLTC: true) }.padding(16).background(Palette.ui(Palette.panel))
+        rig.timecode("running", "01:02:11:08", rate: .fps2997Drop, levelDb: -12.4)
+        try swiftUI(ltc, size: NSSize(width: 712, height: 300), "timecode-settings-ltc")
+        rig.timecode("notAllowed")
+        try swiftUI(ltc, size: NSSize(width: 712, height: 300), "timecode-settings-not-allowed")
+        rig.timecode("absent")
+        try swiftUI(SettingsView(observer: observer), size: size, "timecode-settings-ltc-later")
+        let mtc: JSONValue = .object(["kind": .string("mtc"), "device": .string("midi:1234")])
+        try rig.input(mtc)
+        rig.timecode("stopped", "00:59:58:00", rate: .fps25, input: mtc)
+        try swiftUI(SettingsView(observer: observer), size: size, "timecode-settings-mtc")
+        try rig.input(.null)
+        rig.timecode("noInput", input: .null)
+        try swiftUI(SettingsView(observer: observer), size: size, "timecode-settings-none")
+        try swiftUI(QuestionSheet(question: .timecodeInput(file: "Great Is Thy Faithfulness.mov", channel: 1), observer: observer), size: NSSize(width: 460, height: 220),
+                    "timecode-settings-question")
+    }
+
     // MARK: - Edit mode (Spec 11 §2–§9)
 
     /// Spec 10 §6 and Spec 11 §4–§5 as corrected 2026-12-07 (Area 25), drawn as `docs/mockups/sections.mockup.html`

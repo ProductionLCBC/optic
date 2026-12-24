@@ -246,6 +246,8 @@ public enum CommandForms {
              .historyJump, .freeze, .build:
             if case .reset = state.leaf { return [channel] }
             return []
+        case .timecodeFollow:
+            return [row(.editBrowserFollow, [FormControl("state", .segments(switchStates), width: .full)])]
         case .cue:
             return [row(.editBrowserCueNumber, [field("cue", Strings.text(.editBrowserNumber))]), stateBox]
         case .listCue:
@@ -396,6 +398,73 @@ public enum CommandForms {
         return rows
     }
 
+    /// Spec 12 §6 and §7 — the write's two clauses, `timecode` and `onstop`, as the content popover's two rows have them.
+    static func timecodeRows(_ state: FormState) -> [FormRow] {
+        func choices(_ rest: [(String, StringKey)]) -> [FormChoice] {
+            [FormChoice(.text("default"), Strings.text(.editBrowserItemsDefault))] + rest.enumerated().map { index, choice in
+                FormChoice(.text(choice.0), Strings.text(choice.1), separatorBefore: index == 0)
+            }
+        }
+        var follow = [pick("follow", choices([("off", .inspectorFollowOff), ("song", .inspectorFollowSong), ("at", .inspectorFollowAt)]))]
+        switch state.text("follow") {
+        case "song"?: follow += [field("followOffset", "0:00"), unit(.inspectorFollowAfterStart)]
+        case "at"?: follow.append(field("followAt", "00:00:00:00", numeric: false, .full))
+        default: break
+        }
+        var stop = [pick("onstop", choices([("freeze", .inspectorStopFreeze), ("runOn", .inspectorStopRunOn), ("play", .inspectorStopPlay)]))]
+        if state.text("onstop") == "runOn" { stop += [field("runOn", "0:05"), unit(.inspectorStopThenFreezes)] }
+        return [row(.inspectorTimecode, follow), row(.inspectorWhenItStops, stop)]
+    }
+
+    /// What the two rows say, over what the command opened from said; nil for neither.
+    static func timecode(_ state: FormState, kept: TimecodeSetting?) throws -> TimecodeSetting? {
+        var setting = TimecodeSetting(extra: kept?.extra ?? [:])
+        switch state.text("follow") ?? "default" {
+        case "off": setting.follow = .off
+        case "song": setting.follow = .song(offsetMs: try time(state, "followOffset") ?? 0)
+        case "at":
+            guard let typed = state.typed("followAt") else { throw FormProblem.needs(Strings.text(.inspectorFollowAt)) }
+            guard let start = FormTimecode.value(typed) else { throw FormProblem.bad(Strings.text(.editBrowserBadTimecode, typed)) }
+            setting.follow = .at(start)
+        default: break
+        }
+        switch state.text("onstop") ?? "default" {
+        case "freeze": setting.stop = .freeze
+        case "play": setting.stop = .play
+        case "runOn":
+            let ms = try time(state, "runOn") ?? InOutInspector.runOnMs
+            guard TimecodeStop.runOnRange.contains(ms) else {
+                throw FormProblem.bad(Strings.text(.editBrowserBadRunOn))
+            }
+            setting.stop = .runOn(ms: ms)
+        default: break
+        }
+        return setting.follow == nil && setting.stop == nil && setting.extra.isEmpty ? nil : setting
+    }
+
+    static func timecodeValues(_ setting: TimecodeSetting?) -> [String: CommandValue] {
+        var values: [String: CommandValue] = ["follow": .text("default"), "onstop": .text("default")]
+        switch setting?.follow {
+        case nil: break
+        case .off?: values["follow"] = .text("off")
+        case .song(let ms)?:
+            values["follow"] = .text("song")
+            values["followOffset"] = .text(ms == 0 ? "" : FormTime.clock(ms))
+        case .at(let start)?:
+            values["follow"] = .text("at")
+            values["followAt"] = .text(FormTimecode.text(start) ?? "")
+        }
+        switch setting?.stop {
+        case nil: break
+        case .freeze?: values["onstop"] = .text("freeze")
+        case .play?: values["onstop"] = .text("play")
+        case .runOn(let ms)?:
+            values["onstop"] = .text("runOn")
+            values["runOn"] = .text(FormTime.clock(ms))
+        }
+        return values
+    }
+
     /// Spec 11 §4, G-195 — "A write is set as the content popover sets it, on one column".
     static func writeRows(_ state: FormState, context: BrowserContext) -> [FormRow] {
         var rows = [row(.editFormChannel, [pick("channel", channels(context, all: true))])]
@@ -417,6 +486,8 @@ public enum CommandForms {
                 FormChoice(.text("hold"), Strings.text(.editBrowserHold)), FormChoice(.text("clear"), Strings.text(.editBrowserClear)),
             ])]))
             if state.text("end") == "clear" { rows += clearRows(state, context: context, starts: true) }
+            // Spec 12 §5 — "Stills, text, audio sets and missing files don't follow".
+            if !isSet(state) { rows += timecodeRows(state) }
             rows.append(row(.editBrowserGain, [field("contentGain", "0"), unit(.editBrowserDecibels)]))
             // E9 — the sync offset's UI is v1.5's: dimmed, its value kept.
             var sync = row(.editBrowserSyncOffset, [FormControl("sync", .field(placeholder: "0", numeric: true), width: .number, enabled: false),
@@ -534,6 +605,7 @@ public enum CommandForms {
         case .next: return .next
         case .previous: return .previous
         case .disarm: return .disarm
+        case .timecodeFollow: return .timecodeFollow(state: try switchState(state))
         case .cue: return .cue(try whole(state, "cue", .editBrowserCueNumber), state: state.flag("state"))
         case .listCue:
             return .listCue(list: try picked(state, "list", .editBrowserList), cue: try whole(state, "cue", .editBrowserCueNumber), state: state.flag("state"))
@@ -656,6 +728,9 @@ public enum CommandForms {
             case "clear": media.end = EndAction(action: .clear, transition: try clearTransition(state), offsetMs: try time(state, "starts"))
             default: break
             }
+            media.timecode = isSet(state) ? nil : try timecode(state, kept: media.timecode)
+            // Spec 12 §4 — "`follow` with `loop` in one write is refused".
+            if media.loop, media.timecode?.follow?.follows == true { throw FormProblem.bad(Strings.text(.inspectorFollowsTimecode)) }
             content = .media(media)
         case "text":
             var fields: [String: String] = ["body": state.text("body") ?? ""]
@@ -710,6 +785,7 @@ public enum CommandForms {
         case .next: state = FormState(.next)
         case .previous: state = FormState(.previous)
         case .disarm: state = FormState(.disarm)
+        case .timecodeFollow(let on): state = FormState(.timecodeFollow, ["state": .text(on.rawValue)])
         case .cue(let n, let fire):
             state = FormState(.cue, ["cue": .text(String(n)), "state": .bool(fire)])
         case .listCue(let list, let cue, let fire):
@@ -808,6 +884,7 @@ public enum CommandForms {
             values["out"] = .text(media.outMs.map(FormTime.clock) ?? "")
             values["contentGain"] = .text(media.gain.map(FormNumber.text) ?? "")
             values["sync"] = .text(media.syncOffsetMs.map(String.init) ?? "")
+            values.merge(timecodeValues(media.timecode)) { _, new in new }
             if media.loop {
                 values["end"] = .text("loop")
             } else if let end = media.end {

@@ -122,6 +122,8 @@ public final class EngineProcess: @unchecked Sendable {
     public let deckLinkSinks: [DeckLinkSink]
     /// Spec 10 §3 — the devices this Mac has, for the `devices` query and topic.
     public let devices: SystemDevices
+    /// Spec 12 §3 — this Mac's MIDI sources, and the MTC on the one the settings name.
+    private let midi: MIDIInputs
     /// Spec 10 §2 — the display outputs and the screens they wait for.
     public let displayOutputs: DisplayOutputs
     /// Spec 10 §2 — the activity and the sleep assertion.
@@ -154,7 +156,9 @@ public final class EngineProcess: @unchecked Sendable {
 
         // Sinks, one per output (Spec 4 §10). Spec 10 §2 — a display output is given its own screen or none:
         // "it never falls back to another screen".
-        let devices = SystemDevices()
+        let midi = MIDIInputs(log: log)
+        self.midi = midi
+        let devices = SystemDevices(midi: midi)
         self.devices = devices
         let released = Set(options.released.compactMap { DetectedScreen.uuid(ofDevice: $0) })
         var sinks: [any OutputSink] = []
@@ -311,6 +315,10 @@ public final class EngineProcess: @unchecked Sendable {
         // and the `metrics` topic's summary (Spec 4 §13), which is the process's to give.
         let listed = engine
         listed.deviceLister = devices
+        // Spec 12 §3 — "The engine reads MTC itself, through CoreMIDI". LTC's reader is an app of its own (§3), and until it
+        // is built an LTC input has nothing to read it with.
+        let midi = self.midi
+        listed.timecodeSources = { input in input.kind == .mtc ? midi.timecode(from: input.device) : nil }
         listed.metricsSource = { [weak self] in self?.metricsSnapshot() ?? MetricsSnapshot(tickNanoseconds: listed.pacing.tickNanoseconds) }
         let outputs = displayOutputs
         // Spec 4 §10 as corrected 2026-11-28 — "A display output's render size follows its screen's current mode, at
@@ -338,6 +346,7 @@ public final class EngineProcess: @unchecked Sendable {
             self?.settingsQueue.async { self?.apply(settings: new, from: old) }
         }
         devices.watchAudio { listed.devicesChanged() }
+        midi.watch { listed.devicesChanged() }
         listed.devicesChanged()
         // Spec 10 §11 — the fonts `fallbackFont` may name, read once now and again at each `fonts` query (Area 18).
         listed.fontsChanged()
@@ -562,6 +571,12 @@ public final class EngineProcess: @unchecked Sendable {
         if let live = published.live.answer(query: address, frame: published.frame, rate: engine.pacing.masterRate) { return live }
         // Spec 6 §8 — the timers, the popups and a channel's remaining time.
         if let variable = engine.control.answerVariables(query: address) { return variable }
+        // Spec 12 §6 — timecode's state and position.
+        switch address {
+        case "/o/timecode/state": return OSCFeedback.timecodeState(engine.control.publishedTimecode.state.rawValue)
+        case OSCFeedback.timecodePositionAddress: return OSCFeedback.timecodePosition(engine.control.publishedTimecode.label)
+        default: break
+        }
         let state = engine.control.publishedState
         let parts = address.split(separator: "/").map(String.init)
         guard parts.count >= 3, parts[0] == "o", let number = Int(parts[2]) else { return nil }
@@ -571,7 +586,8 @@ public final class EngineProcess: @unchecked Sendable {
         case ("stack", "blackout"):
             return state.stacks[number].map { OSCFeedback.stackBlackout(number, on: $0.blackout) }
         case ("channel", "state"):
-            return state.channels[number].map { OSCFeedback.channelState(number, OSCFeedbackDeriver.feedbackState(of: $0.content)) }
+            let held = engine.control.publishedHeld.contains(number)
+            return state.channels[number].map { OSCFeedback.channelState(number, OSCFeedbackDeriver.feedbackState(of: $0.content, held: held)) }
         case ("channel", "content"):
             let roots = engine.control.publishedRoots
             return state.channels[number].map {

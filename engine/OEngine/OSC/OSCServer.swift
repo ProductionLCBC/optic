@@ -331,16 +331,20 @@ public final class OSCServer: @unchecked Sendable {
         var messages: [OSCMessage] = []
         // Spec 3 §8 — a restored state's effects first: what the build's commands did came after it.
         if !control.lastReplaced.isEmpty {
-            messages = OSCFeedbackDeriver.messages(forEffects: control.lastReplaced, state: control.model.state, library: library, machine: machine)
+            messages = OSCFeedbackDeriver.messages(forEffects: control.lastReplaced, state: control.model.state, library: library, machine: machine,
+                                                   held: control.followHeld)
         }
         if !executed.isEmpty {
-            messages += OSCFeedbackDeriver.messages(for: executed, state: control.model.state, library: library, machine: machine)
+            messages += OSCFeedbackDeriver.messages(for: executed, state: control.model.state, library: library, machine: machine, held: control.followHeld)
         }
         // Spec 7 §6 — the live position and the countdown, from the live reading.
         messages += control.lastLiveFeedback?.messages ?? []
         // Spec 6 §8 — the timers, to every target; Spec 2 §6 — the remaining time, to its subscribers.
         messages += control.lastTimerFeedback.map(\.message)
         messages += control.lastRemaining
+        // Spec 12 §6 — timecode's state to every target, its position to its subscribers.
+        messages += control.timecode.feedback
+        messages += control.lastFollowFeedback
         // Spec 2 §6 — an audio set's song, as it changes (Spec 13 §9).
         messages += control.lastSongs
         feedback(messages)
@@ -374,7 +378,7 @@ public final class OSCServer: @unchecked Sendable {
         lock.unlock()
         for message in messages {
             // Spec 2 §6 — "High-rate feedback is opt-in per address".
-            let highRate = message.address.hasSuffix("/remaining")
+            let highRate = message.address.hasSuffix("/remaining") || message.address == OSCFeedback.timecodePositionAddress
             for peer in peers where !highRate || subscribed[peer.host]?.contains(message.address) == true {
                 send(message, to: peer)
             }
@@ -505,26 +509,32 @@ public final class OSCServer: @unchecked Sendable {
 /// The live position and the countdown come from the live reading instead
 /// (Spec 7 §6, `LiveSnapshot`), since an edit or a reload changes them too.
 public enum OSCFeedbackDeriver {
-    public static func messages(for executed: [ExecutedCommand], state: ShowState, library: Library, machine: Machine) -> [OSCMessage] {
-        messages(forEffects: executed.flatMap(\.effects), state: state, library: library, machine: machine)
+    ///
+    /// `held`: the channels whose file timecode holds (Spec 12 §6).
+    public static func messages(for executed: [ExecutedCommand], state: ShowState, library: Library, machine: Machine,
+                                held: Set<Int> = []) -> [OSCMessage] {
+        messages(forEffects: executed.flatMap(\.effects), state: state, library: library, machine: machine, held: held)
     }
 
     /// Spec 2 §6 — the same messages from effects no command made: Spec 3
     /// §8's, when a restore replaced the state (Spec 9 §4), so a console
     /// hears the content, stacks, blackout, popups and locks that came back.
-    public static func messages(forEffects effects: [Effect], state: ShowState, library: Library, machine: Machine) -> [OSCMessage] {
+    public static func messages(forEffects effects: [Effect], state: ShowState, library: Library, machine: Machine,
+                                held: Set<Int> = []) -> [OSCMessage] {
         var out: [OSCMessage] = []
         do {
             for effect in effects {
                 switch effect {
                 case .transition(let t):
                     out.append(OSCFeedback.channelContent(t.channel, kind: t.to.kind, label: label(of: t.to, library: library, machine: machine)))
-                    out.append(OSCFeedback.channelState(t.channel, feedbackState(of: t.to)))
+                    out.append(OSCFeedback.channelState(t.channel, feedbackState(of: t.to, held: held.contains(t.channel))))
                 case .applied(let command):
                     switch command {
                     case .channelTransport(let target, _), .channelEndBehavior(let target, _, _, _):
                         for number in numbers(target, state: state) {
-                            if let content = state.channels[number]?.content { out.append(OSCFeedback.channelState(number, feedbackState(of: content))) }
+                            if let content = state.channels[number]?.content {
+                                out.append(OSCFeedback.channelState(number, feedbackState(of: content, held: held.contains(number))))
+                            }
                         }
                     case .channelLock(let target, let locked):
                         for number in numbers(target, state: state) { out.append(OSCFeedback.lock(number, locked: locked)) }
@@ -533,7 +543,9 @@ public enum OSCFeedbackDeriver {
                     }
                 case .seek(let channel, _):
                     // Spec 2 §6 — "Transport or content changes": a seek leaves a stopped clip paused (Spec 3 §4).
-                    if let content = state.channels[channel]?.content { out.append(OSCFeedback.channelState(channel, feedbackState(of: content))) }
+                    if let content = state.channels[channel]?.content {
+                        out.append(OSCFeedback.channelState(channel, feedbackState(of: content, held: held.contains(channel))))
+                    }
                 case .stackSwitch(let output, _, let new, _):
                     out.append(OSCFeedback.outputStack(output, stack: new))
                 case .blackout(let stack, _, let new, _):
@@ -575,11 +587,14 @@ public enum OSCFeedbackDeriver {
     }
 
     /// Spec 2 §6 — `/o/channel/N/state`: "empty, playing, paused, held, missing".
-    static func feedbackState(of content: ContentInstance) -> ChannelFeedbackState {
+    ///
+    /// Spec 12 §6 — "A file waiting, frozen or at its end reports `held`": `held`, for one timecode holds.
+    static func feedbackState(of content: ContentInstance, held: Bool = false) -> ChannelFeedbackState {
         switch content {
         case .empty: return .empty
         case .media(let m):
             if m.missing { return .missing }
+            if held, m.transport == .playing { return .held }
             switch m.transport {
             case .playing: return .playing
             case .paused: return .paused

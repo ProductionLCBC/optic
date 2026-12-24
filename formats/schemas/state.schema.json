@@ -15,6 +15,7 @@
     "restored": { "type": "boolean", "description": "True for the first minute after the engine put a last state back." },
     "pendingClears": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "The popup slots with a clear-after still counting (Spec 6 §7)." },
     "playheads": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 }, "description": "By channel, where its timed media stood when the file was written, in milliseconds within its in and out points (Spec 9 §4 as corrected 2026-12-08)." },
+    "timecode": { "type": "object", "additionalProperties": { "type": "object", "required": ["state"], "properties": { "state": { "enum": ["waiting", "following", "ended", "runningOn", "frozen", "letGo"] }, "leftMs": { "type": "integer", "minimum": 0 } } }, "description": "By channel, the state Spec 12 §5 has a file set to follow timecode in, and any time it has left to run on (Spec 9 §4 as corrected 2026-12-23)." },
     "state": {
       "type": "object",
       "required": ["channels", "outputs", "stacks", "popups"],
@@ -24,7 +25,8 @@
         "stacks": { "type": "object" },
         "pointer": { "type": "object" },
         "armed": { "type": "object" },
-        "popups": { "type": "object", "additionalProperties": { "type": "string" } }
+        "popups": { "type": "object", "additionalProperties": { "type": "string" } },
+        "timecode": { "type": "object", "required": ["on"], "properties": { "on": { "type": "boolean" } }, "description": "Spec 12 §5 — whether files set to follow timecode do; left out while they do." }
       }
     }
   }

@@ -15,16 +15,20 @@ public struct MediaTiming: Equatable, Sendable {
     /// Spec 10 §3 as corrected 2026-12-08 (Area 27) — "`endStartMs`, the position past the in-point at which its clear
     /// starts, or would start were Clear its end action, the J cut's earlier start included (Spec 4 §6)".
     public var endStartMs: Int?
+    /// Spec 12 §6 — the state of a file that follows timecode.
+    public var follow: FollowReport?
     /// Spec 13 §9 — an audio set's song.
     public var song: SetTiming?
 
-    public init(durationMs: Int, positionMs: Int, playing: Bool, soundFailed: Bool = false, endStartMs: Int? = nil, song: SetTiming? = nil) {
+    public init(durationMs: Int, positionMs: Int, playing: Bool, soundFailed: Bool = false, endStartMs: Int? = nil, follow: FollowReport? = nil,
+                song: SetTiming? = nil) {
         self.song = song
         self.durationMs = durationMs
         self.positionMs = positionMs
         self.playing = playing
         self.soundFailed = soundFailed
         self.endStartMs = endStartMs
+        self.follow = follow
     }
 }
 
@@ -64,6 +68,8 @@ struct ApiSnapshot: Sendable {
     var mediaFacts: [String: MediaFacts]
     var mediaJobs: [JSONValue]
     var tilesFolder: URL?
+    /// Spec 12 §6 — timecode as the build left it.
+    var timecode: TimecodeStatus
 
     /// Control side, after a build.
     init(engine: Engine) {
@@ -111,6 +117,7 @@ struct ApiSnapshot: Sendable {
         mediaFacts = control.mediaFacts
         mediaJobs = control.mediaJobs.map(\.event)
         tilesFolder = control.mediaWorker?.tilesFolder
+        timecode = control.timecode.status
     }
 
     /// Spec 7 §6 — "The `live` event", as its topic would send it now.

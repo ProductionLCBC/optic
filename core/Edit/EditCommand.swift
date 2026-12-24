@@ -31,6 +31,8 @@ public enum EditAddress: Hashable, Sendable {
     /// Spec 5 §3 as corrected 2026-12-07 (Area 25) — "`library` for
     /// `library.json`, whose one editable part is a section name's hue by its key".
     case library
+    /// Spec 5 §3 — "`clocks` for this Mac's timecode input, offset and first hour (Spec 12 §4)".
+    case clocks
     /// `media sha256:…`, `media set:…`: "Media index entries are named by id"; none in `edit media create {…}` until the
     /// engine picks a set's UUID (Spec 5 §4 as corrected 2026-12-23).
     case media(String?)
@@ -49,6 +51,7 @@ public enum EditAddress: Hashable, Sendable {
         case .keys: return "keys"
         case .machine: return "machine"
         case .library: return "library"
+        case .clocks: return "clocks"
         case .media: return "media"
         }
     }
@@ -291,6 +294,7 @@ extension EditCommand {
         case "keys": return .keys
         case "machine": return .machine
         case "library": return .library
+        case "clocks": return .clocks
         case "media": return .media(try stringIfPresent(fields, "media"))
         default:
             guard let type = NumberedType(editWord: object), type != .list else { throw corrupt("\(object) is not something an edit names") }
@@ -426,7 +430,7 @@ extension EditCommand {
         case .key(let device, let key):
             put("device", device)
             put("key", key)
-        case .keys, .machine, .library: break
+        case .keys, .machine, .library, .clocks: break
         case .media(let id): put("media", id)
         }
         func putPicks(_ picks: EditPicks) {

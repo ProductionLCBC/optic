@@ -51,7 +51,7 @@ final class EngineContractTests: XCTestCase {
     /// The topics the app uses (Spec 10 §3's table), with `commands`, which
     /// gives a live change its source (Area 13 reading of §15).
     static let topics = ["live", "channels", "outputs", "audio", "popups", "timers", "library", "media", "history", "saving",
-                         "thumbnails", "engine", "devices", "commands"]
+                         "thumbnails", "engine", "devices", "commands", "timecode"]
 
     func test_helloNamesTheEngineAndItsMachService() throws {
         let hello = try XCTUnwrap(client.waitForHello())
@@ -90,6 +90,8 @@ final class EngineContractTests: XCTestCase {
         try RecordedAPI.check("versions-42", try answer("versions", ["list": .number(42)]))
         try RecordedAPI.check("snapshots", try answer("snapshots"))
         try RecordedAPI.check("thumbnails-42", try answer("thumbnails", ["list": .number(42)]))
+        // Spec 10 §3 as corrected 2026-12-23 (Area 30) — where a playlist's songs start.
+        try RecordedAPI.check("timecodeStarts", try answer("timecodeStarts", ["playlist": .string(Recorded.sunday)]))
         // Spec 10 §3 as corrected 2026-12-08 (Area 28) — the `commands` query: the lines kept, as the topic sent them.
         try RecordedAPI.check("commands", try answer("commands"))
     }
@@ -104,6 +106,7 @@ final class EngineContractTests: XCTestCase {
         try keep("history.empty", "history")
         try keep("saving", "saving")
         try keep("engine", "engine") { $0["run"] != nil }
+        try keep("timecode.noInput", "timecode")
 
         try run(#"playlist "Sunday""#)
         try keep("live.loaded", "live") { $0["playlist"] != .null && $0["cue"] == .null }
@@ -157,6 +160,15 @@ final class EngineContractTests: XCTestCase {
         try run("undo")
         try keep("library.undo", "library") { $0["cause"] == .string("undo") }
         try keep("history.redo", "history") { $0["redo"] != .null && $0["redo"] != nil }
+
+        // Spec 12 §6 — the `timecode` topic: this Mac given an input, and timecode on it.
+        try run(#"edit clocks timecode.input {"channel": 1, "device": "BlackHole2ch_UID", "kind": "ltc"}"#)
+        engine.headless.timecode.play("01:02:11:00")
+        try keep("timecode.running", "timecode") { $0["state"] == .string("running") }
+        // A file set to follow, waiting for its start.
+        let video = try XCTUnwrap(try answer("media")["media"]?.arrayValue?.compactMap(\.objectValue).first { $0["kind"] == .string("video") }?["id"]?.stringValue)
+        try run("channel 3 write media \(video) timecode at 05:00:00:00 rate 29.97df onstop runon 0:05")
+        try keep("channels.waits", "channels") { $0["channel"] == .number(3) && $0["content"]?["timecode"] != nil }
 
         try RecordedAPI.check("events", events)
     }

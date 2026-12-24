@@ -522,6 +522,16 @@ public final class AudioSystem: @unchecked Sendable {
         for member in attachment.members { member.graph.setGain(db, for: member.instance) }
     }
 
+    /// Spec 12 §5 — the instance goes on from `ms` past where it stands, on every device it reaches (`AudioGraph.skip`).
+    public func skip(ms: Double, for attachment: AudioAttachment) {
+        for member in attachment.members { member.graph.skip(ms: ms, for: member.instance) }
+    }
+
+    /// Whether playing it would sound at once on every device it reaches.
+    public func isReady(_ attachment: AudioAttachment) -> Bool {
+        attachment.members.allSatisfy(\.instance.isReady)
+    }
+
     public func setPlaying(_ playing: Bool, for attachment: AudioAttachment) {
         for member in attachment.members { member.graph.setPlaying(playing, for: member.instance) }
     }
