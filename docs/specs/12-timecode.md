@@ -2,13 +2,13 @@
 
 2026-12-23 · @Adam Granby · Status: accepted 2026-12-23, corrected the same day with Spec 13 (§5, audio sets) and from building Area 30 (§4, when `clocks.json` holds `timecode`; §5, the lead; §6, the rate in the `channels` event), with Adam's answers in §13 · Builds on Spec 1 (§2 lists, §3 machine objects, §5 `clocks.json`, §6 media writes, §7 an item's defaults), Spec 2 (§2 to §6, §8), Spec 3 (§2 media instances, §4 media and transport, §5 firing), Spec 4 (§2 media time, §3 threads, §6 trims, seeking and end of media, §12 failures, §14 seams), Spec 5 (§3 addressing, §6 checks), Spec 7 (§3 playlist items), Spec 8 (§5 defaults), Spec 9 (§4 the last state), Spec 10 (§3, §5, §7, §8, §11) and Spec 11 (§4 the media inspector); written from Adam's answers of 2026-12-23 and the tests on his Mac that day (§3)
 
-Area 30 builds it. Areas 31 and 32, the timecode timeline and sending timecode, get their own pages before their own sessions; §12 keeps what Adam has already said about them.
+Area 30 builds it, all but reading LTC. That is Area 34, on Adam's answer of 2026-12-24: macOS's orange dot showed on both his screens (§8), and following and MTC needn't wait for it. Until Area 34 is built, MTC is the only input Settings offers. Areas 31 and 32, the timecode timeline and sending timecode, get their own pages before their own sessions; §12 keeps what Adam has already said about them.
 
 ## 1. Purpose and scope
 
 A band plays to a track, and the track's timecode comes to Project O. A video or a sound file set to follow it is always at the spot that goes with the music: it starts with the song, comes up in the right place when its cue is fired late, moves when the band's track jumps, and does what the operator chose when the timecode stops. "For now I'd just like to have this per video tracking working" (Adam).
 
-**In scope:** reading LTC from an audio input and MTC from a MIDI input; following timecode, set per file and changeable by a cue; where a song starts in timecode; the on and off switch, its command, OSC and topic; the readout, the strip, the inspector's rows and the Timecode page in Settings; what happens when any of it fails.
+**In scope:** reading LTC from an audio input (Area 34) and MTC from a MIDI input; following timecode, set per file and changeable by a cue; where a song starts in timecode; the on and off switch, its command, OSC and topic; the readout, the strip, the inspector's rows and the Timecode page in Settings; what happens when any of it fails.
 
 **Out of scope:** cues that fire at a time, the timeline, recording times and the internal clock (Area 31); sending timecode and `[Timecode]` (Area 32); Art-Net and SDI timecode; timecode running backward or off speed.
 
@@ -48,7 +48,17 @@ LTC is sound, so macOS treats reading it as using the microphone. Three small th
 | How late a frame is known | 5.6 ms after its sound in the middle case and 10.8 at most, at the device's usual 512 samples; 1.4 and 2.7 at 128. Its moment, from the device's own stamps, was right within 0.001 ms |
 | The reader alone, on made signals | Right at −40 dBFS, upside down, with noise 12 dB under it, with its edges rounded, and at 44.1, 48 and 96 kHz. A tone and plain noise read as nothing |
 
-Not tried: a real console's signal, MTC, asking before the input is opened, sound already playing on a device while a question about it waits, and the orange dot (§8). Area 30's first stage tries the last three.
+**Tried in Area 30's first stage**, the same day, with a reader that asks before it opens the input:
+
+| Question | What happened |
+| --- | --- |
+| Does another app's sound wait while the question stands? | No. Three questions stood for 12.2 s in all; an output opened on the same device each second took 14 ms at most |
+| Does sound already playing on that device go on? | Yes. 3,704 buffers of 512 samples without a break, through the question, a yes and a no |
+| After a no | The reader opened again is refused with no question. `tccutil reset Microphone` and its bundle id, which needs no password, brings the question back; it fails for an app macOS has never opened |
+| How soon it reads | The input opened 74 to 82 ms after the yes, and the first frame was read about 60 ms later |
+| The orange dot (§8) | It showed over the engine's windows on both screens |
+
+Not tried: a real console's signal.
 
 ### The reader
 
@@ -59,7 +69,7 @@ Not tried: a real console's signal, MTC, asking before the input is opened, soun
 - **How it reports.** It connects to the engine's local socket (Spec 10 §2) and sends each reading as a `timecode` request (§6), with the input's level and what macOS has allowed. It ends when that connection closes. If it ends by itself with its permission given, the engine opens it again after a second, then every five seconds.
 - **What it opens.** The device the settings name, by its Core Audio UID, one channel of it, at the device's own sample rate and buffer size. It changes nothing on the device and never touches the system's default input.
 
-**macOS's answer.** The reader asks with macOS's own request, waits for the answer, and opens the input only on a yes. In the tests the wait came from opening the device while the question stood, so asked in this order nothing should wait. That order wasn't tried; Area 30's first stage tries it before anything is built on it. On a no the reader ends, and the engine opens it again when the operator picks an input, presses Ask Again in Settings, or starts Project O. Until there is a yes the state is `notAllowed`, never a missing signal.
+**macOS's answer.** The reader asks with macOS's own request, waits for the answer, and opens the input only on a yes. In the first tests the wait came from opening the device while the question stood; asked in this order, nothing waited. On a no the reader ends, and the engine opens it again when the operator picks an input, presses Ask Again in Settings, or starts Project O. Until there is a yes the state is `notAllowed`, never a missing signal.
 
 ### LTC, and when it counts
 
@@ -207,7 +217,7 @@ Drawn as mockups at Area 30's look stop and approved there (2026-12-24, `docs/mo
 - **The media inspector** (Spec 11 §4) gets two rows after At the end, in Defaults… and in the content popover. **Timecode** (which VoiceOver calls Follow Timecode): Off, With the Song and the offset, or At a Timecode and the label. **When it stops**: Freeze, Run On and how long, or Keep Playing, disabled while the file doesn't follow. In the popover each starts with Item's Default. While it follows, At the end's Loop is disabled, saying "A file that follows timecode doesn't loop".
 - **A song's start** is set in Timecode Start…, in a playlist item's menu and in a list's menu in the Library: a field whose placeholder is what it would be otherwise ("Hour 2, by its place", or "05:00:00:00, the song's own"), and Clear. A playlist item whose song uses timecode shows its start, dim, at its row's right.
 - **The strip's cell** says "Following", "Waiting", "At its end", "Running on", with the time it has left when it has one, "No timecode" for a frozen one, "Let go", or "Timecode off", where the time left stands. It shows Play while a file waits, is frozen, is at its end or is let go, else Pause. On the Transport tab the scrubber, Start, Back and Ahead are disabled while a file is waiting or following, and work in every other state. A file running on for a set time has Keep Playing there, words at the title's right beside its state, which sends `play`; a long file name gives way to them.
-- **Settings ▸ Timecode**, after Audio outputs: the input (None, LTC with a device and a channel, or MTC with a MIDI source); the signal as it is now, with its rate and, for LTC, its level; the offset; the first song's hour; and macOS's permission, with Ask Again and a button to its page in System Settings. The rows keep their places: with MTC there is no level, and Microphone says "Not needed for MTC"; with None all but the first song's hour are disabled. Changing the input while a file follows asks first.
+- **Settings ▸ Timecode**, after Audio outputs: the input (None, LTC with a device and a channel, or MTC with a MIDI source); the signal as it is now, with its rate and, for LTC, its level; the offset; the first song's hour; and macOS's permission, with Ask Again and a button to its page in System Settings. The rows keep their places: with MTC there is no level, and Microphone says "Not needed for MTC"; with None all but the first song's hour are disabled. Changing the input while a file follows asks first. Until Area 34 is built, LTC is disabled, saying "LTC comes in a later version", None shows the MIDI source's row, and the row for macOS's permission isn't there; an input of LTC that a command or a file has set says the same words under it, and counts as one whose device isn't there.
 - **The command browser** (Spec 11 §4) gets the switch, the write's two clauses and the edits, each with its form.
 
 ## 8. When something fails
@@ -224,18 +234,20 @@ Drawn as mockups at Area 30's look stop and approved there (2026-12-24, `docs/mo
 | The disk is slow when a file must move | The file plays on until the new spot is ready, and the lead grows (§5) |
 | A start is typed in a rate that isn't the one read | The label counts as typed; the readout turns amber |
 
-**The orange dot.** While any app listens to an audio input, macOS shows an orange dot, on other screens as well as the main one. Apple's page gives a setting, allowed once from macOS Recovery, that hides it "on a secondary external display while you're viewing an app in full screen", never on the main display ([Apple, 118449](https://support.apple.com/en-us/118449)). It says nothing about windows such as the engine's, which cover a screen without being in macOS's full screen. So a Mac that reads LTC and feeds a projector or a wall by HDMI or DisplayPort may show the room a dot. SDI outputs aren't macOS screens, so nothing of macOS's is drawn on them, and a Mac that reads MTC listens to no audio input; Area 30 confirms both. Area 30's first stage looks, with the setting off and on. If the dot can't be hidden over the engine's windows, that stage stops and says so.
+**The orange dot.** While any app listens to an audio input, macOS shows an orange dot, on other screens as well as the main one. Apple's page gives a setting, allowed once from macOS Recovery, that hides it "on a secondary external display while you're viewing an app in full screen", never on the main display ([Apple, 118449](https://support.apple.com/en-us/118449)). It says nothing about windows such as the engine's, which cover a screen without being in macOS's full screen. So a Mac that reads LTC and feeds a projector or a wall by HDMI or DisplayPort may show the room a dot. On 2026-12-23, with the setting off, it showed at the top right of both Adam's screens, over the engine's windows. SDI outputs aren't macOS screens, so nothing of macOS's is drawn on them, and a Mac that reads MTC listens to no audio input. Area 34 starts by looking with the setting on, which needs a restart into Recovery, and on an SDI output. If the dot can't be hidden over the engine's windows, it stops and says so.
 
-## 9. What Area 30 builds
+## 9. What Areas 30 and 34 build
 
-In four stages, stopping for review after the second and the third:
+Area 30, in four stages, stopping for review after the second and the third:
 
-1. **LTC in.** The reader, its copy and its restarts; the seam with a scripted source; the topic, the switch, the settings edits. First, on Adam's word: the reader asking before it opens the input, a sound output on the same device meanwhile, and the orange dot on both screens.
+1. **The ground.** Labels, rates and distances; the seam with a scripted source; the rule for what counts; the topic, the switch, the settings edits. First, on Adam's word: the reader asking before it opens the input, a sound output on the same device meanwhile, and the orange dot on both screens.
 2. **Files that follow**, in `core/` and the engine: the fields, the start, §5.
 3. **The app**, from approved mockups.
 4. **MTC.**
 
-New on `main`: the `Timecode Reader` target, with the LTC decoder as plain Swift that imports no Apple framework, so its tests run anywhere; a step that puts the reader in the bundle, signed as the engine is; the `TimecodeSource` seam. No dependency is added.
+**Area 34, LTC in:** the orange dot first (§8), then the LTC decoder, the reader, its copy and its restarts (§3), the `timecode` request (§6), what answers `askTimecode` (Spec 10 §3), and Settings' LTC and permission rows, already drawn and built, switched on.
+
+New on `main` with Area 30: the `TimecodeSource` seam and the engine's use of CoreMIDI. With Area 34: the `Timecode Reader` target, with the LTC decoder as plain Swift that imports no Apple framework, so its tests run anywhere, and a step that puts the reader in the bundle, signed as the engine is. No dependency is added.
 
 It builds on `EndAction` and `MediaDefaults` for a setting a cue can override, `ControlLoop`'s own groups for something landing on an exact frame, its seek for a second reader beside the one playing, and `HALOutputDevice` as the model for the input.
 
