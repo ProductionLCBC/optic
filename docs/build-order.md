@@ -53,7 +53,7 @@ Adam asked for timecode next on 2026-12-22, and accepted Spec 12 on 2026-12-23. 
 
 | # | Area | Spec | Status |
 | --- | --- | --- | --- |
-| 30 | Timecode in, and files that follow it: LTC through a reader app of its own, following per file, song starts, the readout and Settings, then MTC | `specs/12-timecode.md` | not started |
+| 30 | Timecode in, and files that follow it: LTC through a reader app of its own, following per file, song starts, the readout and Settings, then MTC | `specs/12-timecode.md` | in progress |
 | 31 | The timecode timeline (edit mode): cues that fire at a time, times typed, grabbed or recorded, the internal clock | `specs/12-timecode.md` §12 | spec needed |
 | 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | spec needed |
 
