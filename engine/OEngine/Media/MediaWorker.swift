@@ -680,7 +680,8 @@ public final class MediaWorker: @unchecked Sendable {
         switch decision {
         case .known(let resolved): return done(.known(resolved))
         case .refused(let reason): return done(.refused(reason, nil))
-        case .copy(let into, let t, let b): (folder, tier, back) = (into, t, b)
+        case .copy(let into, let t, let b, _): (folder, tier, back) = (into, t, b)
+        case .takesPlace(let present, _): return done(.known(present))
         }
         // 3. The kind, for a new item: "found by opening the file".
         var metadata: MediaMetadata?

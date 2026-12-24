@@ -574,6 +574,11 @@ struct Runner {
             case .failure(let rejection):
                 outcome = .failure(rejection)
             }
+        } else if case .optimize(let id) = media, case .failure(let rejection) = MediaOptimizing.check(
+            id, library: context.library, machine: context.machine, isPresent: { !context.missing.contains($0) }) {
+            // Spec 13 §7 — "answered `ok` with a `job` once the item is a present video that was neither converted nor
+            // replaced already".
+            outcome = .failure(rejection)
         } else if let check = self.media {
             outcome = check(media, source)
         }

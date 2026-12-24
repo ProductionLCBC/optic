@@ -4,9 +4,13 @@ import Foundation
 
 /// Spec 8 §7 — "`outcome` is `imported`, `known` or `refused`, a refusal with
 /// its `reason` (`unsupported`, `changed`, `diskFull`, `notListed` or
-/// `readOnlyLibrary`)".
+/// `readOnlyLibrary`, and `convertFailed` and `canceled` with Spec 13)".
 public enum MediaImportRefusal: String, Codable, Equatable, Sendable {
     case unsupported, changed, diskFull, notListed, readOnlyLibrary
+    /// Spec 13 §5 — it couldn't be converted, and the engine can't play it as it is.
+    case convertFailed
+    /// Spec 13 §5 — `media cancel`: "Nothing comes in."
+    case canceled
 }
 
 /// Spec 8 §7 — a file's final outcome, with the id it resolved to.
@@ -43,9 +47,14 @@ public enum MediaImport {
         /// that item, with outcome `known`. A hash that a `replaced` map names
         /// resolves to its replacement".
         case known(String)
-        /// Copy it into `folder`'s import folder, its entry in `tier`: a new
-        /// entry, or the deleted or missing item it brings back.
-        case copy(into: MediaFolder, tier: MediaTier, bringsBack: String?)
+        /// Copy it, or what it is converted to, into `folder`'s import
+        /// folder, its entry in `tier`: a new entry, or the deleted or missing
+        /// item it brings back; and the converted item that has gone whose
+        /// place it takes (Spec 13 §5, step 1).
+        case copy(into: MediaFolder, tier: MediaTier, bringsBack: String?, takesPlaceOf: String? = nil)
+        /// Spec 13 §5, step 1 — nothing is copied: the item `id` is there, and
+        /// takes the place of the converted item made from it, which has gone.
+        case takesPlace(id: String, of: String)
         case refused(MediaImportRefusal)
     }
 
@@ -61,11 +70,25 @@ public enum MediaImport {
     /// 4. a new id is copied "into the media root; a library entry" on a
     ///    writable machine, "into `machine/media/`; a machine entry" on a
     ///    `readOnlyMasters` one.
-    public static func decide(id: String, libraryWritable: Bool, library: MediaIndex, machine: MediaLocalIndex,
+    ///
+    /// As corrected 2026-12-23 (Spec 13 §5, step 1): in 1, an id that leads to
+    /// a converted item that is deleted or missing comes in again, into the
+    /// index that holds that item, and takes its place; a library item's is
+    /// refused where the library isn't written, as in 2. With `original`,
+    /// "`media import "PATH" original` ... brings the file in as it is even
+    /// when a `replaced` map names its id": 1 is left out but for that.
+    public static func decide(id: String, original: Bool = false, libraryWritable: Bool, library: MediaIndex, machine: MediaLocalIndex,
                               presence: (String) -> MediaPresence) -> Decision {
         let chain = MediaResolver.chain(from: id, library: library, machine: machine)
         if chain.ids.count > 1, let resolved = MediaResolver.resolve(id, library: library, machine: machine) {
-            return .known(resolved.id)
+            if resolved.entry.optimized != nil, isGone(resolved.id, library: library, machine: machine, presence: presence) {
+                if resolved.tier == .library, !libraryWritable { return .refused(.readOnlyLibrary) }
+                let own = MediaResolver.entry(for: id, library: library, machine: machine)
+                if own != nil, !isGone(id, library: library, machine: machine, presence: presence) { return .takesPlace(id: id, of: resolved.id) }
+                return .copy(into: resolved.tier == .library ? .mediaRoot : .machineMedia, tier: resolved.tier, bringsBack: own?.entry.id,
+                             takesPlaceOf: resolved.id)
+            }
+            if !original { return .known(resolved.id) }
         }
         if let (entry, tier) = MediaResolver.entry(for: id, library: library, machine: machine) {
             let state = entry.isDeleted ? MediaPresence.deleted : presence(id)
@@ -122,9 +145,15 @@ public enum MediaImport {
         /// Spec 8 §3, step 5 — "extracts the poster (§5), writes the entry":
         /// the poster made for a new video, relative to the copy's folder.
         public var poster: String?
+        /// Spec 13 §5 — what was done to a converted file, and the original it was made from.
+        public var optimized: MediaOptimized?
+        /// Spec 13 §5, step 1 — the converted item that has gone whose place it takes.
+        public var takesPlaceOf: String?
 
         public init(location: MediaLocation, file: MediaFoundFile, metadata: MediaMetadata?, tier: MediaTier, bringsBack: String?,
-                    poster: String? = nil) {
+                    poster: String? = nil, optimized: MediaOptimized? = nil, takesPlaceOf: String? = nil) {
+            self.optimized = optimized
+            self.takesPlaceOf = takesPlaceOf
             self.location = location
             self.file = file
             self.metadata = metadata
@@ -140,10 +169,33 @@ public enum MediaImport {
     /// against the indexes as they are then: an id that an earlier change has
     /// indexed meanwhile resolves to that item, `known`, and its copy is a
     /// copy the walk reports.
+    ///
+    /// As corrected 2026-12-23 (Spec 13 §5) — a converted file's entry says
+    /// what was done, and "The original's id goes into the `replaced` map of
+    /// the index that takes the entry, pointing at the new one"; one that takes
+    /// the place of a converted item that went is mapped and set up as that one
+    /// was. When the original has become an item meanwhile, by an import that
+    /// asked for it as it is or a conversion that ended first, the outcome is
+    /// that item, `known`, and nothing changes: whoever moved the converted file
+    /// into place removes it, since no entry names it.
     public static func apply(_ copied: Copied, library: inout MediaIndex, machine: inout MediaLocalIndex, libraryWritable: Bool,
                              presence: (String) -> MediaPresence, now: String) -> (MediaImportOutcome, [MediaIndexChange]) {
         let id = copied.file.id
         if copied.tier == .library, !libraryWritable { return (.refused(.readOnlyLibrary, nil), []) }
+        if let from = copied.optimized?.from, let there = MediaResolver.resolve(from, library: library, machine: machine),
+           !isGone(there.id, library: library, machine: machine, presence: presence) { return (.known(there.id), []) }
+        /// The item made or brought back, in the place it takes.
+        func joined(_ change: MediaIndexChange) -> (MediaImportOutcome, [MediaIndexChange]) {
+            var changes = [change]
+            let from = copied.optimized?.from
+            if let gone = copied.takesPlaceOf, isGone(gone, library: library, machine: machine, presence: presence) {
+                changes += replaceGone(gone, by: id, from: from, at: copied.location, library: &library, machine: &machine)
+            } else if let from {
+                if copied.tier == .library { library.replaced[from] = id } else { machine.replaced[from] = id }
+            }
+            if let from { changes.append(.converted(from: from, to: id, tier: copied.tier)) }
+            return (.imported(id), changes)
+        }
         if let back = copied.bringsBack, back == id,
            let (entry, tier) = MediaResolver.entry(for: id, library: library, machine: machine), tier == copied.tier,
            entry.isDeleted || presence(id) != .ok {
@@ -159,7 +211,7 @@ public enum MediaImport {
             } else if tier == .machine, let i = machine.position(of: id) {
                 bringBack(&machine.entries[i])
             }
-            return (.imported(id), [.broughtBack(id: id, tier: tier, location: copied.location)])
+            return joined(.broughtBack(id: id, tier: tier, location: copied.location))
         }
         if MediaResolver.entry(for: id, library: library, machine: machine) != nil {
             return (.known(MediaResolver.resolve(id, library: library, machine: machine)?.id ?? id), [])
@@ -167,8 +219,9 @@ public enum MediaImport {
         guard let metadata = copied.metadata else { return (.refused(.unsupported, nil), []) }
         var entry = MediaWalk.entry(id: id, location: copied.location, file: copied.file, metadata: metadata, addedAt: now)
         if entry.kind == .video { entry.poster = copied.poster }
+        entry.optimized = copied.optimized
         if copied.tier == .library { library.add(entry) } else { machine.add(entry) }
-        return (.imported(id), [.added(id: id, tier: copied.tier, location: copied.location)])
+        return joined(.added(id: id, tier: copied.tier, location: copied.location))
     }
 
     /// Spec 8 §3, the table's rows "Already in the media root" and "Already

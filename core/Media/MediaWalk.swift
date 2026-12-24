@@ -134,6 +134,9 @@ public enum MediaIndexChange: Equatable, Hashable, Sendable {
     /// names the frame extracted at its in-point, or is null "when extraction
     /// fails, which is reported".
     case poster(id: String, tier: MediaTier, path: String?)
+    /// Spec 13 §5 — "The original's id goes into the `replaced` map of the
+    /// index that takes the entry, pointing at the new one."
+    case converted(from: String, to: String, tier: MediaTier)
 
     /// The id of the entry the change made or changed.
     public var id: String {
@@ -143,6 +146,8 @@ public enum MediaIndexChange: Equatable, Hashable, Sendable {
             return id
         case .landed(let old, _, _, _):
             return old
+        case .converted(_, let to, _):
+            return to
         }
     }
 
@@ -171,6 +176,7 @@ public enum MediaIndexChange: Equatable, Hashable, Sendable {
         case .broughtBack(let id, _, _): return [media(id, ["path", "folder", "deletedAt"])]
         case .metadata(let id, _): return [media(id)]
         case .poster(let id, _, _): return [media(id, ["poster"])]
+        case .converted(let from, let to, _): return [media(from, ["replaced"]), media(to)]
         }
     }
 
@@ -188,6 +194,7 @@ public enum MediaIndexChange: Equatable, Hashable, Sendable {
         case .metadata(let id, let tier): return "media: read the metadata of \(id) (\(tier.rawValue))"
         case .pruned(let id, let tier): return "media: pruned replaced \(id) from the \(tier.rawValue) index"
         case .poster(let id, let tier, let path?): return "media: the poster of \(id) (\(tier.rawValue)) is \(path)"
+        case .converted(let from, let to, let tier): return "media: \(to) (\(tier.rawValue)) was converted from \(from), which now leads to it"
         case .poster(let id, let tier, nil): return "media: no poster for \(id) (\(tier.rawValue)): its frame couldn't be extracted"
         }
     }
@@ -214,6 +221,7 @@ public enum MediaIndexChange: Equatable, Hashable, Sendable {
         case .metadata(let id, let tier): return fields("metadata", id, tier)
         case .pruned(let id, let tier): return fields("pruned", id, tier)
         case .poster(let id, let tier, let path): return fields("poster", id, tier, ["made": .bool(path != nil)])
+        case .converted(let from, let to, let tier): return fields("converted", to, tier, ["from": .string(from)])
         }
     }
 }
