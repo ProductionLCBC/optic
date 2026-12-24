@@ -16,14 +16,17 @@ public enum DemuxError: Error {
 /// stalled that is forever. The asset is loaded asynchronously and waited on
 /// with a bound before any property is read.
 public enum AssetLoading {
-    /// `precise` asks for times worked out from every sample, which a stream with no table of them needs (Spec 13 §5).
-    public static func loaded(_ url: URL, timeout seconds: Double = 20, precise: Bool = false) throws -> AVURLAsset {
+    /// `precise` asks for times worked out from every sample, which a stream with no table of them needs (Spec 13 §5): the
+    /// whole of it is read, so `each` is called four times a second meanwhile, and may throw to give up.
+    public static func loaded(_ url: URL, timeout seconds: Double = 20, precise: Bool = false, each: () throws -> Void = {}) throws -> AVURLAsset {
         let asset = AVURLAsset(url: url, options: precise ? [AVURLAssetPreferPreciseDurationAndTimingKey: true] : nil)
         let keys = ["tracks", "duration"]
         let done = DispatchSemaphore(value: 0)
         asset.loadValuesAsynchronously(forKeys: keys) { done.signal() }
-        guard done.wait(timeout: .now() + seconds) == .success else {
-            throw DemuxError.cannotStart("\(url.lastPathComponent) did not load within \(Int(seconds)) s")
+        let end = Date().addingTimeInterval(seconds)
+        while done.wait(timeout: .now() + min(0.25, max(0, end.timeIntervalSinceNow))) != .success {
+            guard Date() < end else { throw DemuxError.cannotStart("\(url.lastPathComponent) did not load within \(Int(seconds)) s") }
+            try each()
         }
         for key in keys {
             var error: NSError?

@@ -83,8 +83,7 @@ final class FrameConverter {
             colorPipeline = try Self.pipeline(library, video.hasAlpha ? "convertColorAlpha" : "convertColor", constants)
         }
         if video.turn != 0 || video.mirrored { turner = try Self.rotation(turn: video.turn, mirrored: video.mirrored) }
-        let (width, height) = video.unturnedTarget
-        if width != video.width || height != video.height || readFormat != writeFormat { scaler = try Self.scaling() }
+        if readFormat != writeFormat { scaler = try Self.scaling() }
     }
 
     // MARK: - What the color pass has to do
@@ -155,8 +154,10 @@ final class FrameConverter {
             CVBufferPropagateAttachments(picture, out)
             picture = out
         }
+        let (width, height) = video.unturnedTarget
+        // A file may change its picture's size partway: each frame is made the size of the new one.
+        if scaler == nil, CVPixelBufferGetWidth(picture) != width || CVPixelBufferGetHeight(picture) != height { scaler = try Self.scaling() }
         if let scaler {
-            let (width, height) = video.unturnedTarget
             let out = try buffer(writeFormat, width, height)
             let status = VTPixelTransferSessionTransferImage(scaler, from: picture, to: out)
             guard status == noErr else { throw ConvertError.picture("scaling, \(status)") }

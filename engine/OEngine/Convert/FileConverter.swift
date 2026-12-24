@@ -92,6 +92,9 @@ public final class FileConverter: @unchecked Sendable {
         }
     }
 
+    /// How long a file may take to be read through for its times: a tape's length of MPEG-2 has no table of them.
+    static let loading = 600.0
+
     /// What was written, for the check to find in the file.
     struct Made {
         /// Each frame's time, as the original shows it.
@@ -105,7 +108,10 @@ public final class FileConverter: @unchecked Sendable {
     }
 
     private func convert() throws -> Made {
-        let asset = try AssetLoading.loaded(source, precise: true)
+        let asset = try AssetLoading.loaded(source, timeout: Self.loading, precise: true) {
+            try gate.pass()
+            progress(0)
+        }
         guard let track = asset.tracks(withMediaType: .video).first(where: \.isDecodable) ?? asset.tracks(withMediaType: .video).first,
               let first = track.formatDescriptions.first else { throw ConvertError.noPicture }
         // Every description of a video track is a format description; the array only isn't typed as one.

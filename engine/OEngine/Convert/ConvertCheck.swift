@@ -19,7 +19,7 @@ enum ConvertCheck {
         let asset = try AssetLoading.loaded(converted, precise: true)
         guard let track = asset.tracks(withMediaType: .video).first else { throw ConvertError.check("it has no picture") }
 
-        let wanted = try shownTimes(of: AssetLoading.loaded(original, precise: true), each: each)
+        let wanted = try shownTimes(of: AssetLoading.loaded(original, timeout: FileConverter.loading, precise: true, each: each), each: each)
         guard wanted.count == made.times.count else {
             throw ConvertError.check("\(made.times.count) frames were read of the \(wanted.count) the original shows")
         }

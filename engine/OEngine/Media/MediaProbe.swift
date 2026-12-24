@@ -58,8 +58,7 @@ public struct AVMediaProbe: MediaProbe {
         case .image: return image(url)
         case .container: return media(url)
         case .other:
-            // Spec 13 §2, `codec` — a container Spec 8 doesn't take. macOS says whether it can read a video from it; its
-            // times are worked out from the whole file, which takes longer than a table of them does.
+            // Spec 13 §2, `codec` — a container Spec 8 doesn't take: macOS says whether it can read a video from it.
             let name = Self.unknownName(url)
             guard let read = media(url, streamNamed: name) else { return .unsupported(name) }
             return read
@@ -145,7 +144,7 @@ public struct AVMediaProbe: MediaProbe {
 
     /// AVFoundation's loads are asynchronous; the worker waits on them with a
     /// bound (Spec 4 §12), and a file that doesn't answer in time doesn't open yet.
-    /// `stream` names a container Spec 8 doesn't take, which is given longer.
+    /// `stream` names a container Spec 8 doesn't take.
     func media(_ url: URL, streamNamed stream: String? = nil) -> MediaRead? {
         let found = Found()
         let done = DispatchSemaphore(value: 0)
@@ -153,12 +152,12 @@ public struct AVMediaProbe: MediaProbe {
             found.read = await Self.load(url, streamNamed: stream)
             done.signal()
         }
-        guard done.wait(timeout: .now() + (stream == nil ? timeout : timeout * 6)) == .success else { return nil }
+        guard done.wait(timeout: .now() + timeout) == .success else { return nil }
         return found.read
     }
 
     static func load(_ url: URL, streamNamed stream: String? = nil) async -> MediaRead? {
-        let asset = AVURLAsset(url: url, options: stream == nil ? nil : [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let asset = AVURLAsset(url: url)
         guard let tracks = try? await asset.load(.tracks), let duration = try? await asset.load(.duration) else { return nil }
         let video = tracks.filter { $0.mediaType == .video }
         let audio = tracks.filter { $0.mediaType == .audio }
@@ -172,7 +171,9 @@ public struct AVMediaProbe: MediaProbe {
             // Spec 13 §2, `codec` — refused by Spec 8 §3 for its codec or its container.
             let refused = videoCodecs.contains(fourCC) ? stream : "\(fourCC.trimmingCharacters(in: .whitespaces)) video"
             if let refused, (try? await track.load(.isDecodable)) != true { return .unsupported(refused) }
-            read.facts = await facts(of: track, description, sound: audio.first, in: asset)
+            // Where its sound ends is kept with a file the library has, which one v1 can't play never is; and finding it in a
+            // stream with no table of its samples means reading it through.
+            read.facts = await facts(of: track, description, sound: refused == nil ? audio.first : nil, in: asset)
             return refused.map { .convertible(read, format: $0) } ?? .media(read)
         }
         // Spec 13 §2 — audio is never converted, so its containers are Spec 8's alone.
