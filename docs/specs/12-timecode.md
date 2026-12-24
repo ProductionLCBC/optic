@@ -189,7 +189,7 @@ onstop freeze | onstop runon DURATION | onstop play
 
 `tc`, the readout and `/o/timecode/position` give the label as read; the offset moves files only. `state` is `noInput`, `absent` (the device isn't there), `notAllowed`, `silent` (nothing that reads as timecode since the input opened), `stopped` or `running`. A stopped one keeps its last `tc`.
 
-**The `channels` event** of a file that follows gains `timecode`: `state` (`waiting`, `following`, `ended`, `runningOn`, `frozen`, `letGo` or `off`), `startTc`, and `leftMs` while it runs on for a set time.
+**The `channels` event** of a file that follows gains `timecode`: `state` (`waiting`, `following`, `ended`, `runningOn`, `frozen`, `letGo` or `off`), `startTc`, with the `rate` and `drop` it was typed at when it holds them, so the readout can say they aren't the ones coming in (§7), and `leftMs` while it runs on for a set time.
 
 **The `timecode` request** carries the reader's readings, on the local socket only: `tc`, `rate`, `drop`, `hostNs`, `levelDb` and `access`. It carries readings, not a command, and is answered only when refused: `localOnly` on the LAN, and `badValue` from any connection but the reader's, which the engine knows by its process id.
 
