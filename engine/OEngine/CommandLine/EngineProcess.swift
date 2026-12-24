@@ -141,6 +141,14 @@ public final class EngineProcess: @unchecked Sendable {
     private var posters: ImagePosterProvider?
     private let startedAt = MonotonicClock.now()
 
+    /// Spec 8 §3 — the app's "staging folder, `~/Library/Application Support/Project O/Staging/`", which the engine
+    /// "empties ... at launch". The app copies into `FileStager.standardFolder`; a test holds the two to one folder,
+    /// since a file staged anywhere else would never be cleaned up.
+    public static var stagingFolder: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("Project O/Staging", isDirectory: true)
+    }
+
     @MainActor
     public init(roots: LoadedRoots, options: Options = Options(), log: EngineLog = EngineLog(category: "process")) throws {
         self.roots = roots
@@ -253,10 +261,8 @@ public final class EngineProcess: @unchecked Sendable {
         }
         let control = engine.control
         // Spec 8 §2 — the media worker; Spec 8 §3 — the app's staging folder, which the engine empties at launch.
-        let staging = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("Project O/Staging", isDirectory: true)
         let render = engine.render
-        let worker = MediaWorker(folders: roots.media, machineRoot: roots.machineRoot, staging: staging,
+        let worker = MediaWorker(folders: roots.media, machineRoot: roots.machineRoot, staging: Self.stagingFolder,
                                  seams: .live(blocked: { render.isSkippingAux }, converter: ConvertProcess(log: log)), log: log)
         mediaWorker = worker
         control.attachMedia(worker)

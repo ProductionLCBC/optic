@@ -72,6 +72,16 @@ final class LanListenerTests: XCTestCase {
         XCTAssertEqual(store.writes, 0, "the token that was there is the token")
     }
 
+    /// Spec 10 §2 — "The app's Info.plist describes its local network use (`NSLocalNetworkUsageDescription`, and
+    /// `NSBonjourServices` with `_projecto._tcp`)". macOS counts the engine's registration as the app's, so a type the
+    /// app doesn't declare can leave the listener retrying for good, with nothing to say why.
+    func test_theAppDeclaresTheTypeTheEngineAdvertises() throws {
+        let data = try Data(contentsOf: EngineFixtures.repoRoot.appendingPathComponent("app/Info.plist"))
+        let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        XCTAssertEqual(plist["NSBonjourServices"] as? [String], [LanListener.serviceType])
+        XCTAssertEqual((plist["NSLocalNetworkUsageDescription"] as? String)?.isEmpty, false, "and says what it is for")
+    }
+
     func test_theFirstLaunchMakesTheTokenAndAClientSignsInWithIt() throws {
         try make()
         listener.start()

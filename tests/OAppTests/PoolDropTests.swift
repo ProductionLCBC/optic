@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 import OCore
+import class OEngine.EngineProcess
 @testable import OApp
 
 /// Spec 10 §6, "Drops on the grid" and the pool's tile menu, §7, "Drops",
@@ -443,5 +444,6 @@ final class FileStagerTests: XCTestCase {
     func test_theStagingFolderIsTheOneTheEngineEmpties() throws {
         let standard = try XCTUnwrap(FileStager.standardFolder)
         XCTAssertTrue(standard.path.hasSuffix("/Library/Application Support/Project O/Staging"), standard.path)
+        XCTAssertEqual(standard.path, EngineProcess.stagingFolder?.path, "each names the folder on its own side of the socket")
     }
 }
