@@ -136,14 +136,19 @@ public struct VideoDescription: @unchecked Sendable {
     // MARK: - This Mac (Spec 13 §2)
 
     /// Spec 13 §2, `decoder` — whether this Mac has a hardware decoder for the
-    /// file: a session is asked for with nothing else allowed, and let go.
-    public func hasHardwareDecoder() -> Bool {
+    /// file: a session is asked for with nothing else allowed, and let go. Nil
+    /// when macOS can't say now: one that is in use elsewhere is still there.
+    public func hasHardwareDecoder() -> Bool? {
         var session: VTDecompressionSession?
         let status = VTDecompressionSessionCreate(allocator: nil, formatDescription: format,
                                                   decoderSpecification: [kVTVideoDecoderSpecification_RequireHardwareAcceleratedVideoDecoder: true] as CFDictionary,
                                                   imageBufferAttributes: nil, outputCallback: nil, decompressionSessionOut: &session)
         if let session { VTDecompressionSessionInvalidate(session) }
-        return status == noErr
+        switch status {
+        case noErr: return true
+        case kVTVideoDecoderNotAvailableNowErr, kVTVideoDecoderMalfunctionErr, kVTAllocationFailedErr: return nil
+        default: return false
+        }
     }
 
     // MARK: - The picture it makes (Spec 13 §4)

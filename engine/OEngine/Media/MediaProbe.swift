@@ -30,6 +30,13 @@ public protocol MediaProbe: Sendable {
 ///
 /// "Anything else is refused with `unsupported`, so a `.mov` holding a codec
 /// v1 can't play never reaches a cue."
+///
+/// As corrected 2026-12-23 (Spec 13 §2) — "a video Spec 8 §3 refuses that this
+/// Mac can read: AV1, Motion JPEG, DV, MPEG-2, or a container such as `.avi`"
+/// is read as one a conversion can bring in; and "When the engine opens a
+/// file to find its kind (Spec 8 §3), it also reads its color, turn, size, bit
+/// rate and where its sound and picture end, and asks this Mac whether it has a
+/// hardware decoder for it", as the video's `facts`.
 public struct AVMediaProbe: MediaProbe {
     /// Spec 4 §12 — "a media open that never answers is a failure, not a wait".
     public var timeout: Double
@@ -50,6 +57,12 @@ public struct AVMediaProbe: MediaProbe {
         switch Self.signature(head) {
         case .image: return image(url)
         case .container: return media(url)
+        case .other:
+            // Spec 13 §2, `codec` — a container Spec 8 doesn't take. macOS says whether it can read a video from it; its
+            // times are worked out from the whole file, which takes longer than a table of them does.
+            let name = Self.unknownName(url)
+            guard let read = media(url, streamNamed: name) else { return .unsupported(name) }
+            return read
         case .unknown(let name): return .unsupported(name ?? Self.unknownName(url))
         }
     }
@@ -59,6 +72,8 @@ public struct AVMediaProbe: MediaProbe {
     enum Signature: Equatable {
         case image
         case container
+        /// Something else that macOS may read a video from.
+        case other
         case unknown(String?)
     }
 
@@ -89,8 +104,8 @@ public struct AVMediaProbe: MediaProbe {
         if at(0, "ID3") || (b.count >= 2 && b[0] == 0xFF && (b[1] & 0xE0) == 0xE0) { return .container }
         if at(0, "%PDF") { return .unknown("a PDF document") }
         if starts([0x50, 0x4B, 0x03, 0x04]) { return .unknown("a zip archive") }
-        if at(0, "RIFF") { return .unknown("a RIFF file that isn't WAVE audio") }
-        return .unknown(nil)
+        if at(0, "RIFF") && !at(8, "AVI ") { return .unknown("a RIFF file that isn't WAVE audio") }
+        return .other
     }
 
     static func unknownName(_ url: URL) -> String {
@@ -130,32 +145,38 @@ public struct AVMediaProbe: MediaProbe {
 
     /// AVFoundation's loads are asynchronous; the worker waits on them with a
     /// bound (Spec 4 §12), and a file that doesn't answer in time doesn't open yet.
-    func media(_ url: URL) -> MediaRead? {
+    /// `stream` names a container Spec 8 doesn't take, which is given longer.
+    func media(_ url: URL, streamNamed stream: String? = nil) -> MediaRead? {
         let found = Found()
         let done = DispatchSemaphore(value: 0)
         Task.detached {
-            found.read = await Self.load(url)
+            found.read = await Self.load(url, streamNamed: stream)
             done.signal()
         }
-        guard done.wait(timeout: .now() + timeout) == .success else { return nil }
+        guard done.wait(timeout: .now() + (stream == nil ? timeout : timeout * 6)) == .success else { return nil }
         return found.read
     }
 
-    static func load(_ url: URL) async -> MediaRead? {
-        let asset = AVURLAsset(url: url)
+    static func load(_ url: URL, streamNamed stream: String? = nil) async -> MediaRead? {
+        let asset = AVURLAsset(url: url, options: stream == nil ? nil : [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         guard let tracks = try? await asset.load(.tracks), let duration = try? await asset.load(.duration) else { return nil }
         let video = tracks.filter { $0.mediaType == .video }
         let audio = tracks.filter { $0.mediaType == .audio }
-        let durationMs = duration.isNumeric ? Int((duration.seconds * 1000).rounded()) : nil
+        let durationMs = milliseconds(duration)
         if let track = video.first {
             guard let (size, fps, descriptions) = try? await track.load(.naturalSize, .nominalFrameRate, .formatDescriptions),
                   let description = descriptions.first else { return nil }
             let fourCC = fourCC(CMFormatDescriptionGetMediaSubType(description))
-            guard videoCodecs.contains(fourCC) else { return .unsupported("\(fourCC.trimmingCharacters(in: .whitespaces)) video") }
-            return .media(MediaMetadata(kind: .video, durationMs: durationMs, fps: rate(fps),
-                                        width: Int(size.width.rounded()), height: Int(size.height.rounded()),
-                                        hasAudio: !audio.isEmpty, hasAlpha: hasAlpha(description, codec: fourCC), codec: fourCC))
+            var read = MediaMetadata(kind: .video, durationMs: durationMs, fps: rate(fps), width: side(size.width), height: side(size.height),
+                                     hasAudio: !audio.isEmpty, hasAlpha: hasAlpha(description, codec: fourCC), codec: fourCC)
+            // Spec 13 §2, `codec` — refused by Spec 8 §3 for its codec or its container.
+            let refused = videoCodecs.contains(fourCC) ? stream : "\(fourCC.trimmingCharacters(in: .whitespaces)) video"
+            if let refused, (try? await track.load(.isDecodable)) != true { return .unsupported(refused) }
+            read.facts = await facts(of: track, description, sound: audio.first, in: asset)
+            return refused.map { .convertible(read, format: $0) } ?? .media(read)
         }
+        // Spec 13 §2 — audio is never converted, so its containers are Spec 8's alone.
+        if let stream { return .unsupported(stream) }
         if let track = audio.first {
             guard let descriptions = try? await track.load(.formatDescriptions), let description = descriptions.first else { return nil }
             let fourCC = fourCC(CMFormatDescriptionGetMediaSubType(description))
@@ -163,6 +184,30 @@ public struct AVMediaProbe: MediaProbe {
             return .media(MediaMetadata(kind: .audio, durationMs: durationMs, hasAudio: true, codec: fourCC))
         }
         return .unsupported("a movie with no video or audio")
+    }
+
+    // MARK: - What Spec 13's check reads
+
+    /// Spec 13 §5 — "the color, the turn, the fields, the shape of the
+    /// pixels, the picture's bit rate, where the sound and the picture end, and
+    /// whether this Mac has a hardware decoder for it".
+    static func facts(of track: AVAssetTrack, _ description: CMFormatDescription, sound: AVAssetTrack?, in asset: AVAsset) async -> MediaFacts? {
+        guard let (transform, bitRate, range) = try? await track.load(.preferredTransform, .estimatedDataRate, .timeRange) else { return nil }
+        var soundEnd: Int?
+        if let sound, let heard = try? await sound.load(.timeRange) { soundEnd = SoundEnd.ms(of: sound, listed: heard, in: asset) }
+        return VideoDescription(format: description, transform: transform, bitRate: Double(bitRate))
+            .facts(soundEndMs: soundEnd, pictureEndMs: milliseconds(range.end))
+    }
+
+    /// A time from a file in whole milliseconds; nil for one it doesn't give, or that a damaged file gives and no file could have.
+    static func milliseconds(_ time: CMTime) -> Int? {
+        guard time.isNumeric, abs(time.seconds) < 1e9 else { return nil }
+        return Int((time.seconds * 1000).rounded())
+    }
+
+    /// One side of a picture, as a file gives it.
+    static func side(_ length: CGFloat) -> Int? {
+        length.isFinite && length >= 0 && length < 1e6 ? Int(length.rounded()) : nil
     }
 
     static func fourCC(_ code: FourCharCode) -> String {
@@ -181,7 +226,7 @@ public struct AVMediaProbe: MediaProbe {
 
     /// Spec 1 §5 — "frame rates are `{num, den}` (so 59.94 is `{60000, 1001}`)".
     static func rate(_ fps: Float) -> FrameRate? {
-        guard fps > 0 else { return nil }
+        guard fps > 0, fps < 1e6 else { return nil }
         let value = Double(fps)
         for base in [24.0, 30.0, 60.0, 120.0] where abs(value - base * 1000 / 1001) < 0.005 {
             return FrameRate(num: Int(base * 1000), den: 1001)

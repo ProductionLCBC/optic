@@ -62,6 +62,10 @@ final class ConvertTests: XCTestCase {
             XCTAssertEqual(read.bits, 10, line: line)
             XCTAssertLessThanOrEqual(read.keyframeGap, 0.56, "a keyframe every half second", line: line)
         }
+        // Spec 13 §2 — the copy has no reason to be converted again.
+        let found = try XCTUnwrap(AVMediaProbe().read(copy)?.metadata, line: line)
+        XCTAssertEqual(try XCTUnwrap(found.facts, line: line).reasons(for: found, size: 1000), [], line: line)
+        XCTAssertEqual([found.width, found.height], [size.0, size.1], line: line)
         guard !clip.interlaced, let middle = read.frames.dropFirst(read.frames.count / 2).first else { return read }
         for (i, patch) in ConvertClip.patches.enumerated() {
             let want = i == 0 ? SIMD3<Float>(repeating: white) : Self.meant(patch.light), off = abs(middle.patches[i] - want).max()
