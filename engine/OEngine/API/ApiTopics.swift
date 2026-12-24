@@ -41,7 +41,7 @@ enum ApiEvents {
         let content = channel?.content ?? .empty
         var fields: [String: JSONValue] = [
             "channel": .number(Double(number)),
-            "state": .string(OSCFeedbackDeriver.feedbackState(of: content).rawValue),
+            "state": .string(OSCFeedbackDeriver.feedbackState(of: content, held: snapshot.timings[number]?.follow?.isHeld ?? false).rawValue),
             "lock": .bool(channel?.lock ?? false),
             "content": self.content(content, timing: snapshot.timings[number], in: snapshot),
             "provenance": channel.flatMap { try? JSONCoding.encode($0.provenance) } ?? .null,
@@ -86,6 +86,17 @@ enum ApiEvents {
             fields["endStartMs"] = timing?.endStartMs.map { .number(Double($0)) } ?? .null
             // Spec 10 §3 as corrected 2026-11-30 — "`soundFailed` while its sound couldn't be read (Spec 4 §12)".
             if timing?.soundFailed == true { fields["soundFailed"] = .bool(true) }
+            // Spec 12 §6 — "The `channels` event of a file that follows gains `timecode`: `state` ..., `startTc`, with the
+            // `rate` and `drop` it was typed at when it holds them ..., and `leftMs` while it runs on for a set time".
+            if let setting = media.timecode, let follow = timing?.follow {
+                var timecode: [String: JSONValue] = ["state": .string(follow.state), "startTc": .string(setting.start.tc)]
+                if let rate = setting.start.rate {
+                    timecode["rate"] = .object(["num": .number(Double(rate.num)), "den": .number(Double(rate.den))])
+                    timecode["drop"] = .bool(setting.start.drop)
+                }
+                if let left = follow.leftMs { timecode["leftMs"] = .number(Double(left)) }
+                fields["timecode"] = .object(timecode)
+            }
             return .object(fields)
         case .slide(let slide):
             return .object(["kind": .string("slide"), "ref": .string(slide.ref), "label": label, "hasPicture": .bool(true), "hasAudio": .bool(false)])
@@ -220,6 +231,10 @@ final class ApiTopics {
         /// Spec 10 §3 as corrected 2026-12-08 — where the clear starts moves with the channel's transitions and an edit
         /// to one's length, not only with the channel's state.
         var endStartMs: Int?
+        /// Spec 12 §6 — its state as timecode has it, and whether it runs on for a set time; the time left goes out with
+        /// the position, once a second.
+        var follow: String?
+        var runsOnLimited = false
     }
 
     private var primed = false
@@ -283,7 +298,7 @@ final class ApiTopics {
             let key = ChannelKey(state: state, label: OSCFeedbackDeriver.label(of: content, library: snapshot.library, machine: snapshot.machine),
                                  picture: entry.map { $0.kind == .video || $0.kind == .image } ?? false, sound: entry?.hasAudio ?? false,
                                  durationMs: timing?.durationMs, playing: timing?.playing ?? false, soundFailed: timing?.soundFailed ?? false,
-                                 endStartMs: timing?.endStartMs)
+                                 endStartMs: timing?.endStartMs, follow: timing?.follow?.state, runsOnLimited: timing?.follow?.leftMs != nil)
             // "once a second while timed media plays": when the whole second its position is in changes.
             let second = timing.flatMap { $0.playing ? $0.positionMs / 1000 : nil }
             let said = once[number] ?? ApiEvents.ChannelOnce()

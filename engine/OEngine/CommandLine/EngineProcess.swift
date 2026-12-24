@@ -575,7 +575,8 @@ public final class EngineProcess: @unchecked Sendable {
         case ("stack", "blackout"):
             return state.stacks[number].map { OSCFeedback.stackBlackout(number, on: $0.blackout) }
         case ("channel", "state"):
-            return state.channels[number].map { OSCFeedback.channelState(number, OSCFeedbackDeriver.feedbackState(of: $0.content)) }
+            let held = engine.control.publishedHeld.contains(number)
+            return state.channels[number].map { OSCFeedback.channelState(number, OSCFeedbackDeriver.feedbackState(of: $0.content, held: held)) }
         case ("channel", "content"):
             let roots = engine.control.publishedRoots
             return state.channels[number].map {

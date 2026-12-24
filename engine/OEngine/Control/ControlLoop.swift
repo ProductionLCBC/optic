@@ -321,7 +321,18 @@ public final class ControlLoop: @unchecked Sendable {
     private var pendingReplacement: [Effect] = []
     /// Spec 9 §4 as corrected 2026-12-08 (G-170) — while a restore makes its
     /// runtimes, the playhead each channel's media picks up at; empty otherwise.
-    private var restoreStarts: [Int: Int] = [:]
+    var restoreStarts: [Int: Int] = [:]
+    /// Spec 9 §4 as corrected 2026-12-23 — the same for the state each file that follows timecode comes back in.
+    var restoreTimecode: [Int: KeptTimecode] = [:]
+    var isRestoring = false
+    /// Spec 12 §5 — the channels Play was pressed on in this build: it takes a file back, and lets one that waits play.
+    var playPressed: Set<Int> = []
+    /// Spec 12 §5 — what a run set on a channel before the write in it that has to wait for timecode: it waits too.
+    var earlyAttributes: [Int: [Effect]] = [:]
+    var lateWrites: Set<Int> = []
+    /// Spec 12 §6 — `/o/channel/N/state` for the channels timecode held or let play in this build, and those it holds.
+    public internal(set) var lastFollowFeedback: [OSCMessage] = []
+    var followHeld: Set<Int> = []
     /// Spec 5 §8 — "One linear stack per run": the applied edit groups of
     /// this run and the undone ones, which the runner changes as groups run.
     public internal(set) var history = UndoHistory()
@@ -419,6 +430,14 @@ public final class ControlLoop: @unchecked Sendable {
     private var timersSnapshot: [Int: TimerReading] = [:]
     private var remainingSnapshot: [Int: Int] = [:]
     private var timecodeSnapshot = TimecodeStatus()
+    private var heldSnapshot: Set<Int> = []
+
+    /// Spec 12 §6 — the channels whose file timecode held as the last build left them, for `/o/query`.
+    public var publishedHeld: Set<Int> {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return heldSnapshot
+    }
 
     /// Spec 12 §6 — timecode as the last build left it, for `/o/query` and other threads.
     public var publishedTimecode: TimecodeStatus {
@@ -580,6 +599,7 @@ public final class ControlLoop: @unchecked Sendable {
         guard let rt = model.channels[channel] else { return [] }
         var out: [InstanceHandle] = []
         if let m = rt.live.media, m.source != nil { out.append(m.handle) }
+        if let reader = rt.current?.onItsWay { out.append(reader.handle) }
         if case .content(let c)? = rt.outgoing, let m = c.media, m.source != nil { out.append(m.handle) }
         return out
     }
@@ -642,7 +662,11 @@ public final class ControlLoop: @unchecked Sendable {
         // Spec 12 §2 — timecode as it is now, before the commands that ask about it.
         readTimecode(frame: frame)
         for group in groups { run(group, frame: frame, now: now) }
+        // Spec 12 §5 — the source follows the switch and the input this build's commands left; then every file that
+        // follows timecode is judged by it as it is now, and can start its Clear.
+        applyTimecode(frame: frame)
         playPastEndStart(frame: frame, now: now)
+        followTimecode(frame: frame, now: now)
         // Spec 5 §2 — the writes that are due, planned here and carried out on the writer's queue.
         if let documents, documents.writeDue(library: &library, machine: &machine, now: now) {
             lastRootsChanged = true
@@ -671,12 +695,10 @@ public final class ControlLoop: @unchecked Sendable {
         updateSaving(now: now)
         // Spec 9 §4 — the last state: "After a runtime group, within a second ... At least once a minute".
         lastStateKeeper?.keep(state: model.state, pendingClears: pendingClears.keys.sorted(),
-                              changed: !lastExecuted.isEmpty || !lastReplaced.isEmpty, now: now, playheads: { playheads(at: frame) })
+                              changed: !lastExecuted.isEmpty || !lastReplaced.isEmpty, now: now, media: { keptMedia(at: frame) })
         // Spec 8 §2 — missing state, worked out again when the indexes or what is known of the files changed.
         refreshMedia()
         updateLive(frame: frame)
-        // Spec 12 §5 — the source follows the switch and the input this build's commands left.
-        applyTimecode(frame: frame)
         syncTransports(frame)
         reconcileGrades(frame)
         updateTimerFeedback(frame: frame)
@@ -695,6 +717,7 @@ public final class ControlLoop: @unchecked Sendable {
         timersSnapshot = timerReadings(at: frame)
         remainingSnapshot = remaining
         timecodeSnapshot = timecode.status
+        heldSnapshot = followHeld
         stateLock.unlock()
         builtAt.store(now.nanoseconds, ordering: .releasing)
         return plan
@@ -772,13 +795,14 @@ public final class ControlLoop: @unchecked Sendable {
                 soundCantBeRead(&m, channel: channel, frame: frame)
                 rt.live = .media(m)
             }
+            // The picture's own readers below are the live file's; a write still on its way has none until it lands.
             if case .content(.media(var m))? = rt.outgoing, m.audioDecoder?.isFailed == true {
                 soundCantBeRead(&m, channel: channel, frame: frame)
                 rt.outgoing = .content(.media(m))
             }
             if case .media(var m) = rt.live, !m.missing, !m.ready, let source = m.source, source.isReady {
                 m.ready = true
-                m.clock = MediaClock(anchorFrame: frame, anchorMs: m.startMs ?? m.inMs, playing: m.transport == .playing)
+                m.clock = MediaClock(anchorFrame: frame, anchorMs: m.startMs ?? m.inMs, playing: m.plays)
                 // The decoder knows the stream now: its layout and size replace the index's guess.
                 m.layout = source.layout
                 m.size = source.size.pixelCount > 0 ? source.size : m.size
@@ -845,7 +869,7 @@ public final class ControlLoop: @unchecked Sendable {
         }
         for channel in model.channels.keys.sorted() {
             guard var rt = model.channels[channel], case .media(var m) = rt.live, !m.missing, m.ready, m.pendingSeek == nil,
-                  m.transport == .playing, m.endBehavior == .clear, !m.clearIssued, m.outMs.isFinite, !m.isStill,
+                  m.plays, rt.arriving == nil, m.endBehavior == .clear, !m.clearIssued, m.outMs.isFinite, !m.isStill,
                   let instance = model.state.channels[channel]?.content.media, instance.ref == m.ref,
                   let clear = EndClear.of(instance, channel: channel, in: model.state, library: library, machine: machine),
                   passTime(m, at: frame) >= clear.startMs(inMs: m.inMs, outMs: m.outMs) else { continue }
@@ -875,7 +899,7 @@ public final class ControlLoop: @unchecked Sendable {
     private func playPastEndStart(frame: Int64, now: MonotonicTime) {
         for channel in model.channels.keys.sorted() {
             guard let rt = model.channels[channel], case .media(let m) = rt.live, !m.missing, m.ready, m.pendingSeek == nil,
-                  m.transport == .paused, !m.clearIssued, m.outMs.isFinite, !m.isStill,
+                  m.transport == .paused, m.follow == nil, !m.clearIssued, m.outMs.isFinite, !m.isStill,
                   let instance = model.state.channels[channel]?.content.media, instance.ref == m.ref,
                   instance.transport == .playing, instance.endBehavior == .clear,
                   let clear = EndClear.of(instance, channel: channel, in: model.state, library: library, machine: machine),
@@ -1117,6 +1141,9 @@ public final class ControlLoop: @unchecked Sendable {
             lastLibraryEvents.append(LibraryEvent(rev: revision, cause: stash.cause, group: group, source: stash.source,
                                                   changed: LibraryChange.merged(stash.changed), seq: stash.seq))
         }
+        // Spec 12 §5 — a write timecode is already inside of waits, and what its run set on the channel before it with it.
+        lateWrites = lateChannels(in: outcome.executed, frame: frame)
+        defer { lateWrites = [] }
         for executed in outcome.executed {
             for effect in executed.effects { apply(effect, frame: frame) }
             // Spec 2 §5 — a macro that cannot run whole "runs nothing and is logged `noop`";
@@ -1184,7 +1211,7 @@ public final class ControlLoop: @unchecked Sendable {
     /// are, on disk when this returns. Nothing to do for an engine that
     /// never launched on roots on disk. On the control side, the loop stopped.
     func endLastState(now: MonotonicTime) {
-        lastStateKeeper?.end(state: model.state, pendingClears: pendingClears.keys.sorted(), playheads: playheads(at: model.frame), now: now)
+        lastStateKeeper?.end(state: model.state, pendingClears: pendingClears.keys.sorted(), media: keptMedia(at: model.frame), now: now)
     }
 
     // MARK: - Restores (Spec 3 §8)
@@ -1206,12 +1233,19 @@ public final class ControlLoop: @unchecked Sendable {
     /// them is gone; and the kept copies are taken for the pointer (Spec 7
     /// §4: "at a launch or a state restore"). Timers aren't in ShowState and
     /// are left as they are. On the control side, between builds.
-    public func replaceState(_ new: ShowState, frame: Int64, playheads: [Int: Int] = [:]) {
+    ///
+    /// As corrected 2026-12-23 (Spec 12 §5, A relaunch) — a file set to follow timecode comes back in the state `timecode`
+    /// gives for its channel.
+    public func replaceState(_ new: ShowState, frame: Int64, playheads: [Int: Int] = [:], timecode: [Int: KeptTimecode] = [:]) {
         let effects = StateReplacement.effects(from: model.state, to: new)
         model.state = new
         restoreStarts = playheads
+        restoreTimecode = timecode
+        isRestoring = true
         for effect in effects { apply(effect, frame: frame) }
+        isRestoring = false
         restoreStarts = [:]
+        restoreTimecode = [:]
         for output in runningOutputs {
             var runtime = model.outputs[output.number] ?? OutputRuntime()
             runtime.switchRun = nil
@@ -1229,8 +1263,19 @@ public final class ControlLoop: @unchecked Sendable {
 
     // MARK: - Effects to runtimes (Spec 3 §6, "Who acts": the engine)
 
-    private func apply(_ effect: Effect, frame: Int64) {
+    func apply(_ effect: Effect, frame: Int64) {
         switch effect {
+        case .attribute(let channel, _, _, _, _) where model.channels[channel]?.arriving != nil:
+            // Spec 12 §5 — the channel keeps what it showed, its grade and gain with it, until the write lands.
+            model.channels[channel]?.arriving?.attributes.append(effect)
+        case .attribute(let channel, _, _, _, _) where lateWrites.contains(channel):
+            earlyAttributes[channel, default: []].append(effect)
+        case .applied(.channelTransport(let target, .play)):
+            // Spec 12 §5 — Play, which "takes the file back" and lets one that waits play by itself.
+            switch target {
+            case .number(let n): playPressed.insert(n)
+            case .all: playPressed.formUnion(model.channels.keys)
+            }
         case .transition(let e):
             handleTransition(e, frame: frame)
         case .seek(let channel, let ms):
@@ -1328,21 +1373,37 @@ public final class ControlLoop: @unchecked Sendable {
     /// the same media, in which case the outgoing is a snapshot of the channel
     /// texture as it was. Text has no channel pass (Spec 4 §7), so a write to
     /// text replaces the picture at once and the boxes transition instead.
+    ///
+    /// Spec 12 §5 — a write timecode is already inside of doesn't land yet (`arrive`); any other takes the place of one
+    /// still on its way.
     private func handleTransition(_ e: TransitionEffect, frame: Int64) {
+        lateWrites.remove(e.channel)
+        if arrivesLate(e, frame: frame) { return arrive(e, frame: frame) }
+        for effect in earlyAttributes.removeValue(forKey: e.channel) ?? [] { apply(effect, frame: frame) }
+        dropArrival(on: e.channel, frame: frame)
+        place(makeRuntime(for: settledEnd(of: e.to, channel: e.channel), channel: e.channel, frame: frame), for: e, frame: frame)
+    }
+
+    /// `incoming` is the channel's content from this frame on, by the write's transition.
+    func place(_ incoming: ContentRuntime, for e: TransitionEffect, frame: Int64) {
         let object = library.transition(e.transition)
         let type = object?.type ?? .cut
         let durationFrames = e.ms > 0 ? pacing.frames(forMs: e.ms) : 0
         let easing = object?.easing ?? .linear
         let color = object?.color.map(ColorValue.init)
         var rt = model.channels[e.channel] ?? ChannelRuntime()
-        let previous = rt.live
+        var previous = rt.live
+        // Spec 12 §5 — "An outgoing file, under a transition, is no longer moved."
+        if case .media(var m) = previous, m.onItsWay != nil {
+            dropReader(of: &m, frame: frame)
+            previous = .media(m)
+        }
         let interrupted = rt.transition.map { $0.isRunning(at: frame) } ?? false
         if case .content(let c)? = rt.outgoing { releasePicture(c, frame: frame, soundUntil: rt.outgoingSoundUntil, in: &rt) }
         rt.outgoing = nil
         rt.outgoingSoundUntil = nil
         rt.snapshotPending = false
 
-        let incoming = makeRuntime(for: settledEnd(of: e.to, channel: e.channel), channel: e.channel, frame: frame)
         let previousHasPicture = previous.hasPixels
         // Spec 4 §11 as corrected 2026-11-27 — a J cut "starts it at the trigger and the channel's picture transition
         // that long after it, ..., the outgoing picture held until then" (the projection's `pictureDelayMs`).
@@ -1427,7 +1488,7 @@ public final class ControlLoop: @unchecked Sendable {
     /// Spec 3 §3 rule 4 and others reset attributes without an effect per
     /// channel; the runtime follows the state's grade whenever they differ.
     private func reconcileGrades(_ frame: Int64) {
-        for (number, channel) in model.state.channels {
+        for (number, channel) in model.state.channels where model.channels[number]?.arriving == nil {
             let ref = channel.attributes.grade.value
             if (model.channels[number]?.grade.targetRef ?? 0) != ref {
                 startGrade(channel: number, ref: ref, ms: nil, frame: frame)
@@ -1443,8 +1504,11 @@ public final class ControlLoop: @unchecked Sendable {
     }
 
     /// Spec 3 §4 — one channel's transport, as `syncTransports`.
-    private func syncTransport(channel: Int, frame: Int64) {
-        guard var rt = model.channels[channel], case .media(var m) = rt.live,
+    ///
+    /// Spec 12 §5 — and one timecode holds: "Its first frame, silent", "The picture it had, silent", whatever its
+    /// transport says. A write still on its way has no clock to hold yet.
+    func syncTransport(channel: Int, frame: Int64) {
+        guard var rt = model.channels[channel], rt.arriving == nil, case .media(var m) = rt.live,
               let instance = model.state.channels[channel]?.content.media, instance.ref == m.ref else { return }
         var restart = false
         if instance.transport != m.transport {
@@ -1454,22 +1518,17 @@ public final class ControlLoop: @unchecked Sendable {
                 if let a = m.audio { audio?.setPlaying(false, for: a) }
             case .playing:
                 if m.transport == .stopped {
-                    m.clock = MediaClock(anchorFrame: frame, anchorMs: m.inMs, playing: true)
+                    m.clock = MediaClock(anchorFrame: frame, anchorMs: m.inMs, playing: !(m.follow?.held ?? false))
                     m.clearIssued = false
                     // Spec 4 §11 — after `stop`, play resumes from the in-point: a fresh decoder. Spec 4 §6 as
                     // corrected 2026-11-30 — "`play` after `stop` is a seek to the in-point: the reader starts
                     // there again, its sound with it", unless a seek in the same group already placed it.
                     releaseAudio(of: &m)
                     restart = m.pendingSeek == nil
-                } else {
-                    m.clock.resume(at: frame)
-                    // While a seek waits, the sound comes back with its reader.
-                    if let a = m.audio, m.pendingSeek == nil {
-                        // Spec 4 §11 as corrected 2026-11-30 — the host time is read again after a pause.
-                        forgetFrameLock(of: a)
-                        audio?.setPlaying(true, for: a)
-                    }
+                } else if m.follow?.held != true {
+                    resumeClock(&m, frame: frame)
                 }
+                m.standsStill = m.follow?.held ?? false
             case .stopped:
                 m.clock = MediaClock(anchorFrame: frame, anchorMs: m.inMs, playing: false)
                 m.passOffsetMs = 0
@@ -1477,6 +1536,16 @@ public final class ControlLoop: @unchecked Sendable {
                 releaseAudio(of: &m)
             }
             m.transport = instance.transport
+        }
+        let held = m.follow?.held ?? false
+        if held != m.standsStill {
+            m.standsStill = held
+            if m.transport == .playing, held {
+                m.clock.pause(at: frame, millisecondsPerTick: pacing.millisecondsPerTick)
+                if let a = m.audio { audio?.setPlaying(false, for: a) }
+            } else if m.transport == .playing {
+                resumeClock(&m, frame: frame)
+            }
         }
         let replay = changeEndAction(of: &m, to: instance.endBehavior, frame: frame)
         rt.live = .media(m)
@@ -1490,6 +1559,17 @@ public final class ControlLoop: @unchecked Sendable {
         }
         // Hold to Loop once held at the out-point: "plays again from the in-point", a seek there.
         if replay, !restart { beginSeek(channel: channel, targetMs: m.inMs, holdsPoster: false, frame: frame) }
+    }
+
+    /// The instance's clock and sound go on from where they stand.
+    private func resumeClock(_ m: inout MediaRuntime, frame: Int64) {
+        m.clock.resume(at: frame)
+        // While a seek waits, the sound comes back with its reader.
+        if let a = m.audio, m.pendingSeek == nil {
+            // Spec 4 §11 as corrected 2026-11-30 — the host time is read again after a pause.
+            forgetFrameLock(of: a)
+            audio?.setPlaying(true, for: a)
+        }
     }
 
     /// Spec 4 §6 as corrected 2026-12-08 (Area 27), Loops — "The readers, picture and sound, read whether to loop at
@@ -1536,7 +1616,10 @@ public final class ControlLoop: @unchecked Sendable {
     /// Spec 4 §6 — open the content's source: media through the factory
     /// (adopting a prefetched one), with its poster; missing media keeps its
     /// instance and renders nothing (Spec 3 §4).
-    private func makeRuntime(for content: ContentInstance, channel: Int, frame: Int64) -> ContentRuntime {
+    ///
+    /// Without `opening`, the instance alone: a write that waits for timecode has its reader opened where it will come
+    /// up (Spec 12 §5).
+    func makeRuntime(for content: ContentInstance, channel: Int, frame: Int64, opening: Bool = true) -> ContentRuntime {
         switch content {
         case .empty:
             return .empty
@@ -1573,6 +1656,13 @@ public final class ControlLoop: @unchecked Sendable {
             // Spec 4 §6 as corrected 2026-11-30, Seeking — "where the source's first pass starts, its media clock
             // anchored there at its first frame".
             runtime.startMs = start
+            runtime.syncOffsetMs = m.syncOffsetMs ?? 0
+            runtime.gainOverride = m.gainOverride
+            guard opening else { return .media(runtime) }
+            // Spec 12 §5 — a file set to follow waits on its first frame until timecode says otherwise.
+            if !runtime.missing { runtime.follow = newFollow(for: m, entry: entry, channel: channel, frame: frame) }
+            runtime.clock.playing = runtime.plays
+            runtime.standsStill = runtime.follow?.held ?? false
             guard !runtime.missing, let entry, let url else { return .media(runtime) }
             // Spec 8 §6 (plan) — "A write of a parked item lands, but its file opens only when the park ends."
             if mediaPark?.ids.contains(entry.id) == true {
@@ -1599,8 +1689,6 @@ public final class ControlLoop: @unchecked Sendable {
             runtime.matrix = (runtime.size.width <= 720 && runtime.size.height <= 576) ? .bt601 : .bt709
             runtime.range = source.layout.isYCbCr ? .limited : .full
             runtime.ready = source.isReady
-            runtime.syncOffsetMs = m.syncOffsetMs ?? 0
-            runtime.gainOverride = m.gainOverride
             if let start {
                 // Its sound from the same playhead, "ramped in as a moved sound is" (Spec 4 §6, Seeking).
                 attachAudio(to: &runtime, channel: channel, atMs: start)
@@ -1648,7 +1736,7 @@ public final class ControlLoop: @unchecked Sendable {
         decoder.start()
         let gain = (model.channels[channel]?.gainDb ?? model.state.channels[channel]?.attributes.gain.value ?? 0) + (instance.gainOverride ?? 0)
         guard let attachment = audio.attach(handle: runtime.handle, rings: decoder.rings, outputs: outputs, inMs: runtime.inMs,
-                                            syncOffsetMs: instance.syncOffsetMs ?? 0, gainDb: gain, playing: instance.transport == .playing,
+                                            syncOffsetMs: instance.syncOffsetMs ?? 0, gainDb: gain, playing: runtime.plays,
                                             channel: channel) else {
             decoder.stop()
             return
@@ -1674,7 +1762,7 @@ public final class ControlLoop: @unchecked Sendable {
         decoder.start()
         let gain = (model.channels[channel]?.gainDb ?? model.state.channels[channel]?.attributes.gain.value ?? 0) + (runtime.gainOverride ?? 0)
         guard let attachment = audio.attach(handle: runtime.handle, rings: decoder.rings, outputs: outputs, inMs: raw,
-                                            syncOffsetMs: 0, gainDb: gain, playing: runtime.transport == .playing, channel: channel) else {
+                                            syncOffsetMs: 0, gainDb: gain, playing: runtime.plays, channel: channel) else {
             decoder.stop()
             return
         }
@@ -1690,25 +1778,33 @@ public final class ControlLoop: @unchecked Sendable {
     /// "ramped in as a moved sound is (Spec 5 §2)": a decoder started there, a loop returning to the in-point.
     func attachAudio(to runtime: inout MediaRuntime, channel: Int, atMs position: Double) {
         releaseAudio(of: &runtime)
+        guard let sound = makeSound(for: runtime, channel: channel, atMs: position, handle: runtime.handle, playing: runtime.plays) else { return }
+        audio?.startTransition(outgoing: nil, incoming: sound.attachment, type: .crossfade, ms: ControlLoop.audioMoveRampMs, offsetMs: 0, easing: .linear)
+        runtime.audio = sound.attachment
+        runtime.audioDecoder = sound.decoder
+    }
+
+    /// The sound of an instance from a position (media time): a decoder started there and its rings on every device its
+    /// channel's outputs reach; nil for one with none, or one that couldn't be read. At the channel's gain, or the one given.
+    func makeSound(for runtime: MediaRuntime, channel: Int, atMs position: Double, handle: InstanceHandle, playing: Bool,
+                   channelGainDb: Double? = nil) -> (attachment: AudioAttachment, decoder: AudioFileDecoder)? {
         // Spec 4 §12 as corrected 2026-11-30 — a sound that couldn't be read stays off for the write: "log once per write".
         guard let audio, !runtime.soundFailed, let entry = runtime.entry, entry.hasAudio, entry.kind != .image,
-              let url = mediaURL(for: runtime.ref) else { return }
+              let url = mediaURL(for: runtime.ref) else { return nil }
         let outputs = library.channel(channel)?.audioOutputs ?? []
         let rings = audio.ringCount(forOutputs: outputs)
-        guard rings > 0 else { return }
+        guard rings > 0 else { return nil }
         let decoder = AudioFileDecoder(url: url, inMs: runtime.inMs, outMs: runtime.outMs.isFinite ? runtime.outMs : nil,
                                        loop: runtime.endBehavior == .loop, channels: 2, ringCount: rings, log: log, startMs: position)
         decoder.start()
-        let gain = (model.channels[channel]?.gainDb ?? model.state.channels[channel]?.attributes.gain.value ?? 0) + (runtime.gainOverride ?? 0)
-        guard let attachment = audio.attach(handle: runtime.handle, rings: decoder.rings, outputs: outputs, inMs: position,
-                                            syncOffsetMs: runtime.syncOffsetMs, gainDb: gain, playing: runtime.transport == .playing,
-                                            channel: channel) else {
+        let gain = (channelGainDb ?? model.channels[channel]?.gainDb ?? model.state.channels[channel]?.attributes.gain.value ?? 0)
+            + (runtime.gainOverride ?? 0)
+        guard let attachment = audio.attach(handle: handle, rings: decoder.rings, outputs: outputs, inMs: position,
+                                            syncOffsetMs: runtime.syncOffsetMs, gainDb: gain, playing: playing, channel: channel) else {
             decoder.stop()
-            return
+            return nil
         }
-        audio.startTransition(outgoing: nil, incoming: attachment, type: .crossfade, ms: ControlLoop.audioMoveRampMs, offsetMs: 0, easing: .linear)
-        runtime.audio = attachment
-        runtime.audioDecoder = decoder
+        return (attachment, decoder)
     }
 
     /// Spec 4 §12 as corrected 2026-11-30 — "A file's sound can't be read | The audio reader refuses it | The picture
@@ -1718,7 +1814,7 @@ public final class ControlLoop: @unchecked Sendable {
     func soundCantBeRead(_ m: inout MediaRuntime, channel: Int, frame: Int64) {
         let position = max(m.inMs, rawMediaTime(m, at: frame))
         releaseAudio(of: &m)
-        if m.ready { m.clock = MediaClock(anchorFrame: frame, anchorMs: position, playing: m.transport == .playing) }
+        if m.ready { m.clock = MediaClock(anchorFrame: frame, anchorMs: position, playing: m.plays) }
         m.soundFailed = true
         let name = m.entry.map { URL(fileURLWithPath: $0.path).lastPathComponent } ?? m.ref
         log.error("channel \(channel): the sound of \(name) can't be read, so it plays silent")
@@ -1738,6 +1834,7 @@ public final class ControlLoop: @unchecked Sendable {
         releaseAudio(of: &m)
         // Spec 4 §6 as corrected 2026-11-30 — "a write or a clear meanwhile drops it".
         dropPendingSeek(of: &m, frame: frame)
+        dropReader(of: &m, frame: frame)
         guard let source = m.source else { return }
         source.release()
         pendingSourceRemovals.append((m.handle, frame))
@@ -1771,6 +1868,8 @@ public final class ControlLoop: @unchecked Sendable {
     func mediaTime(_ m: MediaRuntime, at frame: Int64) -> Double {
         if let pending = m.pendingSeek { return pending.targetMs }
         guard m.transport != .stopped, !m.isStill else { return m.inMs }
+        // Spec 12 §5 — one still on its way, where it will come up.
+        if !m.ready, m.source == nil, let reader = m.onItsWay { return reader.targetMs }
         // Before its first frame, where its first pass starts: the in-point, or a restore's kept playhead (Spec 9 §4).
         guard m.ready else { return m.startMs ?? m.inMs }
         let raw = rawMediaTime(m, at: frame)
@@ -1809,6 +1908,8 @@ public final class ControlLoop: @unchecked Sendable {
         /// Spec 3 §7 — the states after the next 1, 2, … cues, each folded from
         /// the one before; nil from the first step past the end.
         var lookahead: [ShowState?] = []
+        /// The state a box at offset 0 draws (`shownState`).
+        var shown: ShowState?
         var jobs: [TextJob] = []
         var dueStackSizes: [Int: [PixelSize]] = [:]
     }
@@ -2033,7 +2134,12 @@ public final class ControlLoop: @unchecked Sendable {
     /// step from the one before, only as far as a due box asks (+3, and +4 for
     /// the text one cue beyond, Spec 6 §3).
     private func lookaheadState(_ steps: Int, frame: Int64, scratch: inout BuildScratch) -> ShowState? {
-        guard steps > 0 else { return model.state }
+        guard steps > 0 else {
+            if let shown = scratch.shown { return shown }
+            let shown = shownState
+            scratch.shown = shown
+            return shown
+        }
         if steps <= scratch.lookahead.count { return scratch.lookahead[steps - 1] }
         let context = projectionContext(frame: frame, source: CommandSource(kind: .engine))
         while scratch.lookahead.count < steps {
@@ -2094,7 +2200,7 @@ public final class ControlLoop: @unchecked Sendable {
         lastRemaining = []
         var remaining: [Int: Int] = [:]
         for channel in model.channels.keys.sorted() {
-            guard let rt = model.channels[channel], case .media(let m) = rt.live, !m.missing, m.ready, m.transport == .playing,
+            guard let rt = model.channels[channel], rt.arriving == nil, case .media(let m) = rt.live, !m.missing, m.ready, m.plays,
                   !m.isStill, m.outMs.isFinite else { continue }
             let ms = max(0, Int((m.outMs - mediaTime(m, at: frame)).rounded()))
             remaining[channel] = ms
@@ -2116,15 +2222,15 @@ public final class ControlLoop: @unchecked Sendable {
     func mediaTimings(at frame: Int64) -> [Int: MediaTiming] {
         var timings: [Int: MediaTiming] = [:]
         for (channel, runtime) in model.channels {
-            guard case .media(let m) = runtime.live, !m.missing, !m.isStill, m.outMs.isFinite else { continue }
+            guard let m = runtime.current, !m.missing, !m.isStill, m.outMs.isFinite else { continue }
             let duration = max(0, Int((m.outMs - m.inMs).rounded()))
             let position = self.position(m, at: frame)
             // Spec 10 §3 as corrected 2026-12-08 — where its clear starts, or would start, past the in-point.
             let endStart = model.state.channels[channel]?.content.media.flatMap { instance in
                 instance.ref == m.ref ? EndClear.wouldBe(instance, channel: channel, in: model.state, library: library, machine: machine) : nil
             }.map { Int(($0.startMs(inMs: m.inMs, outMs: m.outMs) - m.inMs).rounded()) }
-            timings[channel] = MediaTiming(durationMs: duration, positionMs: position, playing: m.ready && m.transport == .playing,
-                                           soundFailed: m.soundFailed, endStartMs: endStart)
+            timings[channel] = MediaTiming(durationMs: duration, positionMs: position, playing: m.ready && m.plays,
+                                           soundFailed: m.soundFailed, endStartMs: endStart, follow: followReport(m, channel: channel, at: frame))
         }
         return timings
     }
@@ -2146,10 +2252,15 @@ public final class ControlLoop: @unchecked Sendable {
     func playheads(at frame: Int64) -> [Int: Int] {
         var out: [Int: Int] = [:]
         for (channel, runtime) in model.channels {
-            guard case .media(let m) = runtime.live, !m.missing, !m.isStill, m.outMs.isFinite else { continue }
+            guard let m = runtime.current, !m.missing, !m.isStill, m.outMs.isFinite else { continue }
             out[channel] = position(m, at: frame)
         }
         return out
+    }
+
+    /// Spec 9 §4 — what `last.json` keeps of the media on the channels beside ShowState.
+    func keptMedia(at frame: Int64) -> KeptMedia {
+        KeptMedia(playheads: playheads(at: frame), timecode: keptTimecode(at: frame))
     }
 
     /// Spec 6 §5 — a text box's variables resolved in the state being drawn,

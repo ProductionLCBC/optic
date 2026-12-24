@@ -51,6 +51,13 @@ public final class AudioInstance: @unchecked Sendable {
     let deliveredAtHostNs = Atomic<Int64>(0)
     let underrunCount = Atomic<Int64>(0)
     let active = Atomic<Bool>(false)
+    /// Spec 12 §5 — "its clock at the spot, and its reader, already at In, catches up": the samples to let go by unheard
+    /// before the first one played, asked for on the control side. They count as gone at once in the media time.
+    let skipFrames = Atomic<Int64>(0)
+    /// The callback's own: how many of them it has let go by, less the time that passed while it couldn't.
+    var skipped: Int64 = 0
+    /// The callback's own: the frames left of the 20 ms its first samples come up in after that.
+    var rising: Int64 = 0
 
     /// Spec 10 §2 — "Meters: ... for each channel whose content has sound,
     /// the peak and RMS level in dBFS since the last frame, after gain, of its
@@ -141,20 +148,49 @@ public final class AudioInstance: @unchecked Sendable {
     /// it that have reached the device": the ms of media delivered, plus the
     /// time since the device took them.
     public func mediaTimeMs(nowNs: Int64) -> Double {
-        guard started.load(ordering: .acquiring) else { return inMs }
+        let from = startsAtMs
+        guard started.load(ordering: .acquiring) else { return from }
         let frames = delivered.load(ordering: .acquiring)
         let since = playing.load(ordering: .relaxed) ? max(0, nowNs - deliveredAtHostNs.load(ordering: .relaxed)) : 0
-        return inMs + Double(frames) / 48 + Double(since) / 1_000_000
+        return from + Double(frames) / 48 + Double(since) / 1_000_000
     }
 
     /// Spec 4 §11 as corrected 2026-11-30 — the media time at a host time on the device's clock, "read at the frame's
     /// time": while it plays, media time runs with host time on either side of the last delivery, so a frame's time a
     /// few milliseconds before it reads within the buffer just delivered. Never before where it started.
     public func mediaTimeMs(atHostNs hostNs: Int64) -> Double {
-        guard started.load(ordering: .acquiring) else { return inMs }
+        let from = startsAtMs
+        guard started.load(ordering: .acquiring) else { return from }
         let frames = delivered.load(ordering: .acquiring)
         let since = playing.load(ordering: .relaxed) ? hostNs - deliveredAtHostNs.load(ordering: .relaxed) : 0
-        return max(inMs, inMs + Double(frames) / 48 + Double(since) / 1_000_000)
+        return max(from, from + Double(frames) / 48 + Double(since) / 1_000_000)
+    }
+
+    /// Where its first sample heard is: the time it was attached at, and what it skipped.
+    private var startsAtMs: Double { inMs + Double(skipFrames.load(ordering: .acquiring)) / 48 }
+
+    /// Whether playing it would sound at once: it has started, or its ring holds a preroll, or all there is.
+    var isReady: Bool {
+        started.load(ordering: .acquiring) || ring.framesAvailable >= AudioGraph.prerollFrames || ring.isEnded
+    }
+
+    /// Spec 12 §5 — the callback, for an instance with samples still to let go by: those a sync offset holds first, then
+    /// the ring's. True while its decoder hasn't caught up: the instance stays silent, and its clock runs.
+    func catchUp(frames: Int) -> Bool {
+        var owed = skipFrames.load(ordering: .acquiring) - skipped
+        guard owed > 0 else { return false }
+        let fromHold = min(Int64(held), owed)
+        held -= Int(fromHold)
+        owed -= fromHold
+        let fromRing = min(owed, Int64(ring.framesAvailable))
+        ring.skip(frames: Int(fromRing))
+        owed -= fromRing
+        skipped = skipFrames.load(ordering: .acquiring) - owed
+        // Its first samples come up in 20 ms, not in the middle of a wave.
+        rising = AudioGraph.muteRampFrames
+        guard owed > 0 || (held == 0 && ring.framesAvailable < frames), !ring.isEnded else { return false }
+        skipped -= Int64(frames)
+        return true
     }
 
     public var underruns: Int64 { underrunCount.load(ordering: .relaxed) }
@@ -390,6 +426,12 @@ public final class AudioGraph: @unchecked Sendable {
         instance.playing.store(playing, ordering: .releasing)
     }
 
+    /// Spec 12 §5 — the instance goes on from `ms` past where it stands: its clock at once, its samples as they come.
+    /// Before it is set playing.
+    public func skip(ms: Double, for instance: AudioInstance) {
+        instance.skipFrames.add(Int64((max(0, ms) * 48).rounded()), ordering: .releasing)
+    }
+
     /// Spec 4 §11 as corrected 2026-11-30 — the device's host time now, which the control loop reads once and then
     /// advances one tick a frame.
     public var hostTimeNowNs: Int64 { device.hostTimeNowNs }
@@ -463,7 +505,13 @@ public final class AudioGraph: @unchecked Sendable {
                 instance.deliveredAtHostNs.store(hostTimeNs, ordering: .releasing)
                 instance.started.store(true, ordering: .releasing)
             }
-            let playing = instance.playing.load(ordering: .relaxed)
+            let playing = instance.playing.load(ordering: .acquiring)
+            // Spec 12 §5 — a file started at a spot past where its sound stands lets the samples before it go by.
+            if playing, instance.catchUp(frames: frames) {
+                instance.delivered.add(Int64(frames), ordering: .relaxed)
+                instance.deliveredAtHostNs.store(hostTimeNs + Int64(frames) * frameNs, ordering: .releasing)
+                continue
+            }
             let target = instance.gainTarget.load(ordering: .relaxed)
             var gain = instance.gainCurrent
             let step = (target - gain) / Float(AudioGraph.gainRampFrames)
@@ -492,7 +540,11 @@ public final class AudioGraph: @unchecked Sendable {
                     continue
                 }
                 deliveredNow += 1
-                let level = gain * envelope
+                var level = gain * envelope
+                if instance.rising > 0 {
+                    level *= 1 - Float(instance.rising) / Float(AudioGraph.muteRampFrames)
+                    instance.rising -= 1
+                }
                 for pair in instance.routing.pairs {
                     guard pair.source < instance.ring.channels, pair.target < channels else { continue }
                     output[f * channels + pair.target] += scratch[pair.source] * level

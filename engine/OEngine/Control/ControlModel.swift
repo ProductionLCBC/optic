@@ -82,7 +82,15 @@ public struct MediaRuntime: Sendable {
     /// out-point": how far the media clock, which keeps rising across a loop's passes, runs ahead of the position in
     /// the pass that played when the loop ended. Zero for an instance that never looped, and from its next reader on.
     public var passOffsetMs: Double = 0
+    /// Spec 12 §5 — a file set to follow timecode: its state, and whether timecode holds it still.
+    var follow: FollowRun?
+    /// The reader opened for it somewhere else in the file, until it is put on or let go.
+    var onItsWay: FollowReader?
+    /// Whether its clock and sound were last held by timecode (`syncTransport`).
+    var standsStill = false
 
+    /// Whether its clock runs and its sound is heard: it is set to play, and timecode doesn't hold it.
+    var plays: Bool { transport == .playing && !(follow?.held ?? false) }
     public var isStill: Bool { entry?.kind == .image }
     /// Spec 4 §6 — an audio-only source "contributes no texture".
     public var isSoundOnly: Bool { entry?.kind.isSoundOnly == true }
@@ -222,6 +230,11 @@ public struct ChannelRuntime: Sendable {
     /// "an outgoing item's sound plays until its part of the audio transition ends: its video decoder is released
     /// with its picture, and its sound when the fade ends."
     public var soundTails: [SoundTail] = []
+    /// Spec 12 §5 — the write that waits behind `live` until timecode reaches its file's reader.
+    var arriving: Arrival?
+
+    /// The file the channel's content names: the one still on its way, else the one it shows.
+    var current: MediaRuntime? { arriving?.media ?? live.media }
 
     public init() {}
 }

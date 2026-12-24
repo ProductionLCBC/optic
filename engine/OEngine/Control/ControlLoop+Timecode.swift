@@ -49,6 +49,8 @@ struct TimecodeDesk {
     var feedback: [OSCMessage] = []
     var sentState = TimecodeState.noInput
     var sentSecond: Int?
+    /// This Mac's offset as the files that follow last had it (`followTimecode`).
+    var appliedOffsetMs: Int?
 }
 
 extension ControlLoop {

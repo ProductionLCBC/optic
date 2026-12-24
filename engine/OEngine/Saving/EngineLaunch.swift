@@ -185,8 +185,8 @@ extension Engine {
             // channel" (as corrected 2026-12-08, G-170), and the launch's write keeps those playheads.
             let frame = control.model.frame
             let restored = last.restored(library: library, machine: machine, frame: Int(frame), missing: control.missing)
-            keeper.begin(state: restored.state, restoring: true, playheads: restored.playheads, now: now)
-            control.replaceState(restored.state, frame: frame, playheads: restored.playheads)
+            keeper.begin(state: restored.state, restoring: true, media: KeptMedia(playheads: restored.playheads, timecode: restored.timecode), now: now)
+            control.replaceState(restored.state, frame: frame, playheads: restored.playheads, timecode: restored.timecode)
             let state = (try? JSONCoding.encode(restored.state)) ?? .null
             let left = restored.left.isEmpty ? "" : "; \(restored.left.count) thing(s) didn't come back"
             control.note("lastStateRestored", ["writtenAt": writtenAt, "state": state, "left": .array(restored.left.map(\.json))],

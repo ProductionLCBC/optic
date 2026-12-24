@@ -91,6 +91,7 @@ extension ControlLoop {
                 runtime.live = .media(m)
                 model.channels[channel] = runtime
             }
+            if !replaced.isEmpty { remakeWaitingSounds() }
             audio.retire(replaced)
         }
         // Spec 10 §11 — "Changing the media root ... saying that media not found there will show missing": the
@@ -137,6 +138,7 @@ extension ControlLoop {
             model.channels[channel] = runtime
             moved.append(channel)
         }
+        remakeWaitingSounds()
         audio.retire(replaced)
         log.info("frame \(frame): the audio outputs changed" + (moved.isEmpty ? "" : "; the sound of channel \(moved.map(String.init).joined(separator: ", ")) moved with them"))
     }
