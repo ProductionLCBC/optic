@@ -13,7 +13,8 @@ public final class ScriptedTimecodeSource: TimecodeSource, @unchecked Sendable {
     private let lock = NSRecursiveLock()
     private var box = TimecodeMailbox()
     public var mailbox: TimecodeMailbox { locked { box } }
-    public let pace: TimecodePace
+    /// LTC's, or MTC's when a test sets it before the engine asks for its source.
+    public var pace: TimecodePace
     /// How long after its end a frame is known.
     public var latencyNs: Int64 = 6_000_000
 
@@ -104,12 +105,12 @@ public final class ScriptedTimecodeSource: TimecodeSource, @unchecked Sendable {
         nowNs = now
         guard var tape else { return }
         func begins(_ n: Int) -> Int64 { tape.startNs + Int64(Double(tape.rate.nanoseconds(frames: n)) / tape.speed) }
-        while begins(tape.next + 1) + latencyNs <= now {
+        while begins(tape.next + pace.step) + latencyNs <= now {
             if isStarted {
                 box.post(TimecodeFrame(label: TimecodeLabel(count: tape.first + tape.next, at: tape.rate), drop: tape.rate.drop,
-                                           hostNs: begins(tape.next)))
+                                       hostNs: begins(tape.next), labelsPerSecond: pace.isExact ? nil : tape.rate.labelsPerSecond))
             }
-            tape.next += 1
+            tape.next += pace.step
         }
         self.tape = tape
     }

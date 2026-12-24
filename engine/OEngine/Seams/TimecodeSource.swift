@@ -14,12 +14,18 @@ public struct TimecodeFrame: Equatable, Sendable {
     public var hostNs: Int64
     /// How many labels a second the source says it counts: MTC's messages carry it, LTC's don't.
     public var labelsPerSecond: Int?
+    /// Spec 12 §3 — MTC's "full-frame message says where timecode will start": a label that isn't running.
+    public var isLocate: Bool
+    /// How far the messages the label came in strayed from an even pace: what its moment may be out by, and its rate be told by.
+    public var strayNs: Int64
 
-    public init(label: TimecodeLabel, drop: Bool, hostNs: Int64, labelsPerSecond: Int? = nil) {
+    public init(label: TimecodeLabel, drop: Bool, hostNs: Int64, labelsPerSecond: Int? = nil, isLocate: Bool = false, strayNs: Int64 = 0) {
         self.label = label
         self.drop = drop
         self.hostNs = hostNs
         self.labelsPerSecond = labelsPerSecond
+        self.isLocate = isLocate
+        self.strayNs = strayNs
     }
 }
 
@@ -42,14 +48,21 @@ public struct TimecodePace: Equatable, Sendable {
     public var step: Int
     /// How far a frame's moment may be from true, in nanoseconds.
     public var jitterNs: Int64
+    /// Whether two frames in a row tell a rate from the one a thousandth off it: LTC's do. Where they don't, the frames
+    /// name the rate, and "the length of its frames has to tell them apart" over as many as it takes.
+    public var isExact: Bool
 
-    public init(step: Int, jitterNs: Int64) {
+    public init(step: Int, jitterNs: Int64, isExact: Bool = true) {
         self.step = step
         self.jitterNs = jitterNs
+        self.isExact = isExact
     }
 
     /// LTC, each of its frames timed by its edges and the device's own stamps.
     public static let ltc = TimecodePace(step: 1, jitterNs: 150_000)
+    /// MTC, "a reading two frames on from the last", whose messages "come some milliseconds early or late": a sequencer that
+    /// sends once an audio buffer of 1,024 samples puts a reading ten or so out.
+    public static let mtc = TimecodePace(step: 2, jitterNs: 15_000_000, isExact: false)
 }
 
 /// Spec 4 §14 — `TimecodeSource`: "LTC through the timecode reader, and MTC

@@ -43,6 +43,9 @@ struct TimecodeDesk {
     var wasOpen = false
     /// Whether anything read as timecode "since the input opened".
     var heard = false
+    /// Spec 12 §3 — "A full-frame message says where timecode will start; the readout shows it, stopped, and nothing moves
+    /// until it runs": the last one, which counts while it is newer than any reading.
+    var located: TimecodeReading?
     /// What this build left.
     var status = TimecodeStatus()
     /// Spec 12 §6 — this build's OSC feedback: "`/o/timecode/state` `s` on change, and `/o/timecode/position` ... once a second while it runs".
@@ -79,7 +82,13 @@ extension ControlLoop {
         // "nothing that reads as timecode since the input opened": it opened again.
         if standing == .open, !timecode.wasOpen { timecode.heard = false }
         if standing != .opening { timecode.wasOpen = standing == .open }
-        while let read = source.mailbox.take() { note(timecode.tracker.take(read)) }
+        while let read = source.mailbox.take() {
+            guard !read.isLocate else {
+                locate(read)
+                continue
+            }
+            note(timecode.tracker.take(read))
+        }
         if let stopped = timecode.tracker.check(at: now) { note([stopped]) }
     }
 
@@ -98,6 +107,7 @@ extension ControlLoop {
         if let set, set != timecode.input {
             timecode.input = set
             timecode.tracker = TimecodeTracker(pace: .ltc)
+            timecode.located = nil
             timecode.heard = false
         } else if set == nil {
             timecode.input = nil
@@ -122,6 +132,16 @@ extension ControlLoop {
         timecode.source != nil && timecode.tracker.isRunning ? timecode.tracker.reading : nil
     }
 
+    /// Spec 12 §3 — where a full-frame message says timecode will start, at the rate it last ran at when the message names
+    /// that one too. It isn't a reading: no file moves, and timecode that was running goes on until it stops.
+    private func locate(_ frame: TimecodeFrame) {
+        guard let named = TimecodeTracker.named(frame) else { return }
+        let last = timecode.tracker.reading?.rate
+        timecode.located = TimecodeReading(label: frame.label, rate: last == named || last == TimecodeTracker.twin(of: named) ? last ?? named : named,
+                                           hostNs: frame.hostNs)
+        timecode.heard = true
+    }
+
     // MARK: - What is said of it (Spec 12 §6)
 
     private func updateTimecodeStatus(frame: Int64) {
@@ -130,7 +150,8 @@ extension ControlLoop {
         status.on = model.state.timecode.on
         status.input = machine.timecodeInput
         status.offsetMs = machine.clocks.timecode.offsetMs
-        let reading = timecode.heard ? timecode.tracker.reading : nil
+        var reading = timecode.heard ? timecode.tracker.reading : nil
+        if let located = timecode.located, timecodeReading == nil, timecode.heard, located.hostNs > reading?.hostNs ?? .min { reading = located }
         if status.input == nil {
             status.state = .noInput
         } else {

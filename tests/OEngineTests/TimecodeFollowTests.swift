@@ -117,6 +117,29 @@ final class TimecodeFollowTests: XCTestCase {
         XCTAssertEqual(rig.opened.count, 1, "its reader, already at In, catches up")
     }
 
+    /// MTC's readings are two frames apart, its rate named and then told: a file follows them as it does LTC's.
+    func test_itFollowsMTC() throws {
+        // 23.976 and 29.97 come named 24 and 30, and are told by their length while the file already follows.
+        for rate in TimecodeRate.allCases {
+            let rig = try Rig()
+            rig.send("timecode follow off")
+            rig.tick(2)
+            rig.engine.timecode.pace = .mtc
+            rig.send("timecode follow on")
+            rig.tick(2)
+            rig.fire()
+            rig.seconds(1)
+            XCTAssertEqual(rig.state(), "waiting")
+            rig.play("01:00:00:00", at: rate)
+            rig.seconds(1)
+            XCTAssertEqual(rig.state(), "following", rate.name)
+            rig.seconds(9)
+            rig.assertOnSpot(1, rate.name)
+            XCTAssertEqual(rig.engine.control.timecode.tracker.reading?.rate, rate)
+            XCTAssertEqual(rig.opened.count, 1, rate.name)
+        }
+    }
+
     /// "and from one already well in".
     func test_furtherInItCutsFromItsFirstFrame() throws {
         let rig = try Rig()

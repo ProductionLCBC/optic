@@ -279,4 +279,46 @@ final class TimecodeEngineTests: XCTestCase {
         for (output, sink) in sinks { XCTAssertEqual(sink.presentedFrames.count - (before[output] ?? 0), 600, "output \(output)") }
         XCTAssertNotEqual(api.engine.control.publishedTimecode.state, .running)
     }
+
+    // MARK: - MTC
+
+    /// Spec 12 §3 — "A full-frame message says where timecode will start; the readout shows it, stopped, and nothing moves
+    /// until it runs."
+    func test_aFullFrameShowsWhereItWillStart() throws {
+        let api = try fixture(input: .mtc(device: "42"))
+        run("timecode follow off", api)
+        api.engine.timecode.pace = .mtc
+        run("timecode follow on", api)
+        let client = subscribed(api)
+        XCTAssertEqual(states(client.next().events("timecode")), ["silent"])
+        func locate(_ text: String) {
+            api.engine.timecode.post(TimecodeFrame(label: TimecodeLabel(text) ?? .zero, drop: true, hostNs: api.engine.clock.now().nanoseconds,
+                                                   labelsPerSecond: 30, isLocate: true))
+            api.tick()
+        }
+        locate("01:00:00:00")
+        var event = try XCTUnwrap(client.next().events("timecode").last)
+        XCTAssertEqual(event["state"], .string("stopped"))
+        XCTAssertEqual(event["tc"], .string("01:00:00:00"))
+        XCTAssertEqual(event["drop"], .bool(true))
+        api.engine.timecode.play("01:00:00:00", at: .fps2997Drop)
+        wait(1, api)
+        event = try XCTUnwrap(client.next().events("timecode").last)
+        XCTAssertEqual(event["state"], .string("running"))
+        // Stopped and wound to the next song: the new place shows once it has stopped, and never while it runs.
+        api.engine.timecode.silence()
+        locate("02:00:00:00")
+        XCTAssertFalse(client.next().events("timecode").contains { $0["tc"] == .string("02:00:00:00") })
+        wait(1, api)
+        event = try XCTUnwrap(client.next().events("timecode").last)
+        XCTAssertEqual(event["state"], .string("stopped"))
+        XCTAssertEqual(event["tc"], .string("02:00:00:00"))
+        // It runs from somewhere else, and stops: the last label read, not the older message's.
+        api.engine.timecode.play("03:00:00:00", at: .fps2997Drop)
+        wait(1, api)
+        api.engine.timecode.silence()
+        wait(1, api)
+        event = try XCTUnwrap(client.next().events("timecode").last)
+        XCTAssertEqual(event["tc"]?.stringValue?.hasPrefix("03:00:00"), true)
+    }
 }
