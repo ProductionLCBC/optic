@@ -351,10 +351,13 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
     }
 
     /// Shows a small panel in a popover beside `anchor`.
+    /// Spec 11 §4 as corrected 2026-12-24 — how tall a panel may be on the window's screen: what is under the menu bar and over
+    /// the Dock, less the popover's arrow and a little air above and below. A test says its own, or none.
+    var panelRoom: (NSWindow?) -> CGFloat? = { window in (window?.screen ?? NSScreen.main).map { $0.visibleFrame.height - 32 } }
+
     func present(_ panel: PromptView, at anchor: NSView?, rect: NSRect? = nil) {
         closePrompt()
-        // The popover's arrow and a little air, above and below.
-        panel.room = (window?.screen ?? NSScreen.main).map { $0.visibleFrame.height - 32 }
+        panel.room = panelRoom(window)
         panel.finish()
         panel.onClose = { [weak self] in self?.closePrompt() }
         panel.onResize = { [weak self, weak panel] size in

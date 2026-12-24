@@ -278,6 +278,16 @@ final class TimecodeViewTests: XCTestCase {
         inspector.layoutSubtreeIfNeeded()
         XCTAssertEqual(inspector.picture.frame.height, 270)
         XCTAssertEqual(panel.frame.height, whole)
+        // As the window opens one, on a laptop's screen and on one shorter still, where it keeps 120.
+        for (room, height) in [(800, 184), (600, 120)] as [(CGFloat, CGFloat)] {
+            rig.view.panelRoom = { _ in room }
+            try XCTUnwrap(try rig.tile("mountains.mp4").menuNow?.entry("Defaults…")).choose()
+            let made = try XCTUnwrap(rig.view.defaultsPanel)
+            made.panel.layoutSubtreeIfNeeded()
+            made.inspector.layoutSubtreeIfNeeded()
+            XCTAssertEqual(made.inspector.picture.frame.height, height, "\(room)")
+            rig.view.closePrompt()
+        }
     }
 
     // MARK: - Longer languages
