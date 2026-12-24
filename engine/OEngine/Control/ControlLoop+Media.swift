@@ -77,6 +77,19 @@ extension ControlLoop {
         tendConversion(worker, now: now)
     }
 
+    /// Spec 13 §5 — the engine is stopping, its worker converting no more
+    /// (`stopConverting`): a converted file already in the library has its entry
+    /// written with it, and an Optimize that waited for its step is let go.
+    func absorbLastMedia(frame: Int64, now: MonotonicTime) {
+        guard let worker = mediaWorker, worker.hasReports || !optimizesReady.isEmpty else { return }
+        absorbMedia(frame: frame, now: now)
+        for one in optimizesReady {
+            if case .file(let copied) = one.made { worker.discard(copied) }
+        }
+        optimizesReady = []
+        worker.stopConverting()
+    }
+
     /// Spec 8 §4 — "Only the launch walk prunes, before anything can be
     /// undone: replaced entries whose file is gone and that nothing on this
     /// machine names, with their posters. Their mappings stay".
@@ -390,6 +403,9 @@ extension ControlLoop {
         case .optimize(let id):
             // Spec 13 §7 — "answered `ok` with a `job` once the item is a present video that was neither converted nor
             // replaced already".
+            if mediaWorker?.isOptimizing(id) == true || optimizesReady.contains(where: { $0.id == id }) {
+                return .failure(Rejection(reason: .badValue, message: "\(id) is being converted already"))
+            }
             return checkOptimize(id).map { _ in Self.newJob() }
         case .original(let job, let file):
             return conversions(job: job, file: file).flatMap { items in

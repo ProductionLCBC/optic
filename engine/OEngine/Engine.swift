@@ -703,6 +703,8 @@ public final class Engine: @unchecked Sendable {
                 planRing.publish(control.build(for: control.model.frame + 1, now: clock.now()), sinks: outputSinks.set)
                 finishBuild()
             }
+            // Spec 13 §5 — what came into the library as the engine was told to stop has its entry there too.
+            control.absorbLastMedia(frame: control.model.frame, now: clock.now())
             control.flushDocuments(now: clock.now())
             // Spec 9 §3 — a snapshot the worker has in hand is written whole before the engine goes.
             control.snapshots?.waitUntilIdle()

@@ -334,6 +334,19 @@ final class ConvertTests: XCTestCase {
         XCTAssertEqual(result.silenceMs, 0)
     }
 
+    /// Spec 13 §5, step 4 — a sound macOS can't decode is a failure, never a silent copy.
+    func test_aSoundThatCantBeDecodedIsAFailure() throws {
+        let original = folder.appendingPathComponent("original.mov"), copy = folder.appendingPathComponent("copy.mov")
+        try ConvertClip(times: second) { $0.color = .hlg; $0.sound = .init(seconds: 1, format: kAudioFormatMPEG4AAC) }.write(to: original)
+        var bytes = try Data(contentsOf: original)
+        // The name of its codec, everywhere the table that describes the track has it.
+        XCTAssertNotNil(bytes.range(of: Data("mp4a".utf8)))
+        while let place = bytes.range(of: Data("mp4a".utf8), options: .backwards) { bytes.replaceSubrange(place, with: Data("zz9z".utf8)) }
+        try bytes.write(to: original)
+        XCTAssertThrowsError(try FileConverter(source: original, destination: copy).run()) { XCTAssertTrue("\($0)".contains("sound"), "\($0)") }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+    }
+
     /// Mono, 44.1 kHz, AAC and 5.1: each comes out as the stereo the engine decodes from the original, sample for sample.
     func test_everySoundIsTheOneTheEngineWouldPlay() throws {
         let sounds: [(String, ConvertClip.Sound)] = [

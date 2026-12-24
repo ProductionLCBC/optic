@@ -23,9 +23,9 @@ public enum AssetLoading {
         let keys = ["tracks", "duration"]
         let done = DispatchSemaphore(value: 0)
         asset.loadValuesAsynchronously(forKeys: keys) { done.signal() }
-        let end = Date().addingTimeInterval(seconds)
-        while done.wait(timeout: .now() + min(0.25, max(0, end.timeIntervalSinceNow))) != .success {
-            guard Date() < end else { throw DemuxError.cannotStart("\(url.lastPathComponent) did not load within \(Int(seconds)) s") }
+        let end = ProcessInfo.processInfo.systemUptime + seconds
+        while done.wait(timeout: .now() + min(0.25, max(0, end - ProcessInfo.processInfo.systemUptime))) != .success {
+            guard ProcessInfo.processInfo.systemUptime < end else { throw DemuxError.cannotStart("\(url.lastPathComponent) did not load within \(Int(seconds)) s") }
             try each()
         }
         for key in keys {

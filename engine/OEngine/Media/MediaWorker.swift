@@ -243,6 +243,8 @@ public final class MediaWorker: @unchecked Sendable {
     private var walkQueued = false
     private var walkScheduled = false
     private var postersQueued = false
+    /// Work that waits for nothing but the file in hand: what a person asked for now, and a conversion that has ended.
+    private var ahead: [@Sendable () -> Void] = []
     private var hashes = 0
     private var submissions = 0
 
@@ -432,6 +434,34 @@ public final class MediaWorker: @unchecked Sendable {
         queue.async(execute: work)
     }
 
+    /// Runs before what else is queued: between two files of an import, and a
+    /// walk stops for it and starts again. Spec 13 §5 — "for the Sunday morning
+    /// when a file is wanted now".
+    func enqueueAhead(_ work: @escaping @Sendable () -> Void) {
+        lock.lock()
+        submissions += 1
+        ahead.append(work)
+        lock.unlock()
+        queue.async { [self] in runAhead() }
+    }
+
+    /// On the queue, between two pieces of work that don't depend on what is in the folders between them.
+    private func runAhead() {
+        while true {
+            lock.lock()
+            let next = ahead.isEmpty ? nil : ahead.removeFirst()
+            lock.unlock()
+            guard let next else { return }
+            next()
+        }
+    }
+
+    private var hasAhead: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return !ahead.isEmpty
+    }
+
     private func enqueueUrgent(_ work: @escaping @Sendable () -> Void) {
         lock.lock()
         submissions += 1
@@ -491,13 +521,18 @@ public final class MediaWorker: @unchecked Sendable {
 
         var found: [MediaLocation: MediaFound] = [:]
         let holders = snap.holders()
-        let factsKnown = Set(snap.cache.factsByID.keys)
+        let factsKnown = Set(snap.cache.factsByID.filter { $0.value.hardwareDecoder != nil }.keys)
         var settles: Double?
         let locations = stats.keys.sorted()
         var lastProgress = Date.distantPast
         for (index, location) in locations.enumerated() {
             guard let (stat, modified) = stats[location], let url = folders.url(for: location) else { continue }
             waitWhileBlocked()
+            // What comes in now isn't in this walk's list, so the walk starts again after it; what it has hashed it remembers.
+            if hasAhead {
+                requestWalk()
+                return
+            }
             if now - modified < Self.settle {
                 found[location] = .pending
                 settles = min(settles ?? .infinity, modified + Self.settle)
@@ -593,6 +628,7 @@ public final class MediaWorker: @unchecked Sendable {
             read = probed
         }
         var next = Memo(stat: stat, id: id, read: read, askedFacts: known?.askedFacts ?? false, facts: known?.facts)
+        // One whose hardware decoder couldn't be asked about is asked again at the next launch.
         if !wantsRead, entry?.kind == .video, !factsKnown.contains(id), !next.askedFacts {
             next.askedFacts = true
             next.facts = read?.metadata?.facts ?? seams.probe.read(url)?.metadata?.facts
@@ -612,7 +648,7 @@ public final class MediaWorker: @unchecked Sendable {
 
     /// What the snapshot now holds no longer needs remembering here.
     func forgetApplied(_ snap: Snapshot) {
-        convertedIDs = convertedIDs.filter { snap.entry($0.key) == nil && snap.entry($0.value) == nil }
+        convertedIDs = convertedIDs.filter { snap.entry($0.value) == nil }
         reportedIDs = reportedIDs.filter { snap.entry($0) == nil }
         claimed = claimed.filter { snap.entry(at: $0) == nil }
     }
@@ -658,6 +694,7 @@ public final class MediaWorker: @unchecked Sendable {
             } else {
                 importFile(job: job, file: file.name, url: file.url, subfolder: file.subfolder, original: original)
             }
+            runAhead()
         }
         if isFolder.boolValue, isStaged(source) { removeEmptyFolders(source) }
         if inPlace { requestWalk() }
@@ -819,6 +856,26 @@ public final class MediaWorker: @unchecked Sendable {
               var target = folders.url(for: destination) else { return .failure(Refused(reason: .changed)) }
         let sameVolume = incoming.isOurs && Self.volume(url) == Self.volume(root)
         if !sameVolume, let free = seams.freeBytes(root), free - Int64(incoming.stat.size) < Self.reserve { return .failure(Refused(reason: .diskFull)) }
+        let metadata = incoming.metadata
+        var poster: String?
+        func makePoster(from file: URL) {
+            guard metadata?.kind == .video, let path = MediaPosters.posterPath(id: id, inMs: 0), let location = MediaLocation(folder, path) else { return }
+            // Spec 8 §5 — "At import": a new item's in-point is 0, its defaults being empty.
+            event(job, incoming.file, "poster", op: op)
+            if writePoster(from: file, at: location, inMs: 0, alpha: metadata?.hasAlpha ?? false) { poster = path }
+        }
+        // Spec 13 §5 — nothing would know a converted file left in the library without its entry: its poster is made first, so
+        // its entry follows it at once, and it never goes in while the engine stops, "The import is lost".
+        var landed = false
+        defer {
+            if !landed, incoming.optimized != nil, let url = poster.flatMap({ MediaLocation(folder, $0) }).flatMap({ folders.url(for: $0) }) {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+        if incoming.optimized != nil {
+            event(job, file, "reading", op: op)
+            makePoster(from: url)
+        }
         seams.beforeCopy?(url)
         event(job, file, "copying", op: op, progress: 0)
         do {
@@ -844,7 +901,13 @@ public final class MediaWorker: @unchecked Sendable {
         }
         var attempts = 0
         while true {
-            switch LocalFiles.moveMedia(hidden, to: target) {
+            var result = LocalFiles.MediaMove.failed("the engine is stopping")
+            if incoming.optimized == nil {
+                result = LocalFiles.moveMedia(hidden, to: target)
+            } else {
+                _ = line.whileOpen { result = LocalFiles.moveMedia(hidden, to: target) }
+            }
+            switch result {
             case .moved:
                 break
             case .taken where attempts < 50:
@@ -863,20 +926,14 @@ public final class MediaWorker: @unchecked Sendable {
             }
             break
         }
-        // 5. Index: the metadata read, the poster extracted, the entry made on the control thread.
-        event(job, file, "reading", op: op)
+        landed = true
+        // 5. Index: the metadata read, the poster extracted, the entry made on the control thread. A converted file's come first.
+        if incoming.optimized == nil { event(job, file, "reading", op: op) }
         guard let stat = LocalFiles.mediaStat(target) else { return .failure(Refused(reason: .changed)) }
-        let metadata = incoming.metadata
-        var poster: String?
-        if metadata?.kind == .video, let path = MediaPosters.posterPath(id: id, inMs: 0), let location = MediaLocation(folder, path) {
-            // Spec 8 §5 — "At import": a new item's in-point is 0, its defaults being empty.
-            event(job, file, "poster", op: op)
-            if writePoster(of: destination, at: location, inMs: 0, alpha: metadata?.hasAlpha ?? false) {
-                poster = path
-            } else {
-                failedPosters[location] = (destination, stat)
-                log.warning("media \(op) of \(file): no poster, its first frame couldn't be extracted")
-            }
+        if incoming.optimized == nil { makePoster(from: target) }
+        if metadata?.kind == .video, poster == nil, let path = MediaPosters.posterPath(id: id, inMs: 0), let location = MediaLocation(folder, path) {
+            failedPosters[location] = (destination, stat)
+            log.warning("media \(op) of \(file): no poster, its first frame couldn't be extracted")
         }
         reportedIDs.insert(id)
         claimed.insert(destination)
@@ -1032,7 +1089,11 @@ public final class MediaWorker: @unchecked Sendable {
     /// Spec 8 §5 — the frame at the in-point, "a PNG fitted within 1920 ×
     /// 1080, with alpha when the video has it", at `.posters/<hex>-<in>.png`.
     private func writePoster(of source: MediaLocation, at poster: MediaLocation, inMs: Int, alpha: Bool) -> Bool {
-        guard let url = folders.url(for: source), let target = folders.url(for: poster),
+        folders.url(for: source).map { writePoster(from: $0, at: poster, inMs: inMs, alpha: alpha) } ?? false
+    }
+
+    private func writePoster(from url: URL, at poster: MediaLocation, inMs: Int, alpha: Bool) -> Bool {
+        guard let target = folders.url(for: poster),
               let frame = seams.frames.frame(of: url, atMs: inMs, alpha: alpha),
               let fitted = MediaImages.fitted(frame.image) else { return false }
         return MediaImages.writePNG(fitted, to: target)

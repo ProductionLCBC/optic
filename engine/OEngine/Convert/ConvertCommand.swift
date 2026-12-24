@@ -90,13 +90,15 @@ public enum ConvertCommand {
     /// The lines on the standard output, whole ones, from whichever thread has something to say.
     private final class Output: @unchecked Sendable {
         private let lock = NSLock()
-        private var last = Date.distantPast
+        private var last = -Double.infinity
 
         func progress(_ share: Double) {
             lock.lock()
             defer { lock.unlock() }
-            guard Date().timeIntervalSince(last) >= ConvertCommand.interval else { return }
-            last = Date()
+            // Never the wall clock, which may be set back: silence is taken for stuck.
+            let now = ProcessInfo.processInfo.systemUptime
+            guard now - last >= ConvertCommand.interval else { return }
+            last = now
             write(.progress((share * 10_000).rounded() / 10_000))
         }
 

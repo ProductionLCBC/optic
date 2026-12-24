@@ -144,6 +144,45 @@ final class OptimizeEngineTests: XCTestCase {
         XCTAssertEqual(media.converter.runs.count, 1)
     }
 
+    /// One at a time for an item: a second would only make the same file again.
+    func test_askedTwice() throws {
+        media.importPath(try media.stage("Clip.mov", "HDR clip"))
+        XCTAssertNil(media.run("media optimize \(E.dawn)"))
+        XCTAssertEqual(media.run("media optimize \(E.dawn)")?.reason, .badValue, "it waits")
+        media.converter.runs[0].finish()
+        media.settle()
+        XCTAssertEqual(media.run("media optimize \(E.dawn)")?.reason, .badValue, "it converts")
+        media.converter.runs[1].finish()
+        media.settle()
+        XCTAssertEqual(media.run("media optimize \(E.dawn)")?.reason, .badValue, "it was replaced")
+        XCTAssertEqual(media.converter.runs.count, 2)
+    }
+
+    /// The walk follows an item's file that is moved, and so does its Optimize, waiting or under way.
+    func test_movedMeanwhile() throws {
+        media.importPath(try media.stage("Clip.mov", "HDR clip"))
+        XCTAssertNil(media.run("media optimize \(E.dawn)"))
+        try media.move(.mediaRoot, "backgrounds/dawn.mp4", to: "tidy/dawn.mp4")
+        media.walk()
+        media.converter.runs[0].finish()
+        media.settle()
+        let run = try XCTUnwrap(media.converter.runs.last)
+        XCTAssertTrue(run.source.path.hasSuffix("tidy/dawn.mp4"), run.source.path)
+        try media.move(.mediaRoot, "tidy/dawn.mp4", to: "tidier/dawn.mp4")
+        media.walk()
+        // The helper that finds nothing where it was: another turn, from where it is.
+        run.fail("nothing there")
+        media.settle()
+        let again = try XCTUnwrap(media.converter.runs.last)
+        XCTAssertEqual(media.converter.runs.count, 3)
+        try media.move(.mediaRoot, "tidier/dawn.mp4", to: "backgrounds/dawn.mp4")
+        media.walk()
+        again.finished(text: "CONVERTED ")
+        media.settle()
+        XCTAssertEqual(index.replaced[E.dawn], new)
+        XCTAssertEqual(index.entry(new)?.path, "backgrounds/dawn.mov")
+    }
+
     func test_canceledFailedAndAskedForAsItIs() throws {
         XCTAssertNil(media.run("media optimize \(E.dawn)"))
         XCTAssertEqual(media.run("media original \(media.jobs[0])")?.reason, .badValue)

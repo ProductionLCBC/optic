@@ -72,7 +72,21 @@ public final class FileConverter: @unchecked Sendable {
         self.source = source
         self.destination = destination
         self.gate = gate
-        self.progress = progress
+        let reached = Reached()
+        self.progress = { progress(reached.furthest($0)) }
+    }
+
+    /// How far it has come: loading, a sound that runs on after the picture, and the check say it again, never less.
+    private final class Reached: @unchecked Sendable {
+        private let lock = NSLock()
+        private var share = 0.0
+
+        func furthest(_ next: Double) -> Double {
+            lock.lock()
+            defer { lock.unlock() }
+            share = max(share, next)
+            return share
+        }
     }
 
     /// Converts the file and checks what was made (Spec 13 §5, steps 3 and 4).
@@ -139,7 +153,9 @@ public final class FileConverter: @unchecked Sendable {
         writer.add(input)
 
         let sound = try asset.tracks(withMediaType: .audio).first.flatMap { track in
-            track.isDecodable ? try SoundCopy(asset: asset, track: track, writer: writer, gate: gate) : nil
+            // Spec 13 §5, step 4 — a copy without its sound isn't right, so a sound macOS can't decode is a failure.
+            guard track.isDecodable else { throw ConvertError.reading("this Mac can't decode its sound") }
+            return try SoundCopy(asset: asset, track: track, writer: writer, gate: gate) { [progress] in progress(0) }
         }
         guard writer.startWriting() else { throw ConvertError.writing("\(writer.error.map(String.init(describing:)) ?? "it didn't start")") }
         writer.startSession(atSourceTime: .zero)
@@ -162,7 +178,7 @@ public final class FileConverter: @unchecked Sendable {
         let heard = try sound?.finish()
         let done = DispatchSemaphore(value: 0)
         writer.finishWriting { done.signal() }
-        done.wait()
+        while done.wait(timeout: .now() + 0.25) != .success { progress(0) }
         guard writer.status == .completed else { throw ConvertError.writing("\(writer.error.map(String.init(describing:)) ?? "it didn't finish")") }
         return Made(times: times, end: pictureEnd, soundSamples: heard?.samples, silenceMs: heard?.silenceMs ?? 0, size: video.target)
     }
@@ -271,12 +287,15 @@ final class SoundCopy: @unchecked Sendable {
     private let input: AVAssetWriterInput
     private let format: CMAudioFormatDescription
     private let gate: ConversionGate
+    /// Told with every piece written.
+    private let going: () -> Void
     private let done = DispatchSemaphore(value: 0)
     private var started = false
     private var outcome: Result<(samples: Int, silenceMs: Int), Error> = .success((0, 0))
     private var written = 0
 
-    init(asset: AVAsset, track: AVAssetTrack, writer: AVAssetWriter, gate: ConversionGate) throws {
+    init(asset: AVAsset, track: AVAssetTrack, writer: AVAssetWriter, gate: ConversionGate, going: @escaping () -> Void = {}) throws {
+        self.going = going
         reader = try AVAssetReader(asset: asset)
         output = AVAssetReaderTrackOutput(track: track, outputSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: Self.rate, AVNumberOfChannelsKey: 2,
@@ -370,6 +389,7 @@ final class SoundCopy: @unchecked Sendable {
                 Thread.sleep(forTimeInterval: 0.0005)
             }
             guard let sample, input.append(sample) else { throw ConvertError.writing("\(writer.error.map(String.init(describing:)) ?? "its sound was refused")") }
+            going()
             written += n
             offset += length
             left -= n

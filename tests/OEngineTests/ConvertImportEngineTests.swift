@@ -72,7 +72,7 @@ final class ConvertImportEngineTests: XCTestCase {
         came(media, ["library/imports/Baptism.mov"])
         XCTAssertEqual(try String(contentsOf: media.url(.mediaRoot, "imports/Baptism.mov"), encoding: .utf8), Run.made(of: "HDR phone clip"))
         let job = try XCTUnwrap(media.jobs.last)
-        XCTAssertEqual(states(media, job), ["hashing", "waiting", "converting", "copying", "reading", "poster", "done"])
+        XCTAssertEqual(states(media, job), ["hashing", "waiting", "converting", "reading", "poster", "copying", "done"])
         let converting = try XCTUnwrap(media.events(ofJob: job).first { $0["state"] == .string("converting") })
         XCTAssertEqual(converting["for"], .array([.string("hdr"), .string("rotated")]))
         XCTAssertEqual(converting["progress"], .number(0))
@@ -269,6 +269,38 @@ final class ConvertImportEngineTests: XCTestCase {
         XCTAssertEqual(media.control.publishedMedia.jobs, [])
     }
 
+    /// "It is for the Sunday morning when a file is wanted now": it waits for the file in hand, and not for the rest of a folder.
+    func test_useTheOriginalPassesTheRestOfAFolder() throws {
+        let asked = Asked()
+        let media = try MediaFixture(beforeCopy: { url in
+            if url.lastPathComponent == "2 plain.mov" { asked.now() }
+        })
+        before = files(media)
+        media.converter.behavior = .hold
+        try media.stage("Drop/1 phone.mov", "HDR phone")
+        for n in 2...6 { try media.stage("Drop/\(n) plain.mov", "plain \(n)") }
+        asked.work = { [worker = media.worker!] in
+            // As a command on the control thread does, while the folder is copied.
+            let job = worker.line.items(job: asked.job, file: nil)
+            XCTAssertEqual(job.count, 1)
+            worker.useOriginal(job: asked.job, file: nil)
+        }
+        asked.job = "j-12345678"
+        media.worker.importPath(job: asked.job, path: media.staging.appendingPathComponent("Drop").path)
+        media.settle()
+        let order = media.outcomes.compactMap { $0["file"]?.stringValue }
+        XCTAssertEqual(order, ["Drop/2 plain.mov", "Drop/1 phone.mov", "Drop/3 plain.mov", "Drop/4 plain.mov", "Drop/5 plain.mov", "Drop/6 plain.mov"])
+        XCTAssertEqual(outcome(media, "Drop/1 phone.mov")?["id"], .string(MediaFixture.id("HDR phone")))
+        // And a walk: what came in while it read is there when it is done.
+        XCTAssertFalse(media.control.missing.contains(MediaFixture.id("HDR phone")))
+    }
+
+    private final class Asked: @unchecked Sendable {
+        var job = ""
+        var work: () -> Void = {}
+        func now() { work() }
+    }
+
     // MARK: - When it fails (§5)
 
     func test_aFailureBringsInWhatTheEngineCanPlay() throws {
@@ -363,6 +395,43 @@ final class ConvertImportEngineTests: XCTestCase {
         try media.launch()
         came(media, [])
         XCTAssertEqual(media.converter.runs.count, 1, "nothing is taken up again")
+    }
+
+    /// "Refused with `changed`", whatever the helper made of a file that went from under it (§10).
+    func test_theOriginalGoneAndTheHelperFailing() throws {
+        let media = try fixture()
+        media.converter.behavior = .hold
+        let tape = media.folder.appendingPathComponent("Tape.mpg")
+        try Data("MPEG2 tape".utf8).write(to: tape)
+        media.importPath(tape)
+        try FileManager.default.removeItem(at: tape)
+        media.converter.runs[0].fail("reading it: nothing there")
+        media.settle()
+        XCTAssertEqual(outcome(media, "Tape.mpg")?["reason"], .string("changed"))
+        came(media, [])
+    }
+
+    /// The engine told to stop as a converted file is about to go in: nothing goes in, and nothing is left beside it.
+    func test_stoppingAsAConvertedFileGoesIn() throws {
+        let asked = Asked()
+        let media = try MediaFixture(beforeCopy: { _ in asked.now() })
+        before = files(media)
+        asked.work = { [line = media.worker.line] in line.close() }
+        media.importPath(try media.stage("Clip.mov", "HDR clip"))
+        came(media, [])
+        let id = MediaFixture.id(Run.made(of: "HDR clip"))
+        XCTAssertNil(media.control.library.mediaIndex.entry(id))
+        XCTAssertFalse(media.exists(.mediaRoot, try XCTUnwrap(MediaPosters.posterPath(id: id, inMs: 0))))
+        // One that went in just before is in the index when the engine has stopped.
+        let other = try fixture()
+        other.converter.behavior = .hold
+        other.importPath(try other.stage("Clip.mov", "HDR clip"))
+        other.converter.runs[0].finish()
+        other.worker.waitUntilIdle()
+        other.worker.stopConverting()
+        other.engine.engine.stop()
+        XCTAssertEqual(other.writtenIndex()?.entry(id)?.optimized?.from, MediaFixture.id("HDR clip"))
+        came(other, ["library/imports/Clip.mov"])
     }
 
     // MARK: - The item that went (§5, step 1)
@@ -497,5 +566,12 @@ final class ConvertImportEngineTests: XCTestCase {
         // Nor at the next launch: the cache has it.
         try media.launch(writable: false)
         XCTAssertEqual(media.probe.asked.count, asked)
+        // But one whose hardware decoder macOS couldn't say is asked again then.
+        try media.write(.machineMedia, "later.mov", "NOT SAID")
+        media.walk()
+        media.walk()
+        XCTAssertEqual(media.probe.asked.filter { $0 == "later.mov" }.count, 1)
+        try media.launch(writable: false)
+        XCTAssertEqual(media.probe.asked.filter { $0 == "later.mov" }.count, 2)
     }
 }

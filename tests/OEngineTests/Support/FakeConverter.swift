@@ -110,6 +110,12 @@ final class FakeConverter: MediaConverting, @unchecked Sendable {
         /// Done, with whatever the test wrote at the destination.
         func finished(silenceMs: Int = 0) { end(.done(ConversionResult(frames: 300, silenceMs: silenceMs))) }
 
+        /// Done, with these bytes, whatever has become of the original.
+        func finished(text: String) {
+            try? Data(text.utf8).write(to: destination)
+            finished()
+        }
+
         func fail(_ why: String) {
             // Part of a file, as a helper that crashed leaves it.
             try? Data("PART".utf8).write(to: destination)

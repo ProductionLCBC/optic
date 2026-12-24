@@ -139,52 +139,66 @@ public struct AVMediaProbe: MediaProbe {
 
     /// Holds what the loading task found for the thread waiting on it.
     final class Found: @unchecked Sendable {
-        var read: MediaRead?
+        private let lock = NSLock()
+        private var held: MediaRead?
+
+        var read: MediaRead? {
+            get { lock.lock(); defer { lock.unlock() }; return held }
+            set { lock.lock(); held = newValue; lock.unlock() }
+        }
     }
 
     /// AVFoundation's loads are asynchronous; the worker waits on them with a
     /// bound (Spec 4 §12), and a file that doesn't answer in time doesn't open yet.
-    /// `stream` names a container Spec 8 doesn't take.
+    /// `stream` names a container Spec 8 doesn't take. What Spec 13's check
+    /// reads has a bound of its own, and a file is what it is without it.
     func media(_ url: URL, streamNamed stream: String? = nil) -> MediaRead? {
         let found = Found()
-        let done = DispatchSemaphore(value: 0)
+        let opened = DispatchSemaphore(value: 0), checked = DispatchSemaphore(value: 0)
         Task.detached {
-            found.read = await Self.load(url, streamNamed: stream)
-            done.signal()
+            await Self.load(url, streamNamed: stream) { read in
+                found.read = read
+                opened.signal()
+            }
+            checked.signal()
         }
-        guard done.wait(timeout: .now() + timeout) == .success else { return nil }
+        guard opened.wait(timeout: .now() + timeout) == .success else { return nil }
+        _ = checked.wait(timeout: .now() + timeout)
         return found.read
     }
 
-    static func load(_ url: URL, streamNamed stream: String? = nil) async -> MediaRead? {
+    /// Reads a file's kind and metadata, and says it as soon as it is known; for a video, says it again with what the check reads.
+    static func load(_ url: URL, streamNamed stream: String? = nil, say: @Sendable (MediaRead?) -> Void) async {
         let asset = AVURLAsset(url: url)
-        guard let tracks = try? await asset.load(.tracks), let duration = try? await asset.load(.duration) else { return nil }
+        guard let tracks = try? await asset.load(.tracks), let duration = try? await asset.load(.duration) else { return say(nil) }
         let video = tracks.filter { $0.mediaType == .video }
         let audio = tracks.filter { $0.mediaType == .audio }
         let durationMs = milliseconds(duration)
         if let track = video.first {
             guard let (size, fps, descriptions) = try? await track.load(.naturalSize, .nominalFrameRate, .formatDescriptions),
-                  let description = descriptions.first else { return nil }
+                  let description = descriptions.first else { return say(nil) }
             let fourCC = fourCC(CMFormatDescriptionGetMediaSubType(description))
-            var read = MediaMetadata(kind: .video, durationMs: durationMs, fps: rate(fps), width: side(size.width), height: side(size.height),
+            let read = MediaMetadata(kind: .video, durationMs: durationMs, fps: rate(fps), width: side(size.width), height: side(size.height),
                                      hasAudio: !audio.isEmpty, hasAlpha: hasAlpha(description, codec: fourCC), codec: fourCC)
             // Spec 13 §2, `codec` — refused by Spec 8 §3 for its codec or its container.
             let refused = videoCodecs.contains(fourCC) ? stream : "\(fourCC.trimmingCharacters(in: .whitespaces)) video"
-            if let refused, (try? await track.load(.isDecodable)) != true { return .unsupported(refused) }
+            if let refused, (try? await track.load(.isDecodable)) != true { return say(.unsupported(refused)) }
+            let known: MediaRead = refused.map { .convertible(read, format: $0) } ?? .media(read)
+            say(known)
             // Where its sound ends is kept with a file the library has, which one v1 can't play never is; and finding it in a
             // stream with no table of its samples means reading it through.
-            read.facts = await facts(of: track, description, sound: refused == nil ? audio.first : nil, in: asset)
-            return refused.map { .convertible(read, format: $0) } ?? .media(read)
+            if let facts = await facts(of: track, description, sound: refused == nil ? audio.first : nil, in: asset) { say(known.with(facts)) }
+            return
         }
         // Spec 13 §2 — audio is never converted, so its containers are Spec 8's alone.
-        if let stream { return .unsupported(stream) }
+        if let stream { return say(.unsupported(stream)) }
         if let track = audio.first {
-            guard let descriptions = try? await track.load(.formatDescriptions), let description = descriptions.first else { return nil }
+            guard let descriptions = try? await track.load(.formatDescriptions), let description = descriptions.first else { return say(nil) }
             let fourCC = fourCC(CMFormatDescriptionGetMediaSubType(description))
-            guard audioCodecs.contains(fourCC) else { return .unsupported("\(fourCC.trimmingCharacters(in: .whitespaces)) audio") }
-            return .media(MediaMetadata(kind: .audio, durationMs: durationMs, hasAudio: true, codec: fourCC))
+            guard audioCodecs.contains(fourCC) else { return say(.unsupported("\(fourCC.trimmingCharacters(in: .whitespaces)) audio")) }
+            return say(.media(MediaMetadata(kind: .audio, durationMs: durationMs, hasAudio: true, codec: fourCC)))
         }
-        return .unsupported("a movie with no video or audio")
+        return say(.unsupported("a movie with no video or audio"))
     }
 
     // MARK: - What Spec 13's check reads
@@ -248,5 +262,21 @@ public struct AVMediaProbe: MediaProbe {
         let kind: MediaKind = url.pathExtension.lowercased() == "otemplate" ? .template : .slide
         return .media(MediaMetadata(kind: kind, width: tree["size"]?["width"]?.intValue, height: tree["size"]?["height"]?.intValue,
                                     hasAlpha: true))
+    }
+}
+
+private extension MediaRead {
+    /// The same, with what Spec 13's check read.
+    func with(_ facts: MediaFacts) -> MediaRead {
+        switch self {
+        case .media(var read):
+            read.facts = facts
+            return .media(read)
+        case .convertible(var read, let format):
+            read.facts = facts
+            return .convertible(read, format: format)
+        case .unsupported:
+            return self
+        }
     }
 }

@@ -142,14 +142,15 @@ final class ConversionLine: @unchecked Sendable {
         var paused: Bool
     }
 
-    /// The helper said how far it is; nil once it is being ended.
-    func progressed(_ share: Double, number: Int) -> Standing? {
+    /// The helper said how far it is. `say` is told how it stands, within the
+    /// lock, so nothing is said of one that is being ended or has ended.
+    func progressed(_ share: Double, number: Int, say: (Standing) -> Void) {
         locked {
-            guard var r = running, r.item.number == number, r.verdict == nil else { return nil }
+            guard var r = running, r.item.number == number, r.verdict == nil else { return }
             r.share = max(r.share, share)
             r.heard = true
             running = r
-            return Self.standing(r)
+            say(Self.standing(r))
         }
     }
 
@@ -161,10 +162,10 @@ final class ConversionLine: @unchecked Sendable {
 
     /// Spec 13 §6 — the control thread's look, every tick: the conversion is
     /// paused or let go on, its time counted, and one that has said nothing for
-    /// thirty seconds of it ended.
-    func tend(paused: Bool, now: MonotonicTime) -> (item: ConversionItem, change: Change, standing: Standing)? {
+    /// thirty seconds of it ended. `say` is told what changed, within the lock.
+    func tend(paused: Bool, now: MonotonicTime, say: (ConversionItem, Change, Standing) -> Void) {
         locked {
-            guard var r = running, r.verdict == nil else { return nil }
+            guard var r = running, r.verdict == nil else { return }
             var change: Change?
             if !r.paused, let last = r.tended { r.spent += Double(max(0, now.nanoseconds - last.nanoseconds)) / 1e9 }
             r.tended = now
@@ -182,8 +183,7 @@ final class ConversionLine: @unchecked Sendable {
                 change = .stuck
             }
             running = r
-            guard let change else { return nil }
-            return (r.item, change, Self.standing(r))
+            if let change { say(r.item, change, Self.standing(r)) }
         }
     }
 
@@ -197,19 +197,33 @@ final class ConversionLine: @unchecked Sendable {
         }
     }
 
+    /// Whether an item's Optimize waits or converts: a second would only make the same file again.
+    func isOptimizing(_ id: String) -> Bool {
+        locked {
+            func same(_ item: ConversionItem) -> Bool {
+                if case .optimizing = item.work { return item.id == id }
+                return false
+            }
+            return waiting.contains(where: same) || running.map { $0.verdict == nil && same($0.item) } == true
+        }
+    }
+
     /// Takes these files out of the line: the ones that waited are given back,
     /// and the one being converted is ended, `verdict` saying why when it has.
-    func stop(_ verdict: Verdict, job: String, file: String?, where wanted: (ConversionItem) -> Bool = { _ in true }) -> [ConversionItem] {
+    func stop(_ verdict: Verdict, job: String, file: String?, where wanted: (ConversionItem) -> Bool = { _ in true })
+        -> (waited: [ConversionItem], converting: ConversionItem?) {
         locked {
             func matches(_ item: ConversionItem) -> Bool { item.job == job && (file == nil || item.file == file) && wanted(item) }
+            var ended: ConversionItem?
             if var r = running, r.verdict == nil, matches(r.item) {
                 r.verdict = verdict
                 running = r
                 r.run?.end()
+                ended = r.item
             }
             let out = waiting.filter(matches)
             waiting.removeAll(where: matches)
-            return out
+            return (out, ended)
         }
     }
 
@@ -233,6 +247,15 @@ final class ConversionLine: @unchecked Sendable {
             let out = waiting.filter(same)
             waiting.removeAll(where: same)
             return out
+        }
+    }
+
+    /// What puts a converted file in the library, done only while the engine
+    /// isn't stopping; false, and not done, once it is.
+    func whileOpen(_ work: () -> Void) -> Bool {
+        locked {
+            if !closed { work() }
+            return !closed
         }
     }
 

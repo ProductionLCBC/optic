@@ -31,6 +31,7 @@ extension MediaWorker {
     /// An item that is there to be converted, itself and not what replaced it, and where its file is.
     private func optimizable(_ id: String, in snap: Snapshot) -> (entry: MediaEntry, location: MediaLocation)? {
         guard MediaResolver.chain(from: id, library: snap.library, machine: snap.machine).reached == id,
+              convertedIDs[id] == nil,
               let (entry, tier) = MediaResolver.entry(for: id, library: snap.library, machine: snap.machine), !entry.isDeleted,
               let location = MediaResolver.location(of: entry, tier: tier, overrides: snap.machine.overrides).location,
               MediaResolver.ownPresence(of: id, library: snap.library, machine: snap.machine, state: { snap.files[$0] ?? .absent }) == .ok else { return nil }
@@ -49,7 +50,8 @@ extension MediaWorker {
 
     /// Starts one, whose turn has come; false when there was nothing to
     /// convert after all, or it couldn't start, and it has been seen to.
-    private func begin(_ item: ConversionItem) -> Bool {
+    private func begin(_ joined: ConversionItem) -> Bool {
+        var item = joined
         let snap = current()
         switch item.work {
         case .importing(_, let staged, _, _):
@@ -70,10 +72,13 @@ extension MediaWorker {
                 break
             }
         case .optimizing:
-            guard optimizable(item.id, in: snap) != nil else {
+            // The walk follows a file that is moved: it is converted from where it is now.
+            guard let found = optimizable(item.id, in: snap), let url = folders.url(for: found.location), let stat = LocalFiles.mediaStat(url) else {
                 refuse(item, .changed, "\(item.id) was deleted or replaced while it waited")
                 return false
             }
+            item.url = url
+            item.stat = stat
         }
         guard LocalFiles.mediaStat(item.url) == item.stat else {
             refuse(item, .changed, "it changed while it waited")
@@ -89,17 +94,18 @@ extension MediaWorker {
         let why = item.reasons.isEmpty ? "asked for" : item.reasons.map(\.rawValue).joined(separator: ", ")
         log.info("media: converting \(item.file) (\(why)), \(Self.megabytes(item.stat.size)) MB")
         converting(item, ConversionLine.Standing(share: 0, secondsLeft: nil, paused: false))
-        let looked = Looked()
+        let looked = Looked(), converted = item
         let started = seams.converter?.start(item.url, to: destination) { [weak self] news in
             guard let self else { return }
+            let item = converted
             switch news {
             case .progress(let share):
                 // Heard on the helper's own thread, so a long hash on the queue never holds a row still.
-                if let standing = line.progressed(share, number: item.number) { converting(item, standing) }
+                line.progressed(share, number: item.number) { self.converting(item, $0) }
                 // Spec 13 §5 — "A disk that would be left with under 1 GB stops it with `diskFull`".
                 if looked.isDue(), let free = seams.freeBytes(folder), free < Self.reserve { line.stop(.diskFull, number: item.number) }
             case .done, .failed:
-                enqueue { [self] in
+                enqueueAhead { [self] in
                     ended(item, at: destination, news)
                     startNext()
                 }
@@ -116,13 +122,14 @@ extension MediaWorker {
     /// The free space is asked for once a second.
     private final class Looked: @unchecked Sendable {
         private let lock = NSLock()
-        private var last = Date.distantPast
+        private var last = -Double.infinity
 
         func isDue() -> Bool {
             lock.lock()
             defer { lock.unlock() }
-            guard Date().timeIntervalSince(last) >= 1 else { return false }
-            last = Date()
+            let now = ProcessInfo.processInfo.systemUptime
+            guard now - last >= 1 else { return false }
+            last = now
             return true
         }
     }
@@ -145,7 +152,8 @@ extension MediaWorker {
         case (.stopping?, _):
             return
         case (.canceled?, _):
-            refuse(item, .canceled, nil)
+            // Said when it was asked (`cancel`).
+            if case .importing(_, let staged, _, _) = item.work { removeOriginal(item, staged: staged) }
         case (.original?, _):
             bringOriginal(item, note: nil)
         case (.diskFull?, _):
@@ -179,7 +187,7 @@ extension MediaWorker {
     /// hashed", and then "The new file is hashed, moved into the import folder
     /// under its name and indexed, with its poster and tile, as any import is."
     private func keep(_ item: ConversionItem, at made: URL, _ result: ConversionResult, spent: Double) {
-        guard LocalFiles.mediaStat(item.url) == item.stat else { return refuse(item, .changed, "it changed while it was converted") }
+        guard LocalFiles.mediaStat(source(of: item)) == item.stat else { return refuse(item, .changed, "it changed while it was converted") }
         // On the disk before anything names it, as a copy is.
         if let handle = try? FileHandle(forUpdating: made) {
             try? handle.synchronize()
@@ -215,16 +223,30 @@ extension MediaWorker {
             let place = Place(folder: tier == .library ? .mediaRoot : .machineMedia, tier: tier)
             switch put(Incoming(job: item.job, file: item.file, op: item.op, url: made, name: name, importFolder: entry.folder ?? "", isOurs: true, id: id, stat: stat,
                                 metadata: metadata, place: place, optimized: optimized)) {
-            case .success(let copied): report(.optimized(job: item.job, file: item.file, id: item.id, source: source, copied))
+            case .success(let copied):
+                convertedIDs[item.id] = copied.file.id
+                report(.optimized(job: item.job, file: item.file, id: item.id, source: source, copied))
             case .failure(let refused): refuse(item, refused.reason, "its new file couldn't be put beside it")
             }
         }
+    }
+
+    /// Where a file being converted is now: the walk follows an item's file that is moved.
+    private func source(of item: ConversionItem) -> URL {
+        guard case .optimizing = item.work, let found = optimizable(item.id, in: current()) else { return item.url }
+        return folders.url(for: found.location) ?? item.url
     }
 
     /// Spec 13 §5, When it fails — "If the original is one Spec 8 takes it
     /// comes in as it is, and the row says so ... Otherwise the import is
     /// refused with `convertFailed`"; an Optimize keeps nothing.
     private func unconverted(_ item: ConversionItem, _ why: String) {
+        // Spec 13 §10 — "The original goes away while it is read ...: Refused with `changed`". An item's file that was only
+        // moved takes its turn again, from where it is.
+        guard LocalFiles.mediaStat(item.url) == item.stat else {
+            if source(of: item) != item.url { return line.join(item) }
+            return refuse(item, .changed, "it went, or changed, while it was converted: \(why)")
+        }
         log.warning("media: \(item.file) couldn't be converted: \(why)")
         if item.playable { return bringOriginal(item, note: "notConverted") }
         if case .importing(_, let staged, _, let format) = item.work {
@@ -290,17 +312,31 @@ extension MediaWorker {
     /// the conversion and copies the original in as it is, when it is one Spec
     /// 8 takes": the others go on.
     public func useOriginal(job: String, file: String?) {
-        let waited = line.stop(.original, job: job, file: file, where: \.playable)
+        let waited = line.stop(.original, job: job, file: file, where: \.playable).waited
         guard !waited.isEmpty else { return }
-        enqueue { [self] in for item in waited { bringOriginal(item, note: nil) } }
+        enqueueAhead { [self] in for item in waited { bringOriginal(item, note: nil) } }
     }
 
-    /// Spec 13 §5 — "`media cancel` ... ends an import that is waiting or converting. Nothing comes in."
+    /// Spec 13 §5 — "`media cancel` ... ends an import that is waiting or
+    /// converting. Nothing comes in." Said at once; what is left of it goes
+    /// once the helper has.
     public func cancel(job: String, file: String?) {
-        let waited = line.stop(.canceled, job: job, file: file)
+        let (waited, converting) = line.stop(.canceled, job: job, file: file)
+        for item in waited + [converting].compactMap({ $0 }) {
+            if case .optimizing = item.work {
+                report(.notOptimized(job: item.job, file: item.file, .canceled, nil))
+            } else {
+                report(.decided(job: item.job, file: item.file, .refused(.canceled, nil)))
+            }
+        }
         guard !waited.isEmpty else { return }
-        enqueue { [self] in for item in waited { refuse(item, .canceled, nil) } }
+        enqueueAhead { [self] in
+            for item in waited { if case .importing(_, let staged, _, _) = item.work { removeOriginal(item, staged: staged) } }
+        }
     }
+
+    /// Spec 13 §7 — whether this item is being converted already, or waits to be.
+    func isOptimizing(_ id: String) -> Bool { line.isOptimizing(id) }
 
     /// Whether a file is being converted now.
     var isConverting: Bool { line.isConverting }
@@ -308,13 +344,14 @@ extension MediaWorker {
     /// Spec 13 §6 — the control thread's look at the conversion, every tick:
     /// pauses it, lets it go on, and ends one that is stuck.
     func tendConversion(paused: Bool, why: @autoclosure () -> String, now: MonotonicTime) {
-        guard let (item, change, standing) = line.tend(paused: paused, now: now) else { return }
-        switch change {
-        case .paused: log.info("media: \(item.file) waits for the show: \(why())")
-        case .resumed: log.info("media: \(item.file) goes on converting")
-        case .stuck: return
+        line.tend(paused: paused, now: now) { item, change, standing in
+            switch change {
+            case .paused: log.info("media: \(item.file) waits for the show: \(why())")
+            case .resumed: log.info("media: \(item.file) goes on converting")
+            case .stuck: return
+            }
+            converting(item, standing)
         }
-        converting(item, standing)
     }
 
     /// Spec 13 §5 and §7 — a converted file the control thread had no use for, moved into its folder and named by no entry: it goes again.
@@ -331,6 +368,13 @@ extension MediaWorker {
         }
     }
 
-    /// The engine is stopping: the helper is told to end, and nothing more is converted.
-    public func stopConverting() { line.close() }
+    /// The engine is stopping: the helper is told to end, and nothing more is
+    /// converted or put in the library. What was being put there as it was
+    /// asked is waited for, a second at most, so its entry is written too.
+    public func stopConverting() {
+        line.close()
+        let done = DispatchSemaphore(value: 0)
+        enqueueAhead { done.signal() }
+        _ = done.wait(timeout: .now() + 1)
+    }
 }

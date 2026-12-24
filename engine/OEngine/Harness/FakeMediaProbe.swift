@@ -62,7 +62,8 @@ public final class FakeMediaFrames: MediaFrames, @unchecked Sendable {
 /// play. Slides and templates are read for their uuid, as the engine's probe
 /// reads them. Spec 13 §12 — a video whose bytes start with `HDR` is a phone's,
 /// held upright, which would be converted, and one starting `MPEG2` is one
-/// v1 can't play and a conversion could bring in. It counts what it opens.
+/// v1 can't play and a conversion could bring in; of one starting `NOT SAID`
+/// macOS can't say whether it has a hardware decoder. It counts what it opens.
 public final class FakeMediaProbe: MediaProbe, @unchecked Sendable {
     private let lock = NSLock()
     private var opened: [String] = []
@@ -103,6 +104,11 @@ public final class FakeMediaProbe: MediaProbe, @unchecked Sendable {
         if text.hasPrefix("NOT YET") { return nil }
         if text.hasPrefix("UNSUPPORTED") { return .unsupported("jpeg video") }
         if text.hasPrefix("HDR") { return .media(Self.video(Self.phone)) }
+        if text.hasPrefix("NOT SAID") {
+            var facts = Self.plain
+            facts.hardwareDecoder = nil
+            return .media(Self.video(facts))
+        }
         if text.hasPrefix("MPEG2") { return .convertible(Self.video(Self.plain), format: "mp2v video") }
         switch url.pathExtension.lowercased() {
         case "mov", "mp4", "m4v": return .media(Self.video(Self.plain))

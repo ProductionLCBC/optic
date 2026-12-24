@@ -8,13 +8,13 @@ import CoreMedia
 /// short of the picture and decode to 19 to 22 ms short".
 ///
 /// Its last two seconds are decoded, as the engine decodes a sound (Spec 4
-/// §11); more of it where those hold none, a track listing a longer sound than
-/// it has.
+/// §11), and its last thirty where those hold none; one that lists still more
+/// than it has is taken at its word, so that no file is decoded whole.
 enum SoundEnd {
     static func ms(of track: AVAssetTrack, listed range: CMTimeRange, in asset: AVAsset) -> Int? {
         guard range.end.isNumeric, range.start.isNumeric else { return nil }
-        for back in [2.0, 30.0, .infinity] {
-            let start = back.isFinite ? max(range.start.seconds, range.end.seconds - back) : range.start.seconds
+        for back in [2.0, 30.0] {
+            let start = max(range.start.seconds, range.end.seconds - back)
             if let end = decodedEnd(of: track, from: start, in: asset) { return AVMediaProbe.milliseconds(end) }
             if start <= range.start.seconds { break }
         }

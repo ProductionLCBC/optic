@@ -80,9 +80,14 @@ public struct ConvertProcess: MediaConverting {
         private var input: Int32
         /// Whether the process has been waited for: its number may then be another's.
         private var gone = false
+        /// Whether how it ended has been told: once, whoever knows it first.
+        private var toldEnd = false
 
         /// How long a helper told to end may take before it is made to.
         static let patience: TimeInterval = 2.5
+        /// And after that, before it is given up: a process held inside the system, by a volume that has gone, can't be ended
+        /// until that lets it go, and the files behind it don't wait for that.
+        static let lastPatience: TimeInterval = 5
 
         init(pid: pid_t, input: Int32, output: Int32, told: @escaping @Sendable (ConversionNews) -> Void) {
             self.pid = pid
@@ -114,8 +119,19 @@ public struct ConvertProcess: MediaConverting {
 
         private func stop() {
             lock.lock()
-            defer { lock.unlock() }
-            if !gone { kill(pid, SIGKILL) }
+            let there = !gone
+            if there { kill(pid, SIGKILL) }
+            lock.unlock()
+            guard there else { return }
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + Self.lastPatience) { [self] in tellEnd(.failed("the helper couldn't be ended")) }
+        }
+
+        private func tellEnd(_ news: ConversionNews) {
+            lock.lock()
+            let first = !toldEnd
+            toldEnd = true
+            lock.unlock()
+            if first { told(news) }
         }
 
         /// Reads its lines on a thread of its own until it closes them, sees it out, and tells how it ended.
@@ -143,9 +159,9 @@ public struct ConvertProcess: MediaConverting {
                 end()
                 let status = reap()
                 switch last {
-                case .done(let result)? where status == 0: told(.done(result))
-                case .failed(let why)?: told(.failed(why))
-                default: told(.failed(status & 0x7f == 0 ? "the helper ended with status \((status >> 8) & 0xff)" : "the helper ended by signal \(status & 0x7f)"))
+                case .done(let result)? where status == 0: tellEnd(.done(result))
+                case .failed(let why)?: tellEnd(.failed(why))
+                default: tellEnd(.failed(status & 0x7f == 0 ? "the helper ended with status \((status >> 8) & 0xff)" : "the helper ended by signal \(status & 0x7f)"))
                 }
             }
             thread.name = "o.convert.follow"
