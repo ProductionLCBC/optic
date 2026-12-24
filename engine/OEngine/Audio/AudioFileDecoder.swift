@@ -63,9 +63,6 @@ public final class AudioFileDecoder: @unchecked Sendable {
         rings = (0..<max(1, ringCount)).map { _ in AudioRing(channels: channels) }
     }
 
-    /// The first ring: the clock device's.
-    public var ring: AudioRing { rings[0] }
-
     public var isFailed: Bool { failed.load(ordering: .acquiring) }
     public var decoded: Int64 { framesDecoded.load(ordering: .relaxed) }
 
