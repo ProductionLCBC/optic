@@ -48,7 +48,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 30 | Timecode in, and files that follow it: LTC through a reader app of its own, following per file, song starts, the readout and Settings, then MTC | `specs/12-timecode.md` | in progress | Started on 2026-12-23 on `area/timecode`, its plan approved, beside Area 33. Four stages, stopping for his review after the second and the third. Stage 2, files that follow in the core and the engine, is built and waits for his look (9cd6c5d); reading LTC waits for the orange dot, which needs his restart. |
 | 31 | The timecode timeline (edit mode): cues that fire at a time, times typed, grabbed or recorded, the internal clock | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
 | 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
-| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | in progress | Started on 2026-12-23 on `area/optimize`, its plan approved, beside Area 30. Four stages, each stopping for his review. Stage 1, the rules in `core/`, is reviewed (ba02edb); stage 2, the engine converting, is being built. A real iPhone clip is still to be tried: he has none for now. |
+| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | in progress | Started on 2026-12-23 on `area/optimize`, its plan approved, beside Area 30. Four stages, each stopping for his review. Stage 1, the rules in `core/`, is reviewed (ba02edb); stage 2, the engine converting, waits for his review (70bcae5). Still to be tried: a real iPhone clip, which he doesn't have for now, and converting beside the heavier show, which needs Area 30's session paused. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, matching loudness, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02; Optimize on import became Area 33, and matching loudness a row, on 2026-12-23. |
 | v2 | Slide designer, Art-Net timecode and the playlist timeline, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
@@ -57,17 +57,33 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 **Area 33, optimize on import and audio sets, is live** on `area/optimize`, in the worktree
 `.claude/worktrees/area-optimize`, its plan approved on 2026-12-23. It has four stages, each
 stopping for Adam's review: the rules in `core/`, the engine converting, the engine's audio
-sets, and the app. **Stage 1 is reviewed (ba02edb) and stage 2 is being built**; none
-of it is on `main`. His answers to the plan corrected Spec 13 §5, §7, §8, §9 and §12, Spec 10
+sets, and the app. **Stage 1 is reviewed (ba02edb), and it stopped after stage 2 on
+2026-12-23 (70bcae5), for his review**; none of it is on `main`. His answers to the plan corrected Spec 13 §5, §7, §8, §9 and §12, Spec 10
 §3 and §7 and Spec 8 §3 on the branch before any code (05bf1b9). Built since, as rules with
 no engine behind them yet: why a video is converted, from what its file says; what an import
 does with an original it has seen before; the one step Optimize ends in; the four new
 commands; audio sets made, edited, deleted, undone and restored; a set's timeline, sample by
-sample; and `skip` and `back`. The engine refuses the new commands until stage 2, and the
-command browser has no forms for them until stage 4. `scripts/ci-local.sh` and the branch's
-hosted Linux job are green. He took its readings as built on 2026-12-23 (Spec interpretations,
-G-247 to G-259). Stage 2 starts with the files no test has tried. He has no iPhone clip and
-won't for a while, so that one check waits until he does; clips made to be like one stand in.
+sample; and `skip` and `back`. He took stage 1's readings as built on 2026-12-23 (Spec
+interpretations, G-247 to G-259).
+
+Stage 2 is the engine converting. Dropping in a file that wouldn't play right, or a very large
+one, now converts it beside the show, by a program of its own at background priority: every
+frame at its own time, upright, with square pixels and whole frames, in Rec. 709, its sound to
+the picture's end. The new file is opened again and held against the original before it counts,
+and the library keeps only that one. Files that need nothing pass the line. Use the Original,
+Cancel and Optimize work as commands; the pool shows none of it until stage 4, and until then
+the command browser has no forms for them. The engine pauses the converter at the first sign
+the show needs the Mac and lets it go on after five clear seconds. Files nobody had tried came
+first: P3 and BT.2020 without HDR, mirrored, interlaced and non-square clips, 5.1 sound, and
+public AV1, DV and MPEG-2 files all convert right. MPEG-2 coded a field at a time doesn't, since
+macOS decodes it to nothing: it is refused, as DV and HDV in `.avi` and raw `.dv`, which macOS
+can't read, always were. An independent review found thirteen faults, none of
+which could reach a screen; twelve are fixed, and the last is reading G-270. Two checks are owed:
+converting beside the heavier show without a late frame, whose bench is written
+(`ConvertBesideShowTests`, `O_BENCH=1`) and needs the Mac to itself; and a real iPhone clip,
+which he doesn't have for now. `scripts/ci-local.sh` and the branch's hosted Linux job are green.
+One tooling fault was found on the way and fixed on the branch (70bcae5): an app built over an
+earlier one, with only its engine changed, kept its old signature.
 
 **Area 30, timecode in and files that follow it, runs beside it** on Adam's word of the same
 day, on `area/timecode`, in the worktree `.claude/worktrees/area-timecode`, its plan approved
@@ -438,7 +454,11 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 None. Area 30's second stop (2026-12-23) asks him three things: its readings (G-311 to G-332),
 what comes next (the mockups, or the restart into Recovery for the orange dot), and whether he
-wants a soak of files that follow before its brief. Area 33's readings at its first stop were answered "1 ok" the same day, as built. Still
+wants a soak of files that follow before its brief.
+
+Area 33's stop after stage 2 (2026-12-23) asks him two things: its eleven readings (G-260 to
+G-270, recommended as built), and a few minutes with Area 30's session paused, to convert beside
+the heavier show. Its readings at the first stop were answered "1 ok" the same day, as built. Still
 owed when he has one: a real iPhone clip, portrait and HDR, converted and looked at, read where
 it is and never copied into the repository. The media fixes' brief (the final message of their session, 2026-12-23) was answered
 "Approved.": approved as built, with the recommended answer to each of the six readings,
@@ -837,8 +857,9 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
-Area 33's stage 1 (2026-12-23, `area/optimize`) made thirteen, answered as built the same day: the
-first rows below, numbered G-247 to G-259 here only.
+Area 33's stage 2 (2026-12-23, `area/optimize`) made eleven, which wait for Adam's word: the first
+rows below, numbered G-260 to G-270 here only. Its stage 1 made thirteen, answered as built the
+same day: the rows after them, numbered G-247 to G-259 here only.
 The media fixes' (2026-12-23, `fix/media-starts`) were answered with their `approved` the same
 day, as built, with the brief's recommended answers: the rows after them, numbered G-241 to
 G-246 here only.
@@ -906,6 +927,17 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 13 §4, Color (G-260) | The color matrix of a converted file no larger than 720 by 576 | BT.601's, and tagged so, since the engine reads a picture that small with it whatever its tags say (Spec 4 §7) (Area 33, stage 2, 2026-12-23) | BT.709's as §4 has it, with the engine changed to read each file's own tag |
+| Spec 13 §4, Picture (G-261) | How a whole frame is made from two fields | Lines the two fields agree on are kept as they are; only where something moved between them are they blended, so still parts keep every line (Area 33, stage 2, 2026-12-23) | Every line blended, which halves the sharpness of the whole picture |
+| Spec 13 §5, step 4 (G-262) | A file whose sound macOS can't decode | The conversion fails: the original comes in as it is where the engine plays it, and is refused where it doesn't (Area 33, stage 2, 2026-12-23) | It is converted without its sound, with a note |
+| Spec 13 §2, `codec` (G-263) | MPEG-2 coded a field at a time, which macOS says it can read and decodes to nothing | Refused with `convertFailed`, never kept as a green picture (Area 33, stage 2, 2026-12-23) | A decoder of our own, which is a new dependency |
+| Spec 13 §2, `decoder` (G-264) | A Mac that can't say just then whether it has a hardware decoder for a file | No reason to convert it; asked again at the next launch (Area 33, stage 2, 2026-12-23) | Counted as having none |
+| Spec 13 §5, Use the Original (G-265) | `media original` on a whole folder's job | The files the engine can play come in and the rest go on converting; `badValue` only when it can play none of them (Area 33, stage 2, 2026-12-23) | Refused unless it can play every one |
+| Spec 13 §7 (G-266) | Optimize asked for again while the item waits or converts, and an item whose file is moved meanwhile | The second is refused with `badValue`; a moved file is followed, and converted from where it is (Area 33, stage 2, 2026-12-23) | The second joins the line and only replaces; a move ends the job |
+| Spec 13 §7 and §8 (G-267) | How an Optimize that converts nothing, the item an earlier one made being there, says it is done | `known`, with that item's id (Area 33, stage 2, 2026-12-23) | `imported`, as one that converted |
+| Spec 13 §8, the `done` event (G-268) | When it has `for` | Only on a file that was converted; one that fell back or came in with Use the Original has none, so `for` always says what was done (Area 33, stage 2, 2026-12-23) | On every file that had a reason |
+| Spec 13 §5, If the engine ends (G-269) | The Mac loses power in the second between a converted file reaching the library and the index being written | The file, whole and checked, is found at the next launch as an ordinary item, and the original dropped again is converted again; a quit never leaves one (Area 33, stage 2, 2026-12-23) | A mark inside each converted file that says what it was made from |
+| Spec 13 §6 (G-270) | A tick that starts with the GPU behind, read from what the engine already keeps | The control thread looks once a tick, so one such tick can be missed when the control thread is itself late; the next one, or any other sign, pauses the converter (Area 33, stage 2, 2026-12-23) | A count kept by the render thread, one more thing it does |
 | Spec 13 §5, step 1 (G-247) | What a read-only campus does with an original whose converted item is a library item that was deleted or is missing | Refused with `readOnlyLibrary`, as the file of any deleted or missing library item is (Spec 8 §3) (Area 33, stage 1, as built, 2026-12-23) | Convert it again into the machine's own folder, for that campus alone |
 | Spec 13 §5, step 1 (G-248) | The old file Optimize kept is dropped again after its converted item was deleted | The old item, still in the library, takes its place back in the cues; nothing is copied or converted (Area 33, stage 1, as built, 2026-12-23) | Convert it again, as a file that had left the library is |
 | Spec 13 §5 (G-249) | A second import asks for the original while the first is converting it | It doesn't wait. The conversion then ends `known` on that item and keeps nothing (Area 33, stage 1, as built, 2026-12-23) | Both stay, and the original's id leads to the converted one |
