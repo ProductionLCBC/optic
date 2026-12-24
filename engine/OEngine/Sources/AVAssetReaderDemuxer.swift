@@ -16,8 +16,9 @@ public enum DemuxError: Error {
 /// stalled that is forever. The asset is loaded asynchronously and waited on
 /// with a bound before any property is read.
 public enum AssetLoading {
-    public static func loaded(_ url: URL, timeout seconds: Double = 20) throws -> AVURLAsset {
-        let asset = AVURLAsset(url: url)
+    /// `precise` asks for times worked out from every sample, which a stream with no table of them needs (Spec 13 §5).
+    public static func loaded(_ url: URL, timeout seconds: Double = 20, precise: Bool = false) throws -> AVURLAsset {
+        let asset = AVURLAsset(url: url, options: precise ? [AVURLAssetPreferPreciseDurationAndTimingKey: true] : nil)
         let keys = ["tracks", "duration"]
         let done = DispatchSemaphore(value: 0)
         asset.loadValuesAsynchronously(forKeys: keys) { done.signal() }

@@ -82,7 +82,7 @@ public struct MediaFacts: Codable, Equatable, Sendable {
     public var transfer: MediaTransfer?
     /// How far the picture is turned clockwise to be shown upright: 0, 90, 180 or 270.
     public var turn: Int
-    /// Whether the picture is flipped left to right to be shown, before the turn.
+    /// Whether the picture is flipped left to right to be shown, once it is turned.
     public var mirrored: Bool
     /// Whether each frame is two fields.
     public var interlaced: Bool
