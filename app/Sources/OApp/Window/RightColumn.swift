@@ -283,6 +283,8 @@ public struct StripCell: Equatable, Sendable {
 
     public enum Kind: Equatable, Sendable {
         case empty, text, video, image, audio, slide, input
+        /// Spec 13 §9 — an audio set.
+        case audioSet
         /// Media the pool no longer lists, or a kind this build doesn't know: named by the engine's word.
         case other(String)
     }
@@ -355,7 +357,8 @@ public struct StripCell: Equatable, Sendable {
                     switch entry?.kind {
                     case .video: cell.kind = .video
                     case .image: cell.kind = .image
-                    case .audio, .audioSet: cell.kind = .audio
+                    case .audio: cell.kind = .audio
+                    case .audioSet: cell.kind = .audioSet
                     default: cell.kind = .other("media")
                     }
                     cell.isMissing = cell.isMissing || missing

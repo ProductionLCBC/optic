@@ -578,7 +578,7 @@ extension EditModel {
         }
         switch write.content {
         case .media(let media):
-            let name = model.store.media.first { $0.id == media.ref }.map { ($0.entry.path as NSString).lastPathComponent } ?? media.ref
+            let name = model.store.media.first { $0.id == media.ref }.map { MediaPool.name(of: $0.entry) } ?? media.ref
             return Strings.text(.editObjectWriteMedia, channel, name)
         case .text(let fields):
             let body = fields["body"] ?? fields.keys.sorted().first.flatMap { fields[$0] } ?? ""

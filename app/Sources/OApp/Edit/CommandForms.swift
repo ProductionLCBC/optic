@@ -76,7 +76,7 @@ public enum CommandForms {
     /// A pool item by its file's name, its kind dim beside it.
     public static func pool(_ context: BrowserContext) -> [FormChoice] {
         context.poolItems.map { item in
-            FormChoice(.text(item.id), (item.entry.path as NSString).lastPathComponent, detail: ShowWording.kind(item.entry.kind))
+            FormChoice(.text(item.id), MediaPool.name(of: item.entry), detail: ShowWording.kind(item.entry.kind))
         }
     }
 

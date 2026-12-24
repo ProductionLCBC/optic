@@ -2161,6 +2161,30 @@
         }
       }
     },
+    "drop.converting" : {
+      "comment" : "On a small cue cell: the dropped file is being converted. %@ is how far it is, such as 42%.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converting… %@"
+          }
+        }
+      }
+    },
+    "drop.converting.paused" : {
+      "comment" : "On a small cue cell: the conversion has paused so the show has the Mac to itself. %@ is how far it is, such as 42%.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converting… %@, paused"
+          }
+        }
+      }
+    },
     "drop.copyFailed" : {
       "comment" : "On a cue or a channel's cell: the file couldn't be copied. %@ is the system's reason.",
       "extractionState" : "manual",
@@ -2221,6 +2245,30 @@
         }
       }
     },
+    "drop.goLive" : {
+      "comment" : "A button on a channel's cell: puts the converted file on that channel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go Live"
+          }
+        }
+      }
+    },
+    "drop.goLive.label" : {
+      "comment" : "VoiceOver: the Go Live button on a channel's cell. %1$@ is the file's name, %2$lld the channel's number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go live with %1$@ on channel %2$lld"
+          }
+        }
+      }
+    },
     "drop.goesLive" : {
       "comment" : "On a channel's cell while a media tile is held over it. %1$lld is the channel's number, %2$@ its label.",
       "extractionState" : "manual",
@@ -2269,6 +2317,18 @@
         }
       }
     },
+    "drop.ready" : {
+      "comment" : "On a channel's cell: a dropped file was converted and waits for Go Live. %@ is its name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is ready"
+          }
+        }
+      }
+    },
     "drop.refused" : {
       "comment" : "On a cue or a channel's cell: the engine refused the file. %@ is the reason, a sentence of its own.",
       "extractionState" : "manual",
@@ -2277,6 +2337,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not imported. %@"
+          }
+        }
+      }
+    },
+    "drop.waiting" : {
+      "comment" : "On a small cue cell: the dropped file is in line to be converted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting to convert"
           }
         }
       }
@@ -15661,6 +15733,54 @@
         }
       }
     },
+    "import.cancel.label" : {
+      "comment" : "VoiceOver: the Cancel button beside a file being converted. %@ is its name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel converting %@"
+          }
+        }
+      }
+    },
+    "import.canceled" : {
+      "comment" : "An import or a conversion ended by its Cancel button. %@ is the file's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: canceled"
+          }
+        }
+      }
+    },
+    "import.cannotPlay" : {
+      "comment" : "Why Use the Original can't be pressed. %@ is a video format, such as AV1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project O can’t play %@"
+          }
+        }
+      }
+    },
+    "import.cannotPlayOrConvert" : {
+      "comment" : "Why a file didn't come in. %@ is a video format, such as AV1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project O can’t play %@, and it couldn’t be converted."
+          }
+        }
+      }
+    },
     "import.choose" : {
       "comment" : "The button of the file dialog that chooses media to import.",
       "extractionState" : "manual",
@@ -15669,6 +15789,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Import"
+          }
+        }
+      }
+    },
+    "import.converting" : {
+      "comment" : "A file being converted, before it is known how far it is. %@ is its name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: converting…"
+          }
+        }
+      }
+    },
+    "import.converting.left" : {
+      "comment" : "A file being converted. %1$@ is its name, %2$@ how far it is, such as 42%, %3$@ the time left, such as 14 s.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: converting… %2$@, about %3$@ left"
+          }
+        }
+      }
+    },
+    "import.converting.part" : {
+      "comment" : "A file being converted. %1$@ is its name, %2$@ how far it is, such as 42%.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: converting… %2$@"
+          }
+        }
+      }
+    },
+    "import.converting.paused" : {
+      "comment" : "A file whose conversion has paused so the show has the Mac to itself. %1$@ is its name, %2$@ how far it is, such as 42%.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: converting… %2$@, paused"
           }
         }
       }
@@ -15793,6 +15961,18 @@
         }
       }
     },
+    "import.left.minutes" : {
+      "comment" : "How long a conversion has left, in minutes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min"
+          }
+        }
+      }
+    },
     "import.more" : {
       "comment" : "In the pool's header when more imports are listed than fit. %lld is how many more.",
       "extractionState" : "manual",
@@ -15817,6 +15997,30 @@
         }
       }
     },
+    "import.notConverted" : {
+      "comment" : "A file that came into the pool unconverted, since converting it failed. %@ is its name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: couldn’t be converted, brought in as it is"
+          }
+        }
+      }
+    },
+    "import.notOptimized" : {
+      "comment" : "An item of the pool that couldn't be converted. %1$@ is its name, %2$@ the reason, a sentence of its own.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: not optimized. %2$@"
+          }
+        }
+      }
+    },
     "import.notSent" : {
       "comment" : "A file that came in, when what waited on it wasn't sent. %1$@ is its name, %2$@ what wasn't sent, a sentence of its own.",
       "extractionState" : "manual",
@@ -15829,6 +16033,18 @@
         }
       }
     },
+    "import.optimized" : {
+      "comment" : "An item of the pool was converted, and the new file took its place. %@ is its name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: optimized"
+          }
+        }
+      }
+    },
     "import.refused" : {
       "comment" : "A file the engine refused. %1$@ is its name, %2$@ the reason, a sentence of its own.",
       "extractionState" : "manual",
@@ -15837,6 +16053,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@: not imported. %2$@"
+          }
+        }
+      }
+    },
+    "import.setMade" : {
+      "comment" : "A folder of songs that came into the pool as one audio set. %@ is the folder's name, which is the set's.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: in the pool as an audio set"
+          }
+        }
+      }
+    },
+    "import.useOriginal" : {
+      "comment" : "A button beside a file that waits to be converted or is being converted: brings it in as it is, at once.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the Original"
+          }
+        }
+      }
+    },
+    "import.useOriginal.label" : {
+      "comment" : "VoiceOver: the Use the Original button. %@ is the file's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the original of %@"
+          }
+        }
+      }
+    },
+    "import.waiting" : {
+      "comment" : "A file in line to be converted as it comes into the pool. %@ is its name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: waiting to convert"
           }
         }
       }
@@ -16725,6 +16989,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Audio"
+          }
+        }
+      }
+    },
+    "kind.audioSet" : {
+      "comment" : "The kind of an item made of several songs that play as one.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio set"
           }
         }
       }
@@ -19093,6 +19369,42 @@
         }
       }
     },
+    "pool.details.converted" : {
+      "comment" : "In a media item's details: it was converted by hand, for no fault of its own.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "converted"
+          }
+        }
+      }
+    },
+    "pool.details.convertedFrom" : {
+      "comment" : "In a media item's details: what it was before it was converted. %@ is a list such as “HDR, rotated”.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "converted from %@"
+          }
+        }
+      }
+    },
+    "pool.details.crossfade" : {
+      "comment" : "In an audio set's details: how long each song crosses into the next. %@ is a number of seconds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "crossfade %@ s"
+          }
+        }
+      }
+    },
     "pool.details.gain" : {
       "comment" : "In a media item's details: its default gain. %@ is the number.",
       "extractionState" : "manual",
@@ -19129,6 +19441,18 @@
         }
       }
     },
+    "pool.details.silence" : {
+      "comment" : "In a converted item's details. %@ is a number of seconds, such as 0.8.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sound ended %@ s before the picture, silence added"
+          }
+        }
+      }
+    },
     "pool.details.size" : {
       "comment" : "A media item's width and height in pixels, each a whole number written without separators.",
       "extractionState" : "manual",
@@ -19149,6 +19473,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "sound"
+          }
+        }
+      }
+    },
+    "pool.details.soundAfter" : {
+      "comment" : "In a media item's details. %@ is a number of seconds, such as 0.8.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sound ends %@ s after the picture"
+          }
+        }
+      }
+    },
+    "pool.details.soundBefore" : {
+      "comment" : "In a media item's details. %@ is a number of seconds, such as 0.8.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sound ends %@ s before the picture"
           }
         }
       }
@@ -19281,6 +19629,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Small"
+          }
+        }
+      }
+    },
+    "pool.songs" : {
+      "comment" : "On an audio set's tile and in its details: how many songs it has.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld song"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld songs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "pool.songsMissing" : {
+      "comment" : "An amber tag on an audio set's tile: how many of its songs aren't there.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld missing"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld missing"
+                }
+              }
+            }
           }
         }
       }
@@ -19801,6 +20197,114 @@
         }
       }
     },
+    "reason.codec" : {
+      "comment" : "Why a video is converted, in a list: its format is one Project O doesn't play, and it has no name here.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "another format"
+          }
+        }
+      }
+    },
+    "reason.decoder" : {
+      "comment" : "Why a video is converted, in a list: this Mac has no hardware to decode it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no hardware decoder"
+          }
+        }
+      }
+    },
+    "reason.fields" : {
+      "comment" : "Why a video is converted, in a list: each frame is two half pictures.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "interlaced"
+          }
+        }
+      }
+    },
+    "reason.hdr" : {
+      "comment" : "Why a video is converted, in a list such as “HDR, rotated”: its picture is high dynamic range.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HDR"
+          }
+        }
+      }
+    },
+    "reason.heavy" : {
+      "comment" : "Why a video is converted, in a list: its file is very large for its length.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "very large"
+          }
+        }
+      }
+    },
+    "reason.pixels" : {
+      "comment" : "Why a video is converted, in a list: its pixels aren't square.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stretched"
+          }
+        }
+      }
+    },
+    "reason.rotated" : {
+      "comment" : "Why a video is converted, in a list: it is stored on its side, as phone video is.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rotated"
+          }
+        }
+      }
+    },
+    "reason.size" : {
+      "comment" : "Why a video is converted, in a list: it is wider or taller than 4096 pixels.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "over 4096 pixels"
+          }
+        }
+      }
+    },
+    "reason.wideColor" : {
+      "comment" : "Why a video is converted, in a list: its colors are wider than the screens'.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "wide color"
+          }
+        }
+      }
+    },
     "rejected.archived" : {
       "comment" : "The engine refused an edit of an archived playlist.",
       "extractionState" : "manual",
@@ -19837,6 +20341,18 @@
         }
       }
     },
+    "rejected.canceled" : {
+      "comment" : "An import or a conversion ended because someone canceled it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It was canceled."
+          }
+        }
+      }
+    },
     "rejected.changed" : {
       "comment" : "The engine refused to import a file.",
       "extractionState" : "manual",
@@ -19857,6 +20373,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "It has changed since, so that can’t be put back."
+          }
+        }
+      }
+    },
+    "rejected.convertFailed" : {
+      "comment" : "The engine refused to import a file it had to convert first.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It couldn’t be converted, and Project O can’t play it as it is."
           }
         }
       }
@@ -23317,6 +23845,30 @@
         }
       }
     },
+    "tag.hdr" : {
+      "comment" : "An amber tag on a pool item that wouldn't play right: high dynamic range.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HDR"
+          }
+        }
+      }
+    },
+    "tag.interlaced" : {
+      "comment" : "An amber tag on a pool item that wouldn't play right: each frame is two half pictures.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interlaced"
+          }
+        }
+      }
+    },
     "tag.live" : {
       "comment" : "Read by VoiceOver on whatever is live.",
       "extractionState" : "manual",
@@ -23365,6 +23917,18 @@
         }
       }
     },
+    "tag.noDecoder" : {
+      "comment" : "An amber tag on a pool item that wouldn't play right: this Mac has no hardware to decode it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No decoder"
+          }
+        }
+      }
+    },
     "tag.noSound" : {
       "comment" : "A red tag on a channel in the strip whose clip plays on silent because its sound couldn't be read.",
       "extractionState" : "manual",
@@ -23373,6 +23937,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No sound"
+          }
+        }
+      }
+    },
+    "tag.over4096" : {
+      "comment" : "An amber tag on a pool item that wouldn't play right: wider or taller than 4096 pixels.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over 4096"
+          }
+        }
+      }
+    },
+    "tag.rotated" : {
+      "comment" : "An amber tag on a pool item that wouldn't play right: stored on its side.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotated"
+          }
+        }
+      }
+    },
+    "tag.stretched" : {
+      "comment" : "An amber tag on a pool item that wouldn't play right: its pixels aren't square.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stretched"
           }
         }
       }
@@ -23397,6 +23997,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "updated"
+          }
+        }
+      }
+    },
+    "tag.wideColor" : {
+      "comment" : "An amber tag on a pool item that wouldn't play right: colors wider than the screens'.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wide color"
           }
         }
       }
@@ -25110,6 +25722,30 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld presets"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "use.sets" : {
+      "comment" : "A count of audio sets that play a song.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld audio set"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld audio sets"
                 }
               }
             }

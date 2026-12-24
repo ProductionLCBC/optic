@@ -58,6 +58,7 @@ public enum HistoryKind: Equatable, Sendable, CaseIterable {
             case .set(let path, _):
                 // A title or a label is a name; any other field is a change.
                 let field = path.split(separator: ".").last.map { String($0) } ?? path
+                if case .media = edit.address { return field == "name" ? .rename : .change }
                 return field == "title" || field == "label" ? .rename : .change
             case .rename: return .rename
             case .create, .insert: return .add
@@ -123,7 +124,7 @@ public enum EditedObject: Equatable, Sendable {
             case .cue(let list, _): return .cue(list: listTitle(list))
             case .folder(let path): return .folder(path)
             case .media(let id):
-                let named = media.first { $0.id == id }.map { $0.entry.name ?? ($0.entry.path as NSString).lastPathComponent }
+                let named = media.first { $0.id == id }.map { MediaPool.name(of: $0.entry) }
                 return .media(named ?? id ?? edit.action.createdName ?? "")
             case .numbered(let type, let number?): return .numbered(type, number)
             case .slot(let stack, let channel): return .slot(stack: stack, channel: channel)
@@ -132,7 +133,7 @@ public enum EditedObject: Equatable, Sendable {
             default: return .library
             }
         case .media(.delete(let id, _)):
-            return .media(media.first { $0.id == id }.map { ($0.entry.path as NSString).lastPathComponent } ?? id)
+            return .media(media.first { $0.id == id }.map { MediaPool.name(of: $0.entry) } ?? id)
         case .systemRestoreList(let list, _): return .list(listTitle(list))
         default: return .library
         }

@@ -19,6 +19,9 @@ public final class ShowModel {
         case layout
         /// Only what a cue's cell or a strip's cell says about a drop: an import's progress, or why nothing was sent.
         case dropNotes
+        /// Only the jobs the pool's header lists (Spec 13 §8): a conversion says how far it is four times a second for
+        /// minutes, and nothing else of the pool is drawn again for it.
+        case jobs
         /// Edit mode's regions: its Browser, workspace, monitors and inspector (Spec 11 §2).
         case edit
         /// Only the Objects page's stage: a grade's pictures as they come, while a video plays (Spec 11 §9, G-43).
@@ -247,6 +250,8 @@ public final class ShowModel {
         if changes.contains(.engine) { out.formUnion([.left, .pool, .grid]) }
         // Spec 10 §12 — the lock's sheets follow the lock (Area 18).
         lock.storeChanged(changes)
+        // Spec 13 §8 — a file ready to go live is offered only while its channel holds what it held.
+        imports.storeChanged(changes)
         if out.contains(.grid), thumbnailOnly == nil { rebuildGrid() }
         if changes.contains(.live), grid.liveCell != nil { followLiveSoon() }
         // What edit mode shows of the channels, kept in either mode so it is never compared with a stale one.

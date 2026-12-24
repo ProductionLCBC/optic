@@ -10,6 +10,8 @@ import OCore
 public enum FileKind {
     private static let kinds: [String: MediaKind] = [
         "mov": .video, "mp4": .video, "m4v": .video,
+        // Spec 13 §2, `codec` — the containers macOS reads that Spec 8 doesn't take, converted as they come in.
+        "mpg": .video, "mpeg": .video, "avi": .video, "3gp": .video,
         "png": .image, "jpg": .image, "jpeg": .image, "heic": .image, "tif": .image, "tiff": .image, "gif": .image,
         "wav": .audio, "aif": .audio, "aiff": .audio, "m4a": .audio, "mp3": .audio,
     ]
@@ -68,15 +70,24 @@ public enum NotSent: Equatable, Sendable {
     case engineEnded
 }
 
-/// One row of the pool header's jobs: a file on its way in.
+/// One row of the pool header's jobs: a file on its way in, or an item being
+/// converted by Optimize. Spec 13 §8 — "Every job is shown, whoever asked for it."
 public struct ImportRow: Equatable, Sendable {
     public enum State: Equatable, Sendable {
         /// The app is copying it to the staging folder (Spec 8 §3, "Staged").
         case copying
         /// The engine has it; its progress, when it has said.
         case importing(progress: Double?)
+        /// Spec 13 §8 — ""waiting to convert" in line".
+        case waiting
+        /// Spec 13 §8 — ""Baptism.mov: converting… 42%, about 14 s left" ...; "converting… 42%, paused" while it gives way."
+        case converting(progress: Double?, secondsLeft: Int?, paused: Bool)
         /// "`imported` or `known`".
         case done(known: Bool)
+        /// Spec 13 §5, "When it fails" — "it comes in as it is, and the row says so".
+        case notConverted
+        /// Spec 13 §9 — a folder's songs came in, and the set of them was made, or was there already.
+        case setMade(known: Bool)
         /// The engine refused it, with its reason's code.
         case refused(String)
         /// The copy failed, with the system's words.
@@ -95,22 +106,65 @@ public struct ImportRow: Equatable, Sendable {
     /// Whether an event has named this row's file yet.
     var isNamed = false
     var pending: PendingImport?
-    /// Whether Cancel is offered: something waits on it.
-    public var canCancel: Bool { pending != nil && !isOver }
+    /// Where the file was dropped from, to stage it again (Spec 13 §5, "The original later"); nil for a job others asked for.
+    var path: String?
+    /// How it was asked for: `media import "PATH" original` or `set` (Spec 13 §8).
+    var importAs: MediaImportAs?
+    /// Whether the command went, and its result, which names the job, hasn't come.
+    var awaitsResult = false
+    /// Spec 13 §7 — a job of `media optimize`.
+    public var isOptimize = false
+    /// Spec 13 §8 — why it waits, converts or was converted.
+    public var reasons: [OptimizeReason] = []
+    /// The format the engine can't play, as the engine names it: Use the Original can't bring that in.
+    public var unplayable: String?
+    /// Spec 13 §8 — "any file that waited or converted, one brought in with Use the Original among them": it never goes
+    /// live by itself.
+    var hasWaited = false
+
+    init(id: Int, name: String, state: State, job: String? = nil, isNamed: Bool = false, pending: PendingImport? = nil) {
+        self.id = id
+        self.name = name
+        self.state = state
+        self.job = job
+        self.isNamed = isNamed
+        self.pending = pending
+    }
+
+    /// Whether it waits for its conversion, or is being converted: the row, and the cell it was dropped on, then offer
+    /// Use the Original and Cancel (Spec 13 §8).
+    public var isConversion: Bool {
+        switch state {
+        case .waiting, .converting: return true
+        default: return false
+        }
+    }
+
+    /// Whether Cancel is offered: something waits on it, or it is a conversion that can be ended (Spec 13 §5).
+    public var canCancel: Bool { (pending != nil && !isOver) || isConversion }
+
+    /// Whether Use the Original is offered: "a waiting or converting import", and never an Optimize (Spec 13 §8).
+    public var offersOriginal: Bool { isConversion && !isOptimize }
 
     /// Whether it is finished, one way or another.
     public var isOver: Bool {
         switch state {
-        case .copying, .importing: return false
+        case .copying, .importing, .waiting, .converting: return false
         default: return true
         }
     }
 
-    /// "keeps refusals, with their reasons, until dismissed": a row that ended well leaves by itself.
+    /// "keeps refusals, with their reasons, until dismissed": a row that ended well leaves by itself, and so does one
+    /// ended by a Cancel. One brought in as it is stays, since the file isn't what was asked for (G-280).
     public var staysUntilDismissed: Bool {
-        if case .done = state { return false }
-        return isOver
+        switch state {
+        case .done, .setMade, .refused("canceled"): return false
+        default: return isOver
+        }
     }
+
+    /// Whether the app gave it up when the connection closed: an engine still there may have gone on with it.
+    var wasLost: Bool { state == .engineAway || state == .notSent(.engineEnded) }
 }
 
 /// What a cue's cell or a strip's cell says about a drop (Spec 10 §6, §7).
@@ -119,6 +173,11 @@ public enum DropNote: Equatable, Sendable {
     case copying(row: Int)
     /// "the cell shows the import's progress from the `media` topic, by the `job` its result names, with Cancel".
     case importing(row: Int, progress: Double?)
+    /// Spec 13 §8 — "A file dropped on a cue waits for its conversion as it waits for an import now ..., and the cell says
+    /// the same words with the same two buttons."
+    case converting(row: Int, name: String, state: ImportRow.State)
+    /// Spec 13 §8 — "The cell then says "Baptism.mov is ready" with Go Live, and Dismiss (choice OP-13)."
+    case ready(name: String)
     case refused(String)
     case copyFailed(String)
     case notSent(NotSent)
@@ -129,10 +188,25 @@ public enum DropNote: Equatable, Sendable {
     /// The row whose Cancel the cell offers.
     public var row: Int? {
         switch self {
-        case .copying(let row), .importing(let row, _): return row
+        case .copying(let row), .importing(let row, _), .converting(let row, _, _): return row
         default: return nil
         }
     }
+}
+
+/// Spec 13 §8 — a file dropped on a strip cell that waited or was converted, come in: "Go Live sends the write the drop
+/// would have sent. The offer goes when anything else is written to the channel, or it is cleared."
+public struct LiveOffer: Equatable, Sendable {
+    public var media: String
+    public var name: String
+    /// The channel as it was when the offer was made: another content, or none, and the offer goes.
+    var was: ChannelStamp
+}
+
+/// Spec 13 §9 — what a folder of songs dropped on the pool asks: "One Set, the default, and Separate Files (choice OP-8)".
+public enum FolderAnswer: Equatable, Sendable {
+    case oneSet
+    case separateFiles
 }
 
 /// Spec 8 §3, "Staged" — "A file dropped from outside both folders is first
@@ -165,12 +239,27 @@ public final class MediaImports {
         var folder: ObjCBool = false
         return FileManager.default.fileExists(atPath: path, isDirectory: &folder) && folder.boolValue
     }
+    /// The files a dropped folder holds, at any depth, by name; a test says so itself. Hidden files aren't among them.
+    public var folderFiles: (String) -> [String] = { path in
+        let folder = URL(fileURLWithPath: path)
+        guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) else { return [] }
+        return walker.compactMap { item in
+            guard let url = item as? URL, (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { return nil }
+            return url.lastPathComponent
+        }
+    }
+    /// How the window asks "Walk-in: 12 songs", One Set or Separate Files; nil is Cancel. With no window, its files come
+    /// in as files.
+    public var askFolder: ((_ name: String, _ songs: Int, _ answer: @escaping @MainActor (FolderAnswer?) -> Void) -> Void)?
     public private(set) var rows: [ImportRow] = []
     /// What each cue's cell says, by its list's and its own uuid; and each strip cell, by its channel.
     public private(set) var cueNotes: [String: DropNote] = [:]
     public private(set) var stripNotes: [Int: DropNote] = [:]
+    /// Spec 13 §8 — the files ready to go live, by channel (choice OP-13).
+    public private(set) var offers: [Int: LiveOffer] = [:]
     private var nextID = 0
-    private var early: [String: [MediaEvent]] = [:]
+    /// What a job said before a result of ours could name it, in the order the jobs were first heard of.
+    private var early: [(job: String, events: [MediaEvent])] = []
     private var noteTasks: [String: any ClockTask] = [:]
 
     /// How long a cell's last word stays, and a row that ended well.
@@ -182,17 +271,58 @@ public final class MediaImports {
 
     public static func key(list: String, cue: String) -> String { list + "/" + cue }
 
+    /// The jobs the header has room for: what must be read first, then what
+    /// is under way, then what ended well.
+    public func shown(limit: Int) -> [ImportRow] {
+        let ordered = rows.filter(\.staysUntilDismissed) + rows.filter { !$0.isOver } + rows.filter { $0.isOver && !$0.staysUntilDismissed }
+        return Array(ordered.prefix(limit))
+    }
+
     // MARK: - Starting an import
 
     /// Why no file can be imported now: the engine is away or silent, or the lock is on (Spec 8 §2).
     public var cannotImport: Unavailable? { model.store.cannotEdit(master: false) }
 
     /// Files dropped on the pool, or chosen with Import…: each is a row of its own. A folder is one row until its files are named.
+    ///
+    /// Spec 13 §9 — "A folder dropped on the pool that holds two or more files, all of them sound, asks first ... Any other
+    /// folder comes in as files": each such folder is asked about in its turn, once everything else has started.
     @discardableResult
     public func importFiles(_ paths: [String]) -> CannotEdit? {
         if let cannot = cannotImport { return .unavailable(cannot) }
-        for path in paths { start(path, pending: nil) }
+        var folders: [(path: String, songs: Int)] = []
+        for path in paths {
+            if askFolder != nil, let songs = songs(inFolder: path) { folders.append((path, songs)) } else { start(path, pending: nil) }
+        }
+        ask(folders[...])
         return nil
+    }
+
+    /// How many songs a folder of nothing else holds, by the files' names, or nil when it isn't one to ask about.
+    func songs(inFolder path: String) -> Int? {
+        guard isFolder(path) else { return nil }
+        let files = folderFiles(path)
+        guard files.count >= 2, files.allSatisfy({ FileKind.suggested(forPath: $0) == .audio }) else { return nil }
+        return files.count
+    }
+
+    private func ask(_ folders: ArraySlice<(path: String, songs: Int)>) {
+        guard let folder = folders.first, let askFolder else { return }
+        askFolder((folder.path as NSString).lastPathComponent, folder.songs) { [weak self] answer in
+            guard let self else { return }
+            // The lock may have come on, or the engine gone, while the question stood.
+            if answer != nil, let cannot = self.cannotImport {
+                self.model.say(.notSent(.unavailable(cannot)), at: .pool)
+                return
+            }
+            switch answer {
+            // "One Set sends `media import "PATH" set`."
+            case .oneSet?: self.start(folder.path, pending: nil, as: .set)
+            case .separateFiles?: self.start(folder.path, pending: nil)
+            case nil: break
+            }
+            self.ask(folders.dropFirst())
+        }
     }
 
     /// A file dropped on a cue, once its channel is chosen (Spec 10 §6, "Drops on the grid").
@@ -220,10 +350,18 @@ public final class MediaImports {
         return nil
     }
 
-    private func start(_ path: String, pending: PendingImport?) {
+    private func start(_ path: String, pending: PendingImport?, as importAs: MediaImportAs? = nil) {
         nextID += 1
-        let id = nextID
-        rows.append(ImportRow(id: id, name: (path as NSString).lastPathComponent, state: .copying, pending: pending))
+        var row = ImportRow(id: nextID, name: (path as NSString).lastPathComponent, state: .copying, pending: pending)
+        row.path = path
+        row.importAs = importAs
+        rows.append(row)
+        // Another file for the same channel takes the place of one that was ready to go live there.
+        if case .live(let channel, _)? = pending { offers[channel] = nil }
+        stage(row.id, path)
+    }
+
+    private func stage(_ id: Int, _ path: String) {
         tell(id)
         guard let stager else { return finish(id, .copyFailed("")) }
         stager.stage(path) { [weak self] result in
@@ -243,29 +381,56 @@ public final class MediaImports {
         guard let index = index(id) else { return }
         guard model.store.cannotSend == nil, let transmit = model.transmit else { return finish(id, .engineAway) }
         rows[index].state = .importing(progress: nil)
+        rows[index].awaitsResult = true
         tell(id)
-        transmit(.command(.media(.importFile(path: path)), source: .ui)) { [weak self] reply in
-            guard let self, let index = self.index(id), !self.rows[index].isOver else { return }
+        transmit(.command(.media(.importFile(path: path, as: rows[index].importAs)), source: .ui)) { [weak self] reply in
+            guard let self, let index = self.index(id) else { return }
+            self.rows[index].awaitsResult = false
+            defer { self.settleEarly() }
+            guard !self.rows[index].isOver else { return }
             guard let outcome = reply?.outcome else { return self.finish(id, .engineAway) }
             if outcome.kind == .rejected { return self.finish(id, .refused(outcome.rejection?.code ?? "")) }
             guard let job = outcome.job else { return }
             self.rows[index].job = job
             // What the job said before its result named it.
-            for event in self.early.removeValue(forKey: job) ?? [] { self.event(event) }
+            if let place = self.early.firstIndex(where: { $0.job == job }) {
+                for event in self.early.remove(at: place).events { self.event(event) }
+            }
         }
     }
 
-    // MARK: - What the engine says (Spec 8 §7, the `media` topic)
+    // MARK: - What the engine says (Spec 8 §7 and Spec 13 §8, the `media` topic)
+
+    /// Once no import of ours waits for its result, the jobs that are left were asked for elsewhere: they are shown too.
+    private func settleEarly() {
+        guard !rows.contains(where: \.awaitsResult) else { return }
+        let left = early
+        early = []
+        for (_, events) in left {
+            for event in events { show(event) }
+        }
+    }
 
     func event(_ event: MediaEvent) {
-        guard event.op == "import", let job = event.job else { return }
-        guard rows.contains(where: { $0.job == job }) else {
-            if early.count < 32 { early[job, default: []].append(event) }
+        guard event.op == "import" || event.op == "optimize", let job = event.job else { return }
+        // A job no row has may be one of ours whose result is still on its way.
+        guard rows.contains(where: { $0.job == job }) || !rows.contains(where: \.awaitsResult) || event.op == "optimize" else {
+            if let place = early.firstIndex(where: { $0.job == job }) {
+                early[place].events.append(event)
+            } else {
+                early.append((job, [event]))
+            }
             return
         }
+        show(event)
+    }
+
+    /// Brings the event's row up to date, or makes one: a folder's next file, or a job asked for from somewhere else.
+    private func show(_ event: MediaEvent) {
+        guard let job = event.job else { return }
         let file = event.file ?? ""
         let index: Int
-        if let named = rows.firstIndex(where: { $0.job == job && $0.isNamed && $0.name == file }) {
+        if let named = rows.lastIndex(where: { $0.job == job && $0.isNamed && $0.name == file }) {
             index = named
         } else if let first = rows.firstIndex(where: { $0.job == job && !$0.isNamed }) {
             // The row made when the file was dropped is the first file the engine names.
@@ -273,20 +438,37 @@ public final class MediaImports {
             if !file.isEmpty { rows[index].name = file }
             rows[index].isNamed = true
         } else {
-            // A folder's next file: a row of its own, with nothing waiting on it.
             nextID += 1
-            rows.append(ImportRow(id: nextID, name: file, state: .importing(progress: nil), job: job, isNamed: true))
+            var row = ImportRow(id: nextID, name: file, state: .importing(progress: nil), job: job, isNamed: true)
+            row.isOptimize = event.op == "optimize"
+            rows.append(row)
             index = rows.count - 1
         }
         let id = rows[index].id
-        guard !rows[index].isOver else { return }
+        // One given up when the connection closed is still under way in an engine that never ended.
+        guard !rows[index].isOver || (rows[index].wasLost && !(event.isDone && rows[index].state != .engineAway)) else { return }
         guard event.isDone else {
-            rows[index].state = .importing(progress: event.progress)
-            return tell(id)
+            let before = rows[index]
+            if !event.reasons.isEmpty { rows[index].reasons = event.reasons }
+            if let format = event.format { rows[index].unplayable = format }
+            switch event.state {
+            case "waiting":
+                rows[index].state = .waiting
+                rows[index].hasWaited = true
+            case "converting":
+                rows[index].state = .converting(progress: event.progress, secondsLeft: event.secondsLeft, paused: event.paused)
+                rows[index].hasWaited = true
+            default:
+                rows[index].state = .importing(progress: event.progress)
+            }
+            // The `media` query says again what the topic said.
+            if rows[index] != before || !before.isNamed { tell(id) }
+            return
         }
+        if let format = event.format { rows[index].unplayable = format }
         switch event.outcome {
         case "imported", "known":
-            imported(id, media: event.id ?? "", known: event.outcome == "known")
+            imported(id, media: event.id ?? "", known: event.outcome == "known", notConverted: event.note == "notConverted")
         case "refused":
             finish(id, .refused(event.reason ?? ""))
         default:
@@ -295,7 +477,7 @@ public final class MediaImports {
     }
 
     /// The file is in the pool: what waited on it is sent, or said not to have been.
-    private func imported(_ id: Int, media: String, known: Bool) {
+    private func imported(_ id: Int, media: String, known: Bool, notConverted: Bool) {
         guard let index = index(id) else { return }
         let pending = rows[index].pending
         var failure: NotSent?
@@ -314,15 +496,85 @@ public final class MediaImports {
                 failure = .cueGone
             }
         case .live(let channel, let was)?:
-            if ChannelStamp(model.store.channels[channel]) == was {
-                model.goLive(imported: media, on: channel, defaultGrade: grade)
-            } else {
+            if ChannelStamp(model.store.channels[channel]) != was {
                 failure = .channelChanged(channel: channel)
+            } else if rows[index].hasWaited {
+                // Spec 13 §8 — "never goes live by itself after a conversion, which may take minutes".
+                offers[channel] = LiveOffer(media: media, name: rows[index].name, was: was)
+            } else {
+                model.goLive(imported: media, on: channel, defaultGrade: grade)
             }
         case .replace(let old)?:
-            model.edit(Edits.replaceMedia(old: old, new: media), at: .pool)
+            // Spec 13 §5, "The original later" — "When that comes back `known` as the very item being replaced, it stages the
+            // file again and sends `media import "PATH" original`, which brings the file in as it is".
+            if media == old, rows[index].importAs == nil, let path = rows[index].path {
+                rows[index].importAs = .original
+                rows[index].job = nil
+                rows[index].isNamed = false
+                rows[index].state = .copying
+                return stage(id, path)
+            }
+            // The item itself, chosen to replace itself: there is nothing to replace.
+            if media != old { model.edit(Edits.replaceMedia(old: old, new: media), at: .pool) }
         }
-        finish(id, failure.map(ImportRow.State.notSent) ?? .done(known: known))
+        if let failure { return finish(id, .notSent(failure)) }
+        if media.hasPrefix(MediaID.setPrefix) { return finish(id, .setMade(known: known)) }
+        finish(id, notConverted ? .notConverted : .done(known: known))
+    }
+
+    // MARK: - Use the Original and Cancel (Spec 13 §5, §8)
+
+    /// Spec 13 §8 — "Use the Original, disabled where the engine can't play it ("Project O can't play AV1")": why it can't
+    /// be pressed on this row, or nil. Under the lock the engine refuses it as it does an import.
+    public enum CannotUseOriginal: Equatable, Sendable {
+        case unavailable(Unavailable)
+        case unplayable(format: String)
+    }
+
+    public func cannotUseOriginal(row: ImportRow) -> CannotUseOriginal? {
+        if let format = row.unplayable { return .unplayable(format: format) }
+        return cannotImport.map(CannotUseOriginal.unavailable)
+    }
+
+    /// Spec 13 §5 — "While a file waits or converts, `media original` drops the conversion and copies the original in as
+    /// it is". Sent for the one file, as the topic names it.
+    public func useOriginal(row id: Int) {
+        guard let index = index(id), rows[index].offersOriginal, cannotUseOriginal(row: rows[index]) == nil, let job = rows[index].job else { return }
+        model.edit(Sending([.media(.original(job: job, file: rows[index].name))]), at: .pool)
+    }
+
+    /// The pool row's Cancel. Spec 13 §5 — "Cancel, in the pool, sends `media cancel`, which ends an import that is waiting
+    /// or converting. Nothing comes in." While a file is only being copied, it drops what waited on it, as a cell's does.
+    public func cancelFromPool(row id: Int) {
+        guard let index = index(id) else { return }
+        guard rows[index].isConversion, let job = rows[index].job else { return cancel(row: id) }
+        guard cannotImport == nil else { return }
+        model.edit(Sending([.media(.cancel(job: job, file: rows[index].name))]), at: .pool)
+    }
+
+    // MARK: - Ready to go live (Spec 13 §8; OP-13)
+
+    /// "Go Live sends the write the drop would have sent." A live write, so the lock leaves it working (Spec 10 §12).
+    public func goLive(offerOn channel: Int) {
+        guard let offer = offers[channel], model.store.cannotSend == nil else { return }
+        withdraw(offerOn: channel)
+        model.goLive(imported: offer.media, on: channel, defaultGrade: model.store.media.first { $0.id == offer.media }?.entry.defaults.grade)
+    }
+
+    /// Dismiss: the file stays in the pool, and the cell has nothing more to say.
+    public func withdraw(offerOn channel: Int) {
+        guard offers.removeValue(forKey: channel) != nil else { return }
+        if case .ready? = stripNotes[channel] { stripNotes[channel] = nil }
+        model.changed([.dropNotes])
+    }
+
+    /// "The offer goes when anything else is written to the channel, or it is cleared", and when its item is deleted.
+    func storeChanged(_ changes: Set<StoreChange>) {
+        guard !offers.isEmpty, !changes.isDisjoint(with: [.channels, .media]), model.store.hasState else { return }
+        for (channel, offer) in offers {
+            let gone = model.store.media.first { $0.id == offer.media }?.isDeleted ?? false
+            if gone || ChannelStamp(model.store.channels[channel]) != offer.was { withdraw(offerOn: channel) }
+        }
     }
 
     // MARK: - Ending
@@ -330,13 +582,14 @@ public final class MediaImports {
     private func finish(_ id: Int, _ state: ImportRow.State) {
         guard let index = index(id) else { return }
         rows[index].state = state
+        rows[index].awaitsResult = false
         tell(id)
         rows[index].pending = nil
         if !rows[index].staysUntilDismissed {
             // A row that ended well leaves by itself.
             model.later(Self.seconds) { [weak self] in
                 self?.rows.removeAll { $0.id == id }
-                self?.model.changed([.pool])
+                self?.model.changed([.jobs])
             }
         }
     }
@@ -346,23 +599,23 @@ public final class MediaImports {
         guard let index = index(id), rows[index].pending != nil else { return }
         clearNote(for: rows[index].pending)
         rows[index].pending = nil
-        model.changed([.pool, .dropNotes])
+        model.changed([.jobs, .dropNotes])
     }
 
     /// A refusal is dismissed.
     public func dismiss(row id: Int) {
         rows.removeAll { $0.id == id && $0.isOver }
-        model.changed([.pool])
+        model.changed([.jobs])
     }
 
     public func dismissAll() {
         rows.removeAll(where: \.isOver)
-        model.changed([.pool])
+        model.changed([.jobs])
     }
 
     /// "the engine ending drops it too and may lose the import, so the cell says to drop the file again."
     func engineEnded() {
-        early = [:]
+        early = []
         for row in rows where !row.isOver {
             if row.pending != nil {
                 finish(row.id, .notSent(.engineEnded))
@@ -419,7 +672,8 @@ public final class MediaImports {
         switch row.state {
         case .copying: note = .copying(row: id)
         case .importing(let progress): note = .importing(row: id, progress: progress)
-        case .done: note = nil
+        case .waiting, .converting: note = .converting(row: id, name: row.name, state: row.state)
+        case .done, .notConverted, .setMade: note = nil
         case .refused(let reason):
             note = .refused(reason)
             lasts = true
@@ -440,12 +694,14 @@ public final class MediaImports {
             noteTasks["cue:" + key]?.cancel()
             if lasts { expire("cue:" + key) { [weak self] in self?.cueNotes[key] = nil } }
         case .live(let channel, _)?:
+            // What came in after a wait stays with the cell until it goes live or is dismissed (Spec 13 §8).
+            if note == nil, let offer = offers[channel] { note = .ready(name: offer.name) }
             stripNotes[channel] = note
             noteTasks["strip:\(channel)"]?.cancel()
             if lasts { expire("strip:\(channel)") { [weak self] in self?.stripNotes[channel] = nil } }
         default:
             break
         }
-        model.changed([.pool, .dropNotes])
+        model.changed([.jobs, .dropNotes])
     }
 }

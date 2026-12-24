@@ -180,7 +180,7 @@ It is answered `ok` with a `job` once the item is a present video that was neith
 
 JOB is a job's id as its command's result gave it, `j-` and eight hex digits. FILE is one file of a folder's job, as the topic names it; without it, every file of the job still waiting or converting. One that isn't is `unknownObject`; `original` for a file the engine can't play, and for `media optimize`, is `badValue`. Their OSC addresses follow Spec 2 §6's rule: `/o/media/optimize` `s:"sha256:…"`.
 
-**The `media` topic** gains the states `waiting` and `converting`, the second with `progress`, `for`, `secondsLeft` once it is known, and `paused`; the `op` `optimize` for §7's jobs; and on `done`, `for` and any `note`:
+**The `media` topic** gains the states `waiting` and `converting`, both with `for`, and with `format` where the engine can't play the original (added 2026-12-24, G-279); the second also with `progress`, `secondsLeft` once it is known, and `paused`; the `op` `optimize` for §7's jobs; and on `done`, `for` and any `note`:
 
 ```json
 { "type": "event", "topic": "media", "job": "j-3c1d9a20", "op": "import", "file": "Baptism.mov", "state": "converting",

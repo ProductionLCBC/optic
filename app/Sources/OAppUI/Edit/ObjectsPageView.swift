@@ -274,7 +274,7 @@ final class ObjectWorkspaceView: NSView {
         // "Used by, from `uses` (§3)".
         let media = model.store.media
         var lines = editing.objectState.usedBy.map { use in
-            EditModeWording.use(use, media: { id in media.first { $0.id == id }.map { ($0.entry.path as NSString).lastPathComponent } ?? id })
+            EditModeWording.use(use, media: { id in media.first { $0.id == id }.map { MediaPool.name(of: $0.entry) } ?? id })
         }
         if editing.objectState.usedMore { lines.append(Strings.text(.editObjectUsedMore)) }
         usedBy.stringValue = lines.isEmpty ? Strings.text(.editObjectUsedNone) : lines.joined(separator: "\n")

@@ -180,6 +180,7 @@ public enum ShowWording {
         case .video: return Strings.text(.kindVideo)
         case .image: return Strings.text(.kindImage)
         case .audio: return Strings.text(.kindAudio)
+        case .audioSet: return Strings.text(.kindAudioSet)
         case .slide: return Strings.text(.kindSlide)
         case .input: return Strings.text(.kindInput)
         case .other: return Strings.text(.kindMedia)
@@ -190,7 +191,8 @@ public enum ShowWording {
         switch kind {
         case .video: return Strings.text(.kindVideo)
         case .image: return Strings.text(.kindImage)
-        case .audio, .audioSet: return Strings.text(.kindAudio)
+        case .audio: return Strings.text(.kindAudio)
+        case .audioSet: return Strings.text(.kindAudioSet)
         case .slide, .template: return Strings.text(.kindSlide)
         }
     }

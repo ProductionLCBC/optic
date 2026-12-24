@@ -820,7 +820,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             } else {
                 if changes.contains(.gridZoom) { workspace.zoomChanged() }
                 // Show mode's changes that edit mode's regions show too: the pool's items, what is live, the outputs.
-                if changes.contains(.pool) { browser.refresh() }
+                if changes.contains(.pool) { browser.refresh() } else if changes.contains(.jobs) { browser.refreshJobs() }
                 if !changes.isDisjoint(with: [.right, .top, .grid]) { programPanel.refresh() }
             }
         }
@@ -836,7 +836,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             gridIsStale = false
             grid.refresh()
         }
-        if changes.contains(.pool) { pool.refresh() }
+        if changes.contains(.pool) { pool.refresh() } else if changes.contains(.jobs) { pool.refreshJobs() }
         if changes.contains(.right) {
             preview.refresh()
             nextRow.refresh()

@@ -99,6 +99,8 @@ public enum EditWording {
         "conflict": .rejectedConflict, "notInV1": .rejectedNotInV1, "noTrash": .rejectedNoTrash, "diskFull": .rejectedDiskFull,
         "noPasscode": .rejectedNoPasscode, "keychain": .rejectedKeychain, "unreadable": .rejectedUnreadable, "unsupported": .rejectedUnsupported,
         "changed": .rejectedChanged, "notListed": .rejectedNotListed,
+        // Spec 13 §8 — "The reasons a job is refused for gain `convertFailed` and `canceled`."
+        "convertFailed": .rejectedConvertFailed, "canceled": .rejectedCanceled,
         // Spec 10 §12 — the lock's requests (Area 18).
         "badPasscode": .rejectedBadPasscode, "tooManyAttempts": .rejectedTooManyAttempts, "notAdmin": .rejectedNotAdmin,
     ]
@@ -251,6 +253,7 @@ public enum EditWording {
         if use.macros > 0 { parts.append(Strings.counted(.useMacros, use.macros)) }
         if use.presets > 0 { parts.append(Strings.counted(.usePresets, use.presets)) }
         if use.keys > 0 { parts.append(Strings.counted(.useKeys, use.keys)) }
+        if use.sets > 0 { parts.append(Strings.counted(.useSets, use.sets)) }
         return joined(parts, locale: locale)
     }
 

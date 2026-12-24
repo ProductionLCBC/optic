@@ -11,7 +11,7 @@ extension MediaWorker {
     /// they came. Files that don't are copied past them." On the queue.
     func convert(_ item: ConversionItem) {
         line.join(item)
-        event(item.job, item.file, "waiting", op: item.op)
+        event(item.job, item.file, "waiting", op: item.op, more: Self.why(item))
         startNext()
     }
 
@@ -134,9 +134,18 @@ extension MediaWorker {
         }
     }
 
+    /// Spec 13 §8 — "Both have `for`, and `format` where the engine can't play the original" (added 2026-12-24, G-279),
+    /// so the pool can say why before a file's turn comes, and that Use the Original can't bring it in.
+    private static func why(_ item: ConversionItem) -> [String: JSONValue] {
+        var fields: [String: JSONValue] = ["for": .array(item.reasons.map { .string($0.rawValue) })]
+        if case .importing(_, _, false, let format?) = item.work { fields["format"] = .string(format) }
+        return fields
+    }
+
     /// Spec 13 §8 — the `converting` event: "with `progress`, `for`, `secondsLeft` once it is known, and `paused`".
     private func converting(_ item: ConversionItem, _ standing: ConversionLine.Standing) {
-        var more: [String: JSONValue] = ["for": .array(item.reasons.map { .string($0.rawValue) }), "paused": .bool(standing.paused)]
+        var more = Self.why(item)
+        more["paused"] = .bool(standing.paused)
         if let left = standing.secondsLeft { more["secondsLeft"] = .number(Double(left)) }
         event(item.job, item.file, "converting", op: item.op, progress: standing.share, more: more)
     }

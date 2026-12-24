@@ -314,6 +314,8 @@ class KitSearchField: NSSearchField {
 final class TagView: Surface {
     enum Style {
         case quiet, red, amber, dashedRed
+        /// Amber over a picture: its tint laid on the panel, so the words read on a bright one (Spec 13 §8, as drawn).
+        case amberOnPicture
     }
 
     private let label = Kit.label("", .small, weight: .medium)
@@ -335,6 +337,7 @@ final class TagView: Surface {
         case .quiet: return (Palette.strong, Palette.dimText, nil, false)
         case .red: return (Palette.liveTint, Palette.liveText, nil, false)
         case .amber: return (Palette.browsingTint, Palette.browsingText, nil, false)
+        case .amberOnPicture: return (Palette.browsingSolid, Palette.browsingText, nil, false)
         case .dashedRed: return (Palette.liveTint, Palette.liveText, Palette.live, true)
         }
     }
@@ -558,7 +561,7 @@ final class FlatButton: NSControl {
         let width = ceil((title as NSString).size(withAttributes: [.font: measuringFont]).width)
         if tagStyle != nil { return NSSize(width: width + 10, height: Kit.Height.tag) }
         // A segment has 12 points either side of its words, or, in a row too narrow for that, the well's 2.
-        let padding: CGFloat = style == .segment ? 2 * (isCompact ? Self.segmentInset : Kit.Space.regular) : 22
+        let padding: CGFloat = style == .segment ? 2 * (isCompact ? Self.segmentInset : Kit.Space.regular) : (isCompact ? Kit.Space.regular : 22)
         return NSSize(width: width + padding + (!showsChevron ? 0 : 14), height: max(Kit.Height.small, (textSize?.points ?? fontSize) + 12))
     }
 
@@ -619,7 +622,7 @@ final class FlatButton: NSControl {
         switch tag {
         case .quiet: return (state == .pressed ? Palette.strongPressed : Palette.strongHover, Palette.text)
         case .red, .dashedRed: return (state == .pressed ? Palette.liveTintPressed : Palette.liveTintHover, look.words)
-        case .amber: return (state == .pressed ? Palette.browsingTintPressed : Palette.browsingTintHover, look.words)
+        case .amber, .amberOnPicture: return (state == .pressed ? Palette.browsingTintPressed : Palette.browsingTintHover, look.words)
         }
     }
 
@@ -798,7 +801,7 @@ final class FlatButton: NSControl {
 
     /// The least room either side of a segment's words: the well's own 2 points (Spec 10 §4).
     static let segmentInset: CGFloat = Kit.Space.well
-    /// A segment in a row too narrow for its usual room: measured with the least.
+    /// A segment, or a button, in a row too narrow for its usual room: measured with the least.
     var isCompact = false { didSet { if isCompact != oldValue { refresh() } } }
 }
 

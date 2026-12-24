@@ -33,6 +33,8 @@ enum Palette {
     /// Spec 10 §4 — "Amber #F5A623 | Browsing away from live (§6), and warnings | amber at 18% | amber at 50% | #F3C06B".
     static let browsing = rgb(0xF5A623)
     static let browsingTint = rgb(0xF5A623, 0.18)
+    /// The amber tint as it looks on the panel, opaque: a tag that lies on a picture (Spec 13 §8).
+    static let browsingSolid = rgb(0x3D2D10)
     static let browsingTintHover = rgb(0xF5A623, 0.26)
     static let browsingTintPressed = rgb(0xF5A623, 0.34)
     static let browsingEdge = rgb(0xF5A623, 0.5)

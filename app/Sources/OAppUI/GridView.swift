@@ -195,6 +195,7 @@ enum TagDrawing {
         case .quiet: return (Palette.strong, nil, Palette.dimText)
         case .red: return (Palette.liveTint, nil, Palette.liveText)
         case .amber: return (Palette.browsingTint, nil, Palette.browsingText)
+        case .amberOnPicture: return (Palette.browsingSolid, nil, Palette.browsingText)
         case .dashedRed: return (Palette.liveTint, Palette.live, Palette.liveText)
         }
     }
@@ -324,6 +325,7 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         if let madeNote { return madeNote }
         let note = DropNoteView()
         note.onCancel = { [weak model] row in model?.imports.cancel(row: row) }
+        note.onOriginal = { [weak model] row in model?.imports.useOriginal(row: row) }
         addSubview(note)
         madeNote = note
         needsLayout = true
@@ -452,8 +454,10 @@ final class CueCellView: Surface, NSViewToolTipOwner {
     func refreshNote() {
         let note = section.listUuid.flatMap { model.imports.cueNotes[MediaImports.key(list: $0, cue: cell.uuid)] }
         guard note != nil || madeNote != nil else { return }
-        let name = note?.row.flatMap { row in model.imports.rows.first { $0.id == row }?.name } ?? ""
-        dropNote.show(note.map { ImportWording.note($0) }, row: note?.row, name: name)
+        let hadTwoLines = madeNote?.words?.hasTwoLines ?? false
+        dropNote.show(note, compact: !settings.showsThumbnails, model: model)
+        // A conversion's note takes the picture, a line its foot.
+        if dropNote.words?.hasTwoLines ?? false != hadTwoLines { needsLayout = true }
     }
 
     /// The trigger's words; the armed cue's count down (Spec 10 §6: "Auto 0:08" in amber).
@@ -595,8 +599,14 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         placed.note = NSRect(x: left, y: y + line + CGFloat(CueTileSize.noteGap), width: room, height: CGFloat(CueTileSize.noteHeight))
         places = placed
         // The drop's word lies along the foot of the picture, or along the top of a compact cell, over the chips.
-        madeNote?.frame = settings.showsThumbnails ? NSRect(x: placed.picture.minX + 3, y: placed.picture.maxY - 25, width: placed.picture.width - 6, height: 22)
-                                                   : NSRect(x: inset, y: 2, width: width - inset * 2, height: 22)
+        // A conversion's words, bar and buttons take the picture whole (Spec 13 §8).
+        if let madeNote, madeNote.words?.hasTwoLines ?? false, settings.showsThumbnails {
+            madeNote.frame = placed.picture
+        } else {
+            madeNote?.frame = settings.showsThumbnails
+                ? NSRect(x: placed.picture.minX + 3, y: placed.picture.maxY - 25, width: placed.picture.width - 6, height: 22)
+                : NSRect(x: inset, y: 2, width: width - inset * 2, height: 22)
+        }
         // The help on hover: the cell's, and each chip's own, and "+N"'s list.
         removeAllToolTips()
         addToolTip(bounds, owner: self, userData: nil)
