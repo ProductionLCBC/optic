@@ -138,6 +138,8 @@ public final class MediaWorker: @unchecked Sendable {
         public var files: [MediaLocation: MediaFileState]
         /// Spec 13 §2 — `machine.optimizeOnImport`: whether an import converts a file that needs it.
         public var optimizeOnImport: Bool
+        /// What the worker's own imports have reported and this doesn't hold yet (`current()`).
+        var reported = Reported()
 
         public init(library: MediaIndex = MediaIndex(), machine: MediaLocalIndex = MediaLocalIndex(), libraryWritable: Bool = false,
                     importFolder: String = "imports", cache: MediaCache = MediaCache(), missing: Set<String> = [],
@@ -275,13 +277,30 @@ public final class MediaWorker: @unchecked Sendable {
         var facts: MediaFacts?
     }
     var memo: [MediaLocation: Memo] = [:]
-    /// Ids an import reported, until the control thread's snapshot holds them.
-    var reportedIDs: Set<String> = []
-    /// Paths an import's copy took, until the snapshot holds them.
-    var claimed: Set<MediaLocation> = []
-    /// Spec 13 §5 — the originals of the converted files an import reported, each with the item it became, until the
-    /// snapshot holds them.
-    var convertedIDs: [String: String] = [:]
+    /// What an import has reported, until the control thread's snapshot holds it. It goes as that snapshot is published, and
+    /// not when the worker next looks at one: an item deleted before that look would be remembered for good, so its file
+    /// dropped again would be called known, or come in under a second name. Behind `lock`.
+    struct Reported {
+        /// Its ids.
+        var ids: Set<String> = []
+        /// The paths its copies took.
+        var claimed: Set<MediaLocation> = []
+        /// Spec 13 §5 — the originals of its converted files, each with the item it became.
+        var converted: [String: String] = [:]
+
+        mutating func forget(_ snap: Snapshot) {
+            if !converted.isEmpty { converted = converted.filter { snap.entry($0.value) == nil } }
+            if !ids.isEmpty { ids = ids.filter { snap.entry($0) == nil } }
+            if !claimed.isEmpty { claimed = claimed.filter { snap.entry(at: $0) == nil } }
+        }
+    }
+    private var reportedNow = Reported()
+
+    func remember(_ change: (inout Reported) -> Void) {
+        lock.lock()
+        defer { lock.unlock() }
+        change(&reportedNow)
+    }
     /// Spec 8 §5 — posters whose extraction failed this run, with their
     /// video's size and date then: tried again only once that file changes.
     var failedPosters: [MediaLocation: (source: MediaLocation, stat: MediaFileStat?)] = [:]
@@ -314,13 +333,17 @@ public final class MediaWorker: @unchecked Sendable {
     public func adopt(_ next: Snapshot) {
         lock.lock()
         snapshot = next
+        reportedNow.forget(next)
         lock.unlock()
     }
 
     func current() -> Snapshot {
         lock.lock()
         defer { lock.unlock() }
-        return snapshot
+        var now = snapshot
+        // The two together: what leaves the one is in the other.
+        now.reported = reportedNow
+        return now
     }
 
     /// Spec 8 §4 — "The engine walks the media root and `machine/media/` at
@@ -497,7 +520,6 @@ public final class MediaWorker: @unchecked Sendable {
 
     private func walk() {
         let snap = current()
-        forgetApplied(snap)
         let now = seams.now().timeIntervalSince1970
         var stats: [MediaLocation: (stat: MediaFileStat, modified: Double)] = [:]
         var walked: Set<MediaFolder> = []
@@ -552,7 +574,9 @@ public final class MediaWorker: @unchecked Sendable {
             }
         }
         report(.walked(MediaFindings(folders: walked, found: found, overrideTargets: targets)))
-        report(.event(["op": .string("walk"), "state": .string("done")]))
+        // Spec 13 §8 — how many videos' facts it read, so an app that has asked for the pool asks again (G-287).
+        let read = found.values.filter { if case .file(let file) = $0, file.facts != nil { return !factsKnown.contains(file.id) } else { return false } }.count
+        report(.event(["op": .string("walk"), "state": .string("done")].merging(read > 0 ? ["read": .number(Double(read))] : [:]) { $1 }))
         // Spec 8 §4 — a file still being written is read by a later walk, once it has held for two seconds.
         if let settles, let schedule = seams.schedule {
             lock.lock()
@@ -622,7 +646,7 @@ public final class MediaWorker: @unchecked Sendable {
         guard let id else { return nil }
         var read = known?.read
         let entry = snap.entry(id)
-        let wantsRead = (entry == nil && !reportedIDs.contains(id)) || entry.map(Self.lacksMetadata) == true
+        let wantsRead = (entry == nil && !snap.reported.ids.contains(id)) || entry.map(Self.lacksMetadata) == true
         if wantsRead, read == nil {
             guard let probed = seams.probe.read(url) else {
                 // "a file that doesn't open yet as a kind v1 takes ... is left for a later walk".
@@ -648,13 +672,6 @@ public final class MediaWorker: @unchecked Sendable {
         case .audio: return e.durationMs == nil
         case .audioSet, .slide, .template: return false
         }
-    }
-
-    /// What the snapshot now holds no longer needs remembering here.
-    func forgetApplied(_ snap: Snapshot) {
-        convertedIDs = convertedIDs.filter { snap.entry($0.value) == nil }
-        reportedIDs = reportedIDs.filter { snap.entry($0) == nil }
-        claimed = claimed.filter { snap.entry(at: $0) == nil }
     }
 
     // MARK: - Import (Spec 8 §3)
@@ -696,6 +713,8 @@ public final class MediaWorker: @unchecked Sendable {
         } else {
             files = [(source, source.lastPathComponent, "")]
         }
+        // A folder with nothing in it still ends its job, for whoever asked.
+        if isFolder.boolValue, files.isEmpty, !asSet { report(.decided(job: job, file: source.lastPathComponent, .refused(.unsupported, "a folder with no files in it"))) }
         var inPlace = false
         for file in files {
             if let location = location(of: file.url) {
@@ -816,9 +835,8 @@ public final class MediaWorker: @unchecked Sendable {
 
     /// Spec 8 §3, step 2, and Spec 13 §5, step 1 — what is there already for this id, or where its file goes.
     func place(for id: String, original: Bool, in snap: Snapshot) -> Placing {
-        forgetApplied(snap)
-        if reportedIDs.contains(id) { return .done(.known(id)) }
-        if !original, let became = convertedIDs[id] { return .done(.known(became)) }
+        if snap.reported.ids.contains(id) { return .done(.known(id)) }
+        if !original, let became = snap.reported.converted[id] { return .done(.known(became)) }
         switch MediaImport.decide(id: id, original: original, libraryWritable: snap.libraryWritable, library: snap.library, machine: snap.machine,
                                   state: { snap.files[$0] ?? .absent }) {
         case .known(let resolved): return .done(.known(resolved))
@@ -853,7 +871,7 @@ public final class MediaWorker: @unchecked Sendable {
     func bringIn(_ incoming: Incoming) {
         switch put(incoming) {
         case .success(let copied):
-            if let from = copied.optimized?.from { convertedIDs[from] = copied.file.id }
+            if let from = copied.optimized?.from { remember { $0.converted[from] = copied.file.id } }
             report(.copied(job: incoming.job, file: incoming.file, copied, note: incoming.note))
         case .failure(let refused):
             report(.decided(job: incoming.job, file: incoming.file, .refused(refused.reason, nil)))
@@ -879,7 +897,7 @@ public final class MediaWorker: @unchecked Sendable {
         var taken = Set(names(in: root, directory: MediaLocation(folder, directory) != nil ? directory : ""))
         let index = folder == .mediaRoot ? snap.library.entries.map(\.path) : snap.machine.entries.map(\.path)
         taken.formUnion(index.filter { !$0.isEmpty })
-        taken.formUnion(claimed.filter { $0.folder == folder }.map(\.path))
+        taken.formUnion(snap.reported.claimed.filter { $0.folder == folder }.map(\.path))
         guard var destination = MediaImport.destination(name: incoming.name, subfolder: incoming.subfolder, importFolder: incoming.importFolder, folder: folder,
                                                         taken: taken),
               var target = folders.url(for: destination) else { return .failure(Refused(reason: .changed)) }
@@ -964,8 +982,10 @@ public final class MediaWorker: @unchecked Sendable {
             failedPosters[location] = (destination, stat)
             log.warning("media \(op) of \(file): no poster, its first frame couldn't be extracted")
         }
-        reportedIDs.insert(id)
-        claimed.insert(destination)
+        remember {
+            $0.ids.insert(id)
+            $0.claimed.insert(destination)
+        }
         memo[destination] = Memo(stat: stat, id: id, read: metadata.map(MediaRead.media))
         return .success(MediaImport.Copied(location: destination,
                                            file: MediaFoundFile(id: id, size: stat.size, modified: stat.modified, read: metadata.map(MediaRead.media)),

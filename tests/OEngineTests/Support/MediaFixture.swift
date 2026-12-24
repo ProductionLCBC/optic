@@ -76,8 +76,10 @@ final class MediaFixture {
     final class FreeSpace: @unchecked Sendable {
         private let lock = NSLock()
         private var value: Int64 = 1 << 40
+        /// Runs as the worker asks, on its own thread: what comes just as a file's turn does.
+        var asked: (@Sendable () -> Void)?
         var bytes: Int64 {
-            get { lock.lock(); defer { lock.unlock() }; return value }
+            get { asked?(); lock.lock(); defer { lock.unlock() }; return value }
             set { lock.lock(); value = newValue; lock.unlock() }
         }
     }

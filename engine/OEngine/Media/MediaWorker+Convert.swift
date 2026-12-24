@@ -31,7 +31,7 @@ extension MediaWorker {
     /// An item that is there to be converted, itself and not what replaced it, and where its file is.
     private func optimizable(_ id: String, in snap: Snapshot) -> (entry: MediaEntry, location: MediaLocation)? {
         guard MediaResolver.chain(from: id, library: snap.library, machine: snap.machine).reached == id,
-              convertedIDs[id] == nil,
+              snap.reported.converted[id] == nil,
               let (entry, tier) = MediaResolver.entry(for: id, library: snap.library, machine: snap.machine), !entry.isDeleted,
               let location = MediaResolver.location(of: entry, tier: tier, overrides: snap.machine.overrides).location,
               MediaResolver.ownPresence(of: id, library: snap.library, machine: snap.machine, state: { snap.files[$0] ?? .absent }) == .ok else { return nil }
@@ -93,8 +93,10 @@ extension MediaWorker {
         let destination = folder.appendingPathComponent(".converting-\(item.job)-\(item.number).mov")
         let why = item.reasons.isEmpty ? "asked for" : item.reasons.map(\.rawValue).joined(separator: ", ")
         log.info("media: converting \(item.file) (\(why)), \(Self.megabytes(item.stat.size)) MB")
-        converting(item, ConversionLine.Standing(share: 0, secondsLeft: nil, paused: false))
-        let looked = Looked(), converted = item
+        // Within the line, as every word of it is: one canceled as its turn came has had its last (Spec 13 §8).
+        let converted = item
+        line.progressed(0, number: item.number) { self.converting(converted, $0) }
+        let looked = Looked()
         let started = seams.converter?.start(item.url, to: destination) { [weak self] news in
             guard let self else { return }
             let item = converted
@@ -233,7 +235,7 @@ extension MediaWorker {
             switch put(Incoming(job: item.job, file: item.file, op: item.op, url: made, name: name, importFolder: entry.folder ?? "", isOurs: true, id: id, stat: stat,
                                 metadata: metadata, place: place, optimized: optimized)) {
             case .success(let copied):
-                convertedIDs[item.id] = copied.file.id
+                remember { $0.converted[item.id] = copied.file.id }
                 report(.optimized(job: item.job, file: item.file, id: item.id, source: source, copied))
             case .failure(let refused): refuse(item, refused.reason, "its new file couldn't be put beside it")
             }
@@ -370,10 +372,12 @@ extension MediaWorker {
             if let poster = copied.poster.flatMap({ MediaLocation(copied.location.folder, $0) }), let url = folders.url(for: poster) {
                 try? FileManager.default.removeItem(at: url)
             }
-            reportedIDs.remove(copied.file.id)
-            claimed.remove(copied.location)
+            remember {
+                $0.ids.remove(copied.file.id)
+                $0.claimed.remove(copied.location)
+                $0.converted = $0.converted.filter { $0.value != copied.file.id }
+            }
             memo[copied.location] = nil
-            convertedIDs = convertedIDs.filter { $0.value != copied.file.id }
         }
     }
 

@@ -273,6 +273,34 @@ final class ConvertImportEngineTests: XCTestCase {
         XCTAssertEqual(media.control.publishedMedia.jobs, [])
     }
 
+    /// Canceled just as its turn came: its `done` is the last that is said of it, so no app is left with a job that never ends.
+    func test_aCancelAsItsTurnComesIsTheLastWord() throws {
+        let media = try fixture()
+        let job = "j-12345678"
+        let staged = try media.stage("phone.mov", "HDR phone")
+        media.free.asked = { [worker = media.worker!] in
+            // The first look at the disk is the import's own; the one as its turn comes finds it in hand.
+            if worker.line.isConverting { worker.cancel(job: job, file: nil) }
+        }
+        media.worker.importPath(job: job, path: staged.path)
+        media.settle()
+        let states = media.events(ofJob: job).compactMap { $0["state"]?.stringValue }
+        XCTAssertEqual(states.last, "done", "\(states)")
+        XCTAssertFalse(states.contains("converting"), "\(states)")
+        XCTAssertEqual(outcome(media, "phone.mov")?["reason"], .string("canceled"))
+        XCTAssertEqual(media.control.publishedMedia.jobs, [])
+    }
+
+    /// A folder with no file in it ends its job.
+    func test_anEmptyFolderIsRefused() throws {
+        let media = try fixture()
+        let folder = media.staging.appendingPathComponent("Nothing")
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("Inside"), withIntermediateDirectories: true)
+        media.importPath(folder)
+        XCTAssertEqual(outcome(media, "Nothing")?["outcome"], .string("refused"))
+        came(media, [])
+    }
+
     /// "It is for the Sunday morning when a file is wanted now": it waits for the file in hand, and not for the rest of a folder.
     func test_useTheOriginalPassesTheRestOfAFolder() throws {
         let asked = Asked()
@@ -440,6 +468,28 @@ final class ConvertImportEngineTests: XCTestCase {
 
     // MARK: - The item that went (§5, step 1)
 
+    /// What an import reported is remembered only until the library has it: an item deleted at once leaves neither its id nor
+    /// its name behind, so its file dropped again comes in, under its own name.
+    func test_anItemDeletedAtOnceLeavesNothingBehind() throws {
+        let media = try fixture()
+        for (file, bytes) in [("Clip.mov", "HDR clip"), ("Plain.mov", "plain clip"), ("Plain 2.mov", "another")] {
+            media.importPath(try media.stage(file, bytes))
+            let reported = media.worker.current().reported
+            XCTAssertEqual(reported.ids, [])
+            XCTAssertEqual(reported.claimed, [])
+            XCTAssertEqual(reported.converted, [:])
+            let id = try XCTUnwrap(outcome(media, file)?["id"]?.stringValue)
+            XCTAssertNil(media.run("media delete \(id)"))
+            came(media, [])
+            // The fake's conversion gives the same bytes twice, as no real one does.
+            if bytes.hasPrefix("HDR") { continue }
+            media.importPath(try media.stage(file, bytes))
+            XCTAssertNotEqual(outcome(media, file)?["outcome"], .string("refused"))
+            came(media, ["library/imports/" + file])
+            XCTAssertNil(media.run("media delete \(id)"))
+        }
+    }
+
     /// The id leads to a converted item that is deleted or missing: "the item it makes takes the old one's place".
     func test_theOriginalAgainAfterItsConvertedItemWent() throws {
         for removed in [false, true] {
@@ -564,9 +614,13 @@ final class ConvertImportEngineTests: XCTestCase {
             XCTAssertEqual(media.probe.asked.filter { $0 == (video.path as NSString).lastPathComponent }.count, 1, video.path)
             XCTAssertEqual(media.control.mediaCache.facts(of: video.id), FakeMediaProbe.plain)
         }
+        // The walk's last word says how many it read, and a walk that read none says nothing of it (Spec 13 §8; G-287).
+        func read() -> [JSONValue?] { media.mediaEvents.filter { $0["op"] == .string("walk") && $0["state"] == .string("done") }.map { $0["read"] } }
+        XCTAssertEqual(read().last, .number(Double(videos.count)))
         let asked = media.probe.asked.count
         media.walk()
         XCTAssertEqual(media.probe.asked.count, asked)
+        XCTAssertEqual(read().last, .some(nil))
         // Nor at the next launch: the cache has it.
         try media.launch(writable: false)
         XCTAssertEqual(media.probe.asked.count, asked)
