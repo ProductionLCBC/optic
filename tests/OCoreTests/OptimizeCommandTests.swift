@@ -105,6 +105,18 @@ final class OptimizeCommandTests: XCTestCase {
         XCTAssertEqual(try OSCMapping.command(from: OSCMessage("/o/channel/3/write", [.string("media \(S.walkIn)")])).get().mediaRef, S.walkIn)
     }
 
+    /// Spec 5 §4 as corrected 2026-12-23 — making a set is the one edit that names no item; any other is kept as read and
+    /// never runs, so what is printed is always what was meant.
+    func test_onlyMakingASetNamesNoItem() throws {
+        let create = #"{ "cmd": "edit.create", "object": "media", "value": { "name": "Walk-in", "tracks": ["\#(S.songs[0])"] } }"#
+        let made = try JSONCoding.decode(Command.self, from: JSONValue.parse(create))
+        XCTAssertFalse(made.isInvalid)
+        XCTAssertEqual(try parse(try XCTUnwrap(CommandText.print(made))).get(), made)
+        for object in [#"{"cmd": "edit.set", "object": "media", "path": "defaults.gain", "value": -3}"#, #"{"cmd": "edit.delete", "object": "media"}"#] {
+            XCTAssertTrue(try JSONCoding.decode(Command.self, from: JSONValue.parse(object)).isInvalid, object)
+        }
+    }
+
     // MARK: - What the validator refuses
 
     func reason(_ text: String, _ roots: (library: Library, machine: Machine) = AudioSetSample.roots()) -> RejectionReason? {

@@ -37,12 +37,16 @@ extension Editor {
                 guard updated != entry else { return (logged, nil) }
                 put(updated, tier: tier)
                 changes.append(LibraryChange(object: "media", address: ["media": .string(id)], paths: [path]))
-                return (logged, EditCommand(.media(id), .set(path: path, value: previous)))
+                return (logged, EditCommand(.media(id), previous.isNull ? .unset(path: path) : .set(path: path, value: previous)))
             }
             field = try mediaField(path)
             value = given
         case .unset(let path):
-            if isSet, ["name", "tracks", "crossfadeMs"].contains(path) { throw reject(.badValue, "an audio set always has its \(path)") }
+            if isSet, ["name", "tracks", "crossfadeMs"].contains(path) {
+                // Spec 5 §4 — the inverse of a set where the index had none: only an undo takes it.
+                guard context.restoring else { throw reject(.badValue, "an audio set always has its \(path)") }
+                return try editMedia(id, .set(path: path, value: .null), makeUUID: makeUUID)
+            }
             field = try mediaField(path)
             value = field == "loop" ? .bool(false) : .null
         case .delete where isSet:
@@ -134,7 +138,8 @@ extension Editor {
             let length = entry.kind == .audioSet
                 ? AudioSet(entry, library: library.mediaIndex, machine: machine.mediaLocal, isPresent: { _ in true }).durationMs(loops: false)
                 : entry.durationMs
-            if let duration = length, offset > duration {
+            // An undo puts back the offset there was, whatever length the songs give the set at that point of the step.
+            if !context.restoring, let duration = length, offset > duration {
                 throw reject(.badValue, "defaults.end's offset \(offset) ms is longer than the item, \(duration) ms")
             }
         }

@@ -43,18 +43,48 @@ extension MediaImport {
     /// again. Its cues have it back; nothing is copied, so the outcome is
     /// `known`.
     public static func takePlace(id: String, of gone: String, library: inout MediaIndex, machine: inout MediaLocalIndex, libraryWritable: Bool,
-                                 presence: (String) -> MediaPresence) -> (MediaImportOutcome, [MediaIndexChange]) {
+                                 state: (MediaLocation) -> MediaFileState) -> (MediaImportOutcome, [MediaIndexChange]) {
         guard let (entry, tier) = MediaResolver.entry(for: id, library: library, machine: machine),
               let location = MediaResolver.location(of: entry, tier: tier, overrides: machine.overrides).location else { return (.refused(.changed, nil), []) }
-        if tier == .library, !libraryWritable { return (.refused(.readOnlyLibrary, nil), []) }
-        guard isGone(gone, library: library, machine: machine, presence: presence) else { return (.known(id), []) }
-        return (.known(id), replaceGone(gone, by: id, from: nil, at: location, library: &library, machine: &machine))
+        guard isGone(gone, library: library, machine: machine, state: state) else { return (.known(id), []) }
+        guard canTakePlace(id, of: gone, library: library, machine: machine, libraryWritable: libraryWritable) else {
+            return (.refused(.readOnlyLibrary, nil), [])
+        }
+        return (.known(id), replaceGone(gone, by: id, from: nil, at: location, library: &library, machine: &machine, libraryWritable: libraryWritable))
     }
 
-    /// Whether an item is deleted or missing, or not there at all.
-    static func isGone(_ id: String, library: MediaIndex, machine: MediaLocalIndex, presence: (String) -> MediaPresence) -> Bool {
-        guard let (entry, _) = MediaResolver.entry(for: id, library: library, machine: machine) else { return true }
-        return entry.isDeleted || presence(id) != .ok
+    /// Spec 13 §5, step 1 and Spec 8 §3, the rows "Already in the media root"
+    /// and "Already in `machine/media/`" — the same original, imported from
+    /// where it lies: the item the walk has there, and the converted item that
+    /// has gone whose place it takes (`takePlace`). Nil for any other file.
+    public static func inPlaceTakes(_ found: MediaFound?, library: MediaIndex, machine: MediaLocalIndex,
+                                    state: (MediaLocation) -> MediaFileState) -> (id: String, of: String)? {
+        guard case .file(let file)? = found,
+              let resolved = MediaResolver.resolve(file.id, library: library, machine: machine), resolved.id != file.id, resolved.entry.optimized != nil,
+              isGone(resolved.id, library: library, machine: machine, state: state),
+              !isGone(file.id, library: library, machine: machine, state: state) else { return nil }
+        return (file.id, resolved.id)
+    }
+
+    /// Whether an item's own file is deleted or missing, or neither index holds the item.
+    static func isGone(_ id: String, library: MediaIndex, machine: MediaLocalIndex, state: (MediaLocation) -> MediaFileState) -> Bool {
+        MediaResolver.ownPresence(of: id, library: library, machine: machine, state: state) != .ok
+    }
+
+    /// The map that leads the item that went to the new one: the library's
+    /// while both are the library's, so every campus follows it; the machine's
+    /// own where either is only here.
+    private static func mapTier(from gone: String, to tier: MediaTier, library: MediaIndex, machine: MediaLocalIndex) -> MediaTier {
+        tier == .library && MediaResolver.entry(for: gone, library: library, machine: machine)?.tier == .library ? .library : .machine
+    }
+
+    /// Whether this machine may write what taking a place changes: the map
+    /// that leads the old id on, and a mapping of the library's that leaves the
+    /// new one, which would lead it straight back. A `readOnlyMasters` machine
+    /// changes nothing of the library's (Spec 8 §2).
+    static func canTakePlace(_ new: String, of gone: String, library: MediaIndex, machine: MediaLocalIndex,
+                             libraryWritable: Bool) -> Bool {
+        libraryWritable || (MediaResolver.entry(for: gone, library: library, machine: machine)?.tier == .machine && library.replaced[new] == nil)
     }
 
     /// Spec 13 §5, step 1 — "the item it makes takes the old one's place as a
@@ -63,13 +93,16 @@ extension MediaImport {
     /// old one go", with the original's own id: it leads to the new item, or,
     /// when the new item is the original itself, "the mapping from its own id
     /// goes". An item someone has set up keeps its own defaults, as it does
-    /// when it lands or replaces (Spec 8 §4, §6).
+    /// when it lands or replaces (Spec 8 §4, §6). `canTakePlace` has said this
+    /// machine may.
     static func replaceGone(_ gone: String, by new: String, from original: String?, at location: MediaLocation, library: inout MediaIndex,
-                            machine: inout MediaLocalIndex) -> [MediaIndexChange] {
-        guard let (old, tier) = MediaResolver.entry(for: gone, library: library, machine: machine) else { return [] }
+                            machine: inout MediaLocalIndex, libraryWritable: Bool) -> [MediaIndexChange] {
+        guard let old = MediaResolver.entry(for: gone, library: library, machine: machine)?.entry,
+              let newTier = MediaResolver.entry(for: new, library: library, machine: machine)?.tier else { return [] }
+        let tier = mapTier(from: gone, to: newTier, library: library, machine: machine)
         var changes: [MediaIndexChange] = []
         if let was = machine.replaced.removeValue(forKey: new) { changes.append(.unmapped(id: new, tier: .machine, was: was)) }
-        if tier == .library, let was = library.replaced.removeValue(forKey: new) { changes.append(.unmapped(id: new, tier: .library, was: was)) }
+        if libraryWritable, let was = library.replaced.removeValue(forKey: new) { changes.append(.unmapped(id: new, tier: .library, was: was)) }
         func map(_ from: String) {
             // The machine's own mapping would win over the library's.
             if tier == .library {
@@ -88,7 +121,7 @@ extension MediaImport {
         }
         if let i = machine.position(of: new) {
             inherit(&machine.entries[i])
-        } else if let i = library.position(of: new) {
+        } else if libraryWritable, let i = library.position(of: new) {
             inherit(&library.entries[i])
         }
         changes.append(.landed(old: gone, new: new, tier: tier, location: location))

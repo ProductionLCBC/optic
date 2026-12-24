@@ -92,19 +92,24 @@ extension Editor {
     /// Spec 5 §3 as corrected 2026-12-23 — "Only their `defaults` can be
     /// edited, and an audio set's `name`, `tracks` and `crossfadeMs` (Spec 13
     /// §9)": the set with one of the three changed, and what it was before.
-    /// Nil for a path that isn't one of them.
+    /// Nil for a path that isn't one of them. An undo "puts back exactly what
+    /// was there" (Spec 5 §6, check 5), what a hand edit left absent or out of
+    /// range included.
     func settingAudioSet(_ entry: MediaEntry, tier: MediaTier, _ path: String, _ value: JSONValue) throws -> (entry: MediaEntry, previous: JSONValue)? {
         var updated = entry
         let previous: JSONValue
         switch path {
         case "name":
             previous = entry.name.map(JSONValue.string) ?? .null
+            if context.restoring { updated.name = value.stringValue; break }
             updated.name = try audioSetName(value)
         case "tracks":
-            previous = .array((entry.tracks ?? []).map(JSONValue.string))
+            previous = entry.tracks.map { .array($0.map(JSONValue.string)) } ?? .null
+            if context.restoring, value.isNull { updated.tracks = nil; break }
             updated.tracks = try audioSetTracks(value, tier: tier, keeping: Set(entry.tracks ?? []))
         case "crossfadeMs":
             previous = entry.crossfadeMs.map { .number(Double($0)) } ?? .null
+            if context.restoring { updated.crossfadeMs = value.intValue; break }
             updated.crossfadeMs = try audioSetCrossfade(value)
         default:
             return nil
@@ -134,9 +139,9 @@ extension Editor {
     /// gone can still be put in another order; and an undo "puts back exactly
     /// what was there".
     private func audioSetTracks(_ value: JSONValue, tier: MediaTier, keeping old: Set<String>) throws -> [String] {
-        guard let items = value.arrayValue, !items.isEmpty else { throw reject(.badValue, "an audio set has at least one song") }
+        guard let items = value.arrayValue, !items.isEmpty || context.restoring else { throw reject(.badValue, "an audio set has at least one song") }
         return try items.map { item in
-            guard let id = item.stringValue, MediaID.isValid(id) else {
+            guard let id = item.stringValue, MediaID.isValid(id) || context.restoring else {
                 throw reject(.badValue, "tracks is a list of songs' ids, not \(CommandPrinter.valueText(item))")
             }
             if context.restoring || old.contains(id) { return id }

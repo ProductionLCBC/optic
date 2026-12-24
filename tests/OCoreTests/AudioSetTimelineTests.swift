@@ -74,6 +74,19 @@ final class AudioSetTimelineTests: XCTestCase {
         XCTAssertEqual(none.advanced(Cursor(position: 0), by: 1_000_000, loops: true), Cursor(position: 0), "and never spins")
     }
 
+    /// A length a damaged file or a hand edit gives is held to what a sound can be, and never overflows; a crossfade is held
+    /// to "0 to 15,000".
+    func test_absurdNumbersAreHeld() {
+        let absurd = Timeline(lengthsMs: Array(repeating: Int.max, count: 40) + [Int.min, 60_000], crossfadeMs: Int.max)
+        XCTAssertGreaterThan(absurd.end, 0)
+        XCTAssertEqual(absurd.lengths[40], 0)
+        XCTAssertEqual(absurd.overlaps[0], s(15))
+        XCTAssertNotNil(absurd.song(at: Cursor(position: absurd.end)))
+        XCTAssertEqual(absurd.advanced(Cursor(position: 0), by: Int.max / 4, loops: false).position, absurd.end)
+        XCTAssertEqual(Timeline(lengthsMs: [60_000, 60_000], crossfadeMs: 20_000).overlaps[0], s(15))
+        XCTAssertEqual(absurd.seeking(toMs: Int.max, loops: false).position, absurd.end)
+    }
+
     // MARK: - What sounds when
 
     func test_whatSoundsThroughACrossfade() {

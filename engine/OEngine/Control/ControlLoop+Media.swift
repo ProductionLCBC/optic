@@ -173,9 +173,9 @@ extension ControlLoop {
         let before = (library: library, machine: machine)
         var index = library.mediaIndex
         var local = machine.mediaLocal
-        let missingNow = missing
+        let files = mediaFiles
         let (outcome, changes) = MediaImport.apply(copied, library: &index, machine: &local, libraryWritable: libraryWritable,
-                                                   presence: { missingNow.contains($0) ? .missing : .ok }, now: variables.timestamp())
+                                                   state: { files[$0] ?? .absent }, now: variables.timestamp())
         library.mediaIndex = index
         machine.mediaLocal = local
         mediaFiles[copied.location] = .holds(copied.file.id)

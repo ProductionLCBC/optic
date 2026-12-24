@@ -265,6 +265,37 @@ final class AudioSetRunnerTests: XCTestCase {
         XCTAssertNotNil(library.mediaIndex.entry(made.id))
     }
 
+    /// One Save that shortens the list and the clear's offset: the undo puts the longer offset back before the songs that
+    /// give it room are there again.
+    func test_aSaveThatShortensASetAndItsOffsetIsUndoneWhole() throws {
+        library.mediaIndex.entries[library.mediaIndex.position(of: S.walkIn)!].defaults = MediaDefaults(end: EndAction(action: .clear, offsetMs: 120_000))
+        let before = library
+        _ = try send(["edit media \(S.walkIn) tracks [\"\(S.songs[2])\"]", "edit media \(S.walkIn) defaults.end { \"action\": \"clear\", \"offsetMs\": 10000 }"]).get()
+        _ = try send(["undo"]).get()
+        XCTAssertEqual(library, before)
+        _ = try send(["redo"]).get()
+        XCTAssertEqual(library.mediaIndex.entry(S.walkIn)?.defaults.end?.offsetMs, 10_000)
+    }
+
+    /// Spec 5 §6 — an undo "puts back exactly what was there": what a hand edit left out of a set, or out of range, too.
+    func test_whatAHandEditLeftComesBackOnUndo() throws {
+        let at = try XCTUnwrap(library.mediaIndex.position(of: S.walkIn))
+        library.mediaIndex.entries[at].name = nil
+        library.mediaIndex.entries[at].crossfadeMs = nil
+        library.mediaIndex.entries[at].tracks = nil
+        for crossfade in [nil, 20_000] {
+            library.mediaIndex.entries[at].crossfadeMs = crossfade
+            let before = library
+            _ = try send(["edit media \(S.walkIn) name \"Walk-in\"", "edit media \(S.walkIn) tracks [\"\(S.songs[2])\"]", "edit media \(S.walkIn) crossfadeMs 2000"]).get()
+            XCTAssertEqual(library.mediaIndex.entry(S.walkIn)?.crossfadeMs, 2000)
+            _ = try send(["undo"]).get()
+            XCTAssertEqual(library, before, "\(crossfade ?? 0)")
+            _ = try send(["redo"]).get()
+            XCTAssertEqual(library.mediaIndex.entry(S.walkIn)?.name, "Walk-in")
+            _ = try send(["undo"]).get()
+        }
+    }
+
     /// "Deleting one, `media delete set:…`, moves no file. The entry keeps `deletedAt`, as any deleted item does, and undo
     /// brings it back."
     func test_aDeleteAppliesAtOnceAndComesBack() throws {

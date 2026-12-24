@@ -172,6 +172,19 @@ public enum MediaResolver {
         presence(resolution, library: library.mediaIndex, machine: machine?.mediaLocal, state: state)
     }
 
+    /// Spec 8 §2 — the presence of the item with this id itself, by its own
+    /// file, whatever a `replaced` map leads its id to: what an import asks of
+    /// an original and of the item converted from it (Spec 13 §5). The
+    /// engine's `missing` set answers for what an id leads to, which is
+    /// another question. Missing for an id neither index holds.
+    public static func ownPresence(of id: String, library: MediaIndex, machine: MediaLocalIndex?,
+                                   state: (MediaLocation) -> MediaFileState) -> MediaPresence {
+        guard let (entry, tier) = entry(for: id, library: library, machine: machine) else { return .missing }
+        let (location, overridden) = location(of: entry, tier: tier, overrides: machine?.overrides ?? [:])
+        let itself = MediaResolution(chain: MediaChain(ids: [id]), entry: entry, tier: tier, location: location, overridden: overridden)
+        return presence(itself, library: library, machine: machine, state: state)
+    }
+
     /// Spec 13 §9 — the song a set's track is, or nil for one that is left
     /// out: "A song that is missing, or that a replace turned into something
     /// that isn't sound". A track that names a set is no song.

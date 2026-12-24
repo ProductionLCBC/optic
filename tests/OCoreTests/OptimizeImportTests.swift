@@ -33,7 +33,7 @@ final class OptimizeImportTests: XCTestCase {
     func decide(_ id: String, _ library: MediaIndex, _ machine: MediaLocalIndex = MediaLocalIndex(), original: Bool = false, writable: Bool = true,
                 missing: Set<String> = []) -> MediaImport.Decision {
         MediaImport.decide(id: id, original: original, libraryWritable: writable, library: library, machine: machine,
-                           presence: { missing.contains($0) ? .missing : .ok })
+                           state: W.files(library, machine, missing: missing))
     }
 
     // MARK: - What the file's id leads to (step 1)
@@ -75,6 +75,67 @@ final class OptimizeImportTests: XCTestCase {
         XCTAssertEqual(decide(o, index), .takesPlace(id: o, of: n))
         XCTAssertEqual(decide(o, index, missing: [o]), .copy(into: .mediaRoot, tier: .library, bringsBack: o, takesPlaceOf: n), "gone too, it comes back")
         XCTAssertEqual(decide(o, index, writable: false), .refused(.readOnlyLibrary))
+    }
+
+    /// Optimize's old file was thrown away in the Finder while its converted item plays on; then the original is asked for
+    /// (Replace with…, choosing it). Its own file is what counts, not the converted one its id leads to.
+    func test_anOriginalWhoseOwnFileWentComesInThoughItsConvertedItemIsThere() {
+        var index = library()
+        index.add(W.entry(o, "backgrounds/Baptism.mp4"))
+        XCTAssertEqual(decide(o, index, original: true, missing: [o]), .copy(into: .mediaRoot, tier: .library, bringsBack: o))
+        XCTAssertEqual(decide(o, index, missing: [o]), .known(n), "dropped on the pool it is the converted item, as ever")
+        var local = MediaLocalIndex()
+        let back = MediaImport.Copied(location: W.loc("imports/Baptism.mp4"), file: MediaFoundFile(id: o, size: 10, modified: "m"), metadata: nil,
+                                      tier: .library, bringsBack: o)
+        let (outcome, _) = MediaImport.apply(back, library: &index, machine: &local, libraryWritable: true, state: W.files(index, local, missing: [o]), now: W.now)
+        XCTAssertEqual(outcome, .imported(o))
+        XCTAssertEqual(index.entry(o)?.path, "imports/Baptism.mp4")
+        XCTAssertEqual(index.replaced, [o: n], "the replace the app sends next takes it out")
+        // What the engine says of the id itself is the converted item's presence, which is why the rules never ask it.
+        var world = F.load().library
+        world.mediaIndex = library()
+        world.mediaIndex.add(W.entry(o, "backgrounds/Baptism.mp4"))
+        let files: (MediaLocation) -> MediaFileState = { $0.path == "backgrounds/Baptism.mp4" ? .absent : .unhashed }
+        XCTAssertFalse(MediaResolver.missingIds(library: world, machine: Machine(), state: files).contains(o))
+        XCTAssertEqual(MediaResolver.ownPresence(of: o, library: world.mediaIndex, machine: nil, state: files), .missing)
+    }
+
+    /// The same original imported from where it lies in the media root, as a file dropped from there is.
+    func test_anOldFileImportedWhereItLiesTakesItsPlaceBack() throws {
+        var index = library(deleted: true), local = MediaLocalIndex()
+        index.add(W.entry(o, "backgrounds/Baptism.mp4"))
+        let found = W.file(o, read: nil)
+        let place = try XCTUnwrap(MediaImport.inPlaceTakes(found, library: index, machine: local, state: { _ in .unhashed }))
+        XCTAssertEqual(place.id, o)
+        XCTAssertEqual(place.of, n)
+        XCTAssertEqual(MediaImport.takePlace(id: place.id, of: place.of, library: &index, machine: &local, libraryWritable: true, state: { _ in .unhashed }).0, .known(o))
+        XCTAssertEqual(index.replaced, [n: o])
+        // With the converted item there it is that item, and any other file is as it was.
+        XCTAssertNil(MediaImport.inPlaceTakes(found, library: library(), machine: local, state: { _ in .unhashed }))
+        XCTAssertNil(MediaImport.inPlaceTakes(W.file(other), library: index, machine: local, state: { _ in .unhashed }))
+        XCTAssertNil(MediaImport.inPlaceTakes(.pending, library: index, machine: local, state: { _ in .unhashed }))
+        XCTAssertNil(MediaImport.inPlaceTakes(nil, library: index, machine: local, state: { _ in .unhashed }))
+    }
+
+    /// A campus converted a file for itself, and the library lists the original since: the converted item is the machine's,
+    /// so the machine's own map says who takes its place, and nothing of the library's changes.
+    func test_anOriginalInTheLibraryTakesThePlaceOfTheMachinesOwnConversion() {
+        let gone = MediaLocalIndex(entries: [Self.converted(n, from: o, "", defaults: MediaDefaults(gain: -3), deletedAt: "2026-12-23T12:00:00Z")], replaced: [o: n])
+        let central = MediaIndex(entries: [W.entry(o, "backgrounds/Baptism.mp4")])
+        XCTAssertEqual(decide(o, central, gone, writable: false), .takesPlace(id: o, of: n))
+        var index = central, local = gone
+        XCTAssertEqual(MediaImport.takePlace(id: o, of: n, library: &index, machine: &local, libraryWritable: false, state: { _ in .unhashed }).0, .known(o))
+        XCTAssertEqual(local.replaced, [n: o])
+        XCTAssertEqual(index, central)
+        // Its file missing too: a library item, which a read-only campus leaves to central; a writable machine brings it back where it was.
+        XCTAssertEqual(decide(o, central, gone, writable: false, missing: [o]), .refused(.readOnlyLibrary))
+        XCTAssertEqual(decide(o, central, gone, missing: [o]), .copy(into: .mediaRoot, tier: .library, bringsBack: o, takesPlaceOf: n))
+        index = central
+        local = gone
+        let (outcome, _) = apply(copied(o, "imports/Baptism.mp4", inPlaceOf: n, back: o), &index, &local, missing: [o])
+        XCTAssertEqual(outcome, .imported(o))
+        XCTAssertEqual(MediaResolver.resolve(n, library: index, machine: local)?.id, o)
+        XCTAssertNil(MediaResolver.chain(from: o, library: index, machine: local).loop)
     }
 
     /// "`media import "PATH" original`, which brings the file in as it is even when a `replaced` map names its id".
@@ -154,7 +215,7 @@ final class OptimizeImportTests: XCTestCase {
 
     func apply(_ copied: MediaImport.Copied, _ library: inout MediaIndex, _ machine: inout MediaLocalIndex, missing: Set<String> = [],
                writable: Bool = true) -> (MediaImportOutcome, [MediaIndexChange]) {
-        MediaImport.apply(copied, library: &library, machine: &machine, libraryWritable: writable, presence: { missing.contains($0) ? .missing : .ok },
+        MediaImport.apply(copied, library: &library, machine: &machine, libraryWritable: writable, state: W.files(library, machine, missing: missing),
                           now: W.now)
     }
 
@@ -226,7 +287,7 @@ final class OptimizeImportTests: XCTestCase {
         var index = library(deleted: true, defaults: MediaDefaults(gain: -3)), local = MediaLocalIndex()
         index.add(W.entry(o, "backgrounds/Baptism.mp4"))
         let (outcome, changes) = MediaImport.takePlace(id: o, of: n, library: &index, machine: &local, libraryWritable: true,
-                                                       presence: { $0 == self.o ? .ok : .deleted })
+                                                       state: { _ in .unhashed })
         XCTAssertEqual(outcome, .known(o))
         XCTAssertEqual(index.replaced, [n: o])
         XCTAssertEqual(index.entry(o)?.defaults.gain, -3)
@@ -234,7 +295,7 @@ final class OptimizeImportTests: XCTestCase {
         // One someone has set up keeps its own.
         var own = library(deleted: true, defaults: MediaDefaults(gain: -3))
         own.add(W.entry(o, "backgrounds/Baptism.mp4", defaults: MediaDefaults(loop: true)))
-        _ = MediaImport.takePlace(id: o, of: n, library: &own, machine: &local, libraryWritable: true, presence: { $0 == self.o ? .ok : .deleted })
+        _ = MediaImport.takePlace(id: o, of: n, library: &own, machine: &local, libraryWritable: true, state: { _ in .unhashed })
         XCTAssertEqual(own.entry(o)?.defaults, MediaDefaults(loop: true))
     }
 

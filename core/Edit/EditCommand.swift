@@ -366,6 +366,10 @@ extension EditCommand {
         default:
             throw EditCommand.corrupt("\(cmd) is not an edit")
         }
+        // Spec 5 §4 as corrected 2026-12-23 — only making a set names no media item, since the engine picks its id.
+        if case .media(nil) = address {
+            guard case .create = action else { throw EditCommand.corrupt("media must be an item's id") }
+        }
         self.init(address, action)
     }
 

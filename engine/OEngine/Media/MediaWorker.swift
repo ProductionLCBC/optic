@@ -675,7 +675,7 @@ public final class MediaWorker: @unchecked Sendable {
         forgetApplied(snap)
         if reportedIDs.contains(id) { return done(.known(id)) }
         let decision = MediaImport.decide(id: id, libraryWritable: snap.libraryWritable, library: snap.library, machine: snap.machine,
-                                          presence: { snap.missing.contains($0) ? .missing : .ok })
+                                          state: { snap.files[$0] ?? .absent })
         let folder: MediaFolder, tier: MediaTier, back: String?
         switch decision {
         case .known(let resolved): return done(.known(resolved))

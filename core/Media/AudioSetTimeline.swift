@@ -24,10 +24,16 @@ public struct AudioSetTimeline: Equatable, Sendable {
     /// the first song of the next pass.
     public let overlaps: [Int]
 
-    /// Spec 13 §9 — the songs' lengths, In to Out, and the set's crossfade.
+    /// The longest a song counts as, eleven days: past any sound there is, and
+    /// far enough inside a whole number that no list of them can overflow it. A
+    /// damaged file or a hand edit may say any length at all.
+    static let longestMs = 1_000_000_000
+
+    /// Spec 13 §9 — the songs' lengths, In to Out, and the set's crossfade,
+    /// "0 to 15,000" whatever the index says.
     public init(lengthsMs: [Int], crossfadeMs: Int) {
-        let lengths = lengthsMs.map { max(0, $0) * Self.samplesPerMs }
-        let crossfade = max(0, crossfadeMs) * Self.samplesPerMs
+        let lengths = lengthsMs.map { min(max(0, $0), Self.longestMs) * Self.samplesPerMs }
+        let crossfade = min(max(0, crossfadeMs), AudioSet.crossfadeRange.upperBound) * Self.samplesPerMs
         var starts: [Int] = []
         var overlaps: [Int] = []
         var at = 0
