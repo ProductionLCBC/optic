@@ -496,6 +496,22 @@ final class TimecodeFollowTests: XCTestCase {
         XCTAssertEqual(rig.engine.state.channels[1]?.content, .empty)
     }
 
+    /// "A channel's lock doesn't stop a file on it from following: moving isn't a write." Nor does it stop its Clear, which
+    /// is the engine's own (Spec 3 §8, "from `cue` and `timeline` sources only").
+    func test_aLockedChannelsFileFollows() throws {
+        let rig = try Rig()
+        rig.play("01:00:20:00")
+        rig.fire("end clear timecode at 01:00:00:00")
+        rig.seconds(1)
+        rig.send("channel 1 lock")
+        rig.play("01:00:40:00")
+        rig.seconds(1)
+        rig.assertOnSpot()
+        rig.play("01:02:00:00")
+        rig.seconds(0.5)
+        XCTAssertEqual(rig.engine.state.channels[1]?.content, .empty)
+    }
+
     /// Two channels at once, each on its own spot, and one beside them that follows nothing.
     func test_twoChannelsAtOnce() throws {
         let rig = try Rig()
