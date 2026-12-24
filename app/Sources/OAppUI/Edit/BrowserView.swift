@@ -18,6 +18,8 @@ final class MediaRowView: Surface, NSDraggingSource {
     var makeMenu: (() -> NSMenu?)?
     private var pressedAt: NSPoint?
     private var overlay: TagView?
+    private let glyph = Kit.label("", .title, color: Palette.dimText)
+    private var setGlyph: SetGlyphView?
 
     init(_ tile: PoolTile, machineRoot: URL?) {
         self.tile = tile
@@ -33,19 +35,32 @@ final class MediaRowView: Surface, NSDraggingSource {
             picture.image = PictureStore.shared.picture(at: root.appendingPathComponent(file)) { [weak self] in self?.picture.image = $0 }
         }
         name.stringValue = tile.name
-        let kind = ShowWording.kind(tile.kind)
+        // A sound's glyph, or an audio set's (Spec 13 §9), where another item has its picture.
+        glyph.stringValue = tile.kind == .audio ? "♪" : ""
+        glyph.alignment = .center
+        glyph.setAccessibilityElement(false)
+        if tile.kind == .audioSet { setGlyph = SetGlyphView(frame: .zero) }
+        var kind = ShowWording.kind(tile.kind)
+        if let songs = tile.songs { kind += " · " + Strings.counted(.poolSongs, songs) }
         detail.stringValue = tile.durationMs.map { Strings.text(.editMediaDetail, kind, TimeText.clock(ms: $0)) } ?? kind
         detail.textColor = Palette.faintText
-        for view in [picture, name, detail] as [NSView] { addSubview(view) }
+        for view in [picture, glyph, name, detail] as [NSView] { addSubview(view) }
+        if let setGlyph { addSubview(setGlyph) }
         switch tile.overlay {
         case .none: break
         case .missing: overlay = TagView(Strings.text(.tagMissing), style: .dashedRed)
         case .deleted: overlay = TagView(Strings.text(.tagDeleted), style: .dashedRed)
         }
+        // Spec 13 §8 and §9 — the pool's amber tag, at the row's end.
+        let marks = ImportWording.marks(tile)
+        if overlay == nil, let first = marks.first {
+            overlay = TagView(first, style: .amber)
+            toolTip = ([tile.name] + marks).joined(separator: " · ")
+        }
         if let overlay { addSubview(overlay) }
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel(([tile.name, detail.stringValue] + (overlay.map { [$0.text] } ?? [])).joined(separator: ", "))
+        setAccessibilityLabel(([tile.name, detail.stringValue] + (tile.overlay == .none ? marks : overlay.map { [$0.text] } ?? [])).joined(separator: ", "))
     }
 
     @available(*, unavailable)
@@ -54,6 +69,8 @@ final class MediaRowView: Surface, NSDraggingSource {
     override func layout() {
         super.layout()
         picture.frame = NSRect(x: 6, y: 5, width: 56, height: 32)
+        glyph.frame = NSRect(x: 6, y: 9, width: 56, height: 24)
+        setGlyph?.frame = picture.frame
         let x: CGFloat = 72
         let tagWidth = overlay?.fitting.width ?? 0
         name.frame = NSRect(x: x, y: 5, width: max(0, bounds.width - x - 6 - (tagWidth > 0 ? tagWidth + 6 : 0)), height: 16)
@@ -113,7 +130,10 @@ final class BrowserView: PanelView {
     private let document = FlippedDocument()
     private(set) var tiles: [PoolTileView] = []
     private(set) var rows: [MediaRowView] = []
-    private var jobs: [ImportRowView] = []
+    private(set) var jobs: [ImportRowView] = []
+    /// How many more jobs there are than the tab lists, and Dismiss All, as in the pool's header.
+    let moreJobs = Kit.label("", .small, color: Palette.dimText)
+    let dismissAll = FlatButton(Strings.text(.importDismissAll), style: .bare)
     /// Spec 11 §2 as corrected 2026-12-07 (Area 26) — Defaults…'s refusals "are listed at the tab's foot as an import's are":
     /// what show mode's pool header says, here while the Media tab shows.
     let notice = NoticeLabel()
@@ -151,7 +171,11 @@ final class BrowserView: PanelView {
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.documentView = document
-        for view in [tabs, search, filter, count, views, scroll, notice] as [NSView] { addSubview(view) }
+        dismissAll.textSize = .small
+        dismissAll.onPress = { [weak model] in model?.imports.dismissAll() }
+        moreJobs.isHidden = true
+        dismissAll.isHidden = true
+        for view in [tabs, search, filter, count, views, scroll, notice, moreJobs, dismissAll] as [NSView] { addSubview(view) }
         // "Files dropped on the tab are imported as on the pool (Spec 10 §6)".
         registerForDraggedTypes(Dragging.withFiles)
         refresh()
@@ -231,6 +255,11 @@ final class BrowserView: PanelView {
             switch entry.kind {
             case .defaults: self.host?.showDefaults(of: id, at: anchor ?? self)
             case .replace: self.host?.replace(media: id)
+            // Spec 13 §8 and §9 — a video's Optimize, a song's Add to Set ▸, a set's Edit Set….
+            case .optimize: self.model.optimize(media: id)
+            case .addToSet(let set): self.model.add(song: id, toSet: set)
+            case .newSet: self.host?.newSet(with: [id], at: anchor ?? self)
+            case .editSet: self.host?.editSet(id, at: anchor ?? self)
             case .reveal: self.host?.reveal(media: id)
             case .deleteMedia: self.model.deleteMedia(id)
             default: break
@@ -243,8 +272,12 @@ final class BrowserView: PanelView {
         let showsMedia = tab == .media
         for view in [search, filter, count, views, scroll] as [NSView] { view.isHidden = !showsMedia }
         if !showsMedia { notice.show(nil) }
-        jobs.forEach { $0.removeFromSuperview() }
-        jobs = []
+        if !showsMedia {
+            jobs.forEach { $0.removeFromSuperview() }
+            jobs = []
+            moreJobs.isHidden = true
+            dismissAll.isHidden = true
+        }
         let grid = showsMedia && model.settings.mediaView == .grid
         let list = showsMedia && !grid
         if !grid {
@@ -286,9 +319,19 @@ final class BrowserView: PanelView {
             order(rows)
         }
         // "with the jobs and the refusals listed at the tab's foot until dismissed".
-        jobs = model.imports.rows.suffix(3).map { ImportRowView($0, model: model) }
-        jobs.forEach { addSubview($0) }
+        refreshJobs()
         notice.show(model.notices[.pool])
+        needsLayout = true
+    }
+
+    /// The jobs alone, in place: what `.jobs` redraws while a file is converted (Spec 13 §8).
+    func refreshJobs() {
+        guard tab == .media else { return }
+        jobs = ImportRowView.update(jobs, with: model.imports.shown(limit: 3), in: self, model: model)
+        let hidden = model.imports.rows.count - jobs.count
+        moreJobs.isHidden = hidden <= 0
+        moreJobs.stringValue = hidden > 0 ? Strings.counted(.importMore, hidden) : ""
+        dismissAll.isHidden = hidden <= 0 || !model.imports.rows.contains(where: \.isOver)
         needsLayout = true
     }
 
@@ -316,14 +359,26 @@ final class BrowserView: PanelView {
         y += viewsSize.height + 10
         var foot = bounds.height
         let noticeHeight = notice.height(width: w - 24)
+        // Spec 10 §4 — 12 from the panel's foot, as from its sides.
+        if noticeHeight > 0 || !jobs.isEmpty { foot -= Kit.inset }
         if noticeHeight > 0 {
-            foot -= noticeHeight + 8
+            foot -= noticeHeight
             notice.frame = NSRect(x: 12, y: foot, width: w - 24, height: noticeHeight)
+            foot -= Kit.controlGap
         }
-        for job in jobs.reversed() {
-            foot -= ImportRowView.height + 2
-            job.frame = NSRect(x: 8, y: foot, width: w - 16, height: ImportRowView.height)
+        if !moreJobs.isHidden {
+            foot -= Kit.Height.small
+            let dismissWidth = dismissAll.isHidden ? 0 : dismissAll.fitting.width
+            dismissAll.frame = NSRect(x: w - 12 - dismissWidth + dismissAll.wordsInset, y: foot, width: dismissWidth, height: Kit.Height.small)
+            moreJobs.frame = NSRect(x: 12, y: foot + (Kit.Height.small - 14) / 2, width: max(0, w - 24 - dismissWidth - Kit.controlGap), height: 14)
+            foot -= ImportRowView.gap
         }
+        for (place, job) in jobs.reversed().enumerated() {
+            let height = job.height(width: w - 24)
+            foot -= height + (place > 0 ? ImportRowView.gap : 0)
+            job.frame = NSRect(x: 12, y: foot, width: w - 24, height: height)
+        }
+        if !jobs.isEmpty { foot -= Kit.controlGap }
         scroll.frame = NSRect(x: 0, y: y, width: w, height: max(0, foot - y))
         // "Grid, two tiles to a row, or List".
         let inner = w - 24

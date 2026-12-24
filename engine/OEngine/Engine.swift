@@ -210,6 +210,11 @@ public final class Engine: @unchecked Sendable {
                             maxChannelPasses: channelLimit)
         // Spec 4 §3 — what the render thread has taken decides when a released source's slot is used again.
         control.planTaken = { [render] in render.lastTakenPlanFrame }
+        // Spec 13 §6 — "The control thread reads these from the counters the engine already keeps."
+        control.strain = { [render, audio, pressure, thermal] in
+            ShowStrain(missedTicks: render.missedTicks, gpuBehind: render.lastTickStartedBehind, lateFrames: render.totalRepeats,
+                       underruns: audio?.underruns ?? 0, memory: pressure.level, heat: thermal.level)
+        }
         // Spec 4 §2 — "the wall clock is read only to stamp log lines": the engine's own, so its log's lines and
         // the command log's are stamped by one clock.
         log.setClock { variables.now() }
@@ -309,8 +314,8 @@ public final class Engine: @unchecked Sendable {
                                                tile: { entry in
                 guard let name = MediaPosters.tileName(of: entry), published.tiles.contains(name), let folder else { return nil }
                 return folder.appendingPathComponent(name).path
-            })
-            return .success(["media": .array(entries)])
+            }, facts: { published.facts[$0.id] })
+            return .success(["media": .array(entries), "jobs": .array(published.jobs)])
         }
     }
 
@@ -698,6 +703,8 @@ public final class Engine: @unchecked Sendable {
                 planRing.publish(control.build(for: control.model.frame + 1, now: clock.now()), sinks: outputSinks.set)
                 finishBuild()
             }
+            // Spec 13 §5 — what came into the library as the engine was told to stop has its entry there too.
+            control.absorbLastMedia(frame: control.model.frame, now: clock.now())
             control.flushDocuments(now: clock.now())
             // Spec 9 §3 — a snapshot the worker has in hand is written whole before the engine goes.
             control.snapshots?.waitUntilIdle()

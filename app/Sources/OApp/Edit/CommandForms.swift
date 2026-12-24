@@ -76,9 +76,33 @@ public enum CommandForms {
     /// A pool item by its file's name, its kind dim beside it.
     public static func pool(_ context: BrowserContext) -> [FormChoice] {
         context.poolItems.map { item in
-            FormChoice(.text(item.id), (item.entry.path as NSString).lastPathComponent, detail: ShowWording.kind(item.entry.kind))
+            FormChoice(.text(item.id), MediaPool.name(of: item.entry), detail: ShowWording.kind(item.entry.kind))
         }
     }
+
+    /// What a write or a delete can name: the pool's items, then its audio sets (Spec 13 §9).
+    public static func poolAndSets(_ context: BrowserContext) -> [FormChoice] {
+        var sets = sets(context)
+        let items = pool(context)
+        if !items.isEmpty, !sets.isEmpty { sets[0].separatorBefore = true }
+        return items + sets
+    }
+
+    /// The audio sets by name, each with its number of songs.
+    static func sets(_ context: BrowserContext) -> [FormChoice] {
+        context.sets.map { FormChoice(.text($0.id), MediaPool.name(of: $0.entry), detail: Strings.counted(.poolSongs, $0.entry.tracks?.count ?? 0)) }
+    }
+
+    /// The videos Optimize can be asked for (Spec 13 §7), and the songs a set can have (§9).
+    static func videos(_ context: BrowserContext) -> [FormChoice] { items(context) { $0.entry.kind == .video && $0.entry.optimized == nil && $0.replacedBy == nil } }
+    static func songs(_ context: BrowserContext) -> [FormChoice] { items(context) { $0.entry.kind == .audio } }
+
+    private static func items(_ context: BrowserContext, where fits: (MediaItem) -> Bool) -> [FormChoice] {
+        context.poolItems.filter(fits).map { FormChoice(.text($0.id), MediaPool.name(of: $0.entry)) }
+    }
+
+    /// Whether the form's item is an audio set, which has no trims and no sync offset.
+    static func isSet(_ state: FormState) -> Bool { state.text("media").map(MediaID.isSet) ?? false }
 
     /// Spec 11 §4, G-201 — "the list, then the cue by its number and label, the list's cues read as this page reads them".
     static func cues(_ context: BrowserContext, list: Int?) -> [FormChoice]? {
@@ -219,7 +243,7 @@ public enum CommandForms {
         case .object(let object):
             return EditForms.rows(object, state, context: context)
         case .next, .previous, .disarm, .reset, .clearAll, .preflight, .snapshot, .undo, .redo, .mediaRebuild, .macro,
-             .historyJump, .freeze, .track, .build:
+             .historyJump, .freeze, .build:
             if case .reset = state.leaf { return [channel] }
             return []
         case .cue:
@@ -242,6 +266,11 @@ public enum CommandForms {
             return [channel, row(.editBrowserMode, [FormControl("mode", .segments([
                 FormChoice(.text("play"), Strings.text(.editBrowserPlay)), FormChoice(.text("pause"), Strings.text(.editBrowserPause)),
                 FormChoice(.text("stop"), Strings.text(.editBrowserStop)),
+            ]), width: .full)])]
+        case .track:
+            // Spec 13 §9 — "`channel N skip` and `back` move between songs".
+            return [channel, row(.editBrowserMode, [FormControl("direction", .segments([
+                FormChoice(.text("skip"), Strings.text(.transportNextSong)), FormChoice(.text("back"), Strings.text(.transportPreviousSong)),
             ]), width: .full)])]
         case .seek:
             return [channel, row(.editBrowserPosition, [field("position", "1:30"), unit(.editBrowserPastIn)])]
@@ -292,14 +321,26 @@ public enum CommandForms {
         case .mediaImport:
             return [row(.editBrowserPath, [FormControl("path", .field(placeholder: Strings.text(.editBrowserNoneChosen), numeric: false), width: .full,
                                                        enabled: false),
-                                           FormControl("path", .choose, width: .short)])]
+                                           FormControl("path", .choose, width: .short)]),
+                    // Spec 13 §8 — `media import "PATH" [original | set]`.
+                    row(.editBrowserImportAs, [pick("as", [
+                        FormChoice(.text("converted"), Strings.text(.editBrowserImportConverted)), FormChoice(.text("original"), Strings.text(.editBrowserImportOriginal)),
+                        FormChoice(.text("set"), Strings.text(.editBrowserImportSet)),
+                    ], .full)])]
+        case .mediaOriginal, .mediaCancel:
+            // Spec 13 §8 — "JOB is a job's id as its command's result gave it ... FILE is one file of a folder's job ...;
+            // without it, every file of the job".
+            return [row(.editBrowserJob, [field("job", "j-0a1b2c3d", numeric: false, .full)]),
+                    row(.editBrowserFile, [field("file", Strings.text(.editBrowserEveryFile), numeric: false, .full)])]
+        case .mediaOptimize:
+            return [row(.editContentFormItem, [pick("media", videos(context), .full)])]
         case .mediaReplace:
             // An item can't replace itself: With offers the pool's others.
             let old = state.values["old"]
             return [row(.editContentFormItem, [pick("old", pool(context), .full)]),
                     row(.editBrowserReplaceWith, [pick("new", pool(context).filter { $0.value != old }, .full)])]
         case .mediaDelete:
-            return [row(.editContentFormItem, [pick("media", pool(context), .full)])]
+            return [row(.editContentFormItem, [pick("media", poolAndSets(context), .full)])]
         case .restoreList:
             let list = row(.editBrowserList, [pick("list", lists(context), .full)])
             guard let versions = versions(context, list: state.int("list")) else { return [list] }
@@ -367,8 +408,9 @@ public enum CommandForms {
         ]), width: .full)]))
         switch content {
         case "media":
-            rows.append(row(.editContentFormItem, [pick("media", pool(context), .full)]))
-            rows.append(row(.editBrowserIn, [field("in", "0:00"), unit(.editBrowserOut), field("out", Strings.text(.editBrowserEnd))]))
+            rows.append(row(.editContentFormItem, [pick("media", poolAndSets(context), .full)]))
+            // Spec 13 §9 — an audio set has "At the end and gain, and no trims".
+            if !isSet(state) { rows.append(row(.editBrowserIn, [field("in", "0:00"), unit(.editBrowserOut), field("out", Strings.text(.editBrowserEnd))])) }
             rows.append(row(.editBrowserAtEnd, [pick("end", [
                 FormChoice(.text("default"), Strings.text(.editBrowserItemsDefault)),
                 FormChoice(.text("loop"), Strings.text(.editBrowserLoop), separatorBefore: true),
@@ -380,7 +422,7 @@ public enum CommandForms {
             var sync = row(.editBrowserSyncOffset, [FormControl("sync", .field(placeholder: "0", numeric: true), width: .number, enabled: false),
                                                      unit(.editBrowserMs), FormControl("", .tag(CommandCatalog.version("1.5")), width: .short)])
             sync.later = "1.5"
-            rows.append(sync)
+            if !isSet(state) { rows.append(sync) }
         case "text":
             rows.append(row(.editContentFormBody, [field("body", "", numeric: false, .full)]))
             for index in 0..<(state.int("fields") ?? 0) {
@@ -479,6 +521,13 @@ public enum CommandForms {
         return TransitionSetting(ref: ref, ms: try time(state, "clearLength"))
     }
 
+    /// Spec 13 §8 — a job's id, "`j-` and eight hex digits", as its command's result gave it.
+    static func job(_ state: FormState) throws -> String {
+        guard let typed = state.typed("job") else { throw needs(.editBrowserJob) }
+        guard let job = MediaJobID.normalized(typed) else { throw FormProblem.bad(Strings.text(.editBrowserBadJob, typed)) }
+        return job
+    }
+
     static func command(_ state: FormState, context: BrowserContext) throws -> Command {
         switch state.leaf {
         case .object(let object): return try EditForms.command(object, state, context: context)
@@ -503,6 +552,9 @@ public enum CommandForms {
         case .transport:
             guard let mode = state.text("mode").flatMap(TransportMode.init(rawValue:)) else { throw needs(.editBrowserMode) }
             return .channelTransport(channel: try target(state, "channel", .editFormChannel), mode: mode)
+        case .track:
+            guard let direction = state.text("direction").flatMap(TrackDirection.init(rawValue:)) else { throw needs(.editBrowserMode) }
+            return .channelTrack(channel: try target(state, "channel", .editFormChannel), direction: direction)
         case .seek:
             guard let ms = try time(state, "position") else { throw needs(.editBrowserPosition) }
             return .channelSeek(channel: try target(state, "channel", .editFormChannel), ms: ms)
@@ -544,7 +596,12 @@ public enum CommandForms {
         case .popupClear: return .popupClear(popup: try picked(state, "popup", .editFormPopup))
         case .mediaImport:
             guard let path = state.typed("path") else { throw needs(.editBrowserPath) }
-            return .media(.importFile(path: path))
+            return .media(.importFile(path: path, as: state.text("as").flatMap(MediaImportAs.init(rawValue:))))
+        case .mediaOriginal: return .media(.original(job: try job(state), file: state.typed("file")))
+        case .mediaCancel: return .media(.cancel(job: try job(state), file: state.typed("file")))
+        case .mediaOptimize:
+            guard let id = state.text("media") else { throw needs(.editContentFormItem) }
+            return .media(.optimize(id: id))
         case .mediaRebuild: return .media(.rebuild)
         case .mediaReplace:
             guard let old = state.text("old"), let new = state.text("new") else { throw needs(.editContentFormItem) }
@@ -587,8 +644,9 @@ public enum CommandForms {
                 media = old
                 media.ref = ref
             }
-            media.inMs = try time(state, "in")
-            media.outMs = try time(state, "out")
+            media.inMs = isSet(state) ? nil : try time(state, "in")
+            media.outMs = isSet(state) ? nil : try time(state, "out")
+            if isSet(state) { media.syncOffsetMs = nil }
             media.gain = try decibels(state, "contentGain")
             media.loop = false
             media.end = nil
@@ -683,7 +741,8 @@ public enum CommandForms {
             state = FormState(.audioTransition, ["channel": channel(target), "audioTransition": .int(ref), "length": .text(ms.map(FormTime.seconds) ?? "")])
         case .channelGain(let target, let db): state = FormState(.gain, ["channel": channel(target), "db": .text(FormNumber.text(db))])
         // G-187 — what a later version brings has no form: it opens with its text at the foot (G-207).
-        case .channelFreeze, .channelTrack, .channelBuild, .historyJump: return nil
+        case .channelFreeze, .channelBuild, .historyJump: return nil
+        case .channelTrack(let target, let direction): state = FormState(.track, ["channel": channel(target), "direction": .text(direction.rawValue)])
         case .outputStack(let output, let stack): state = FormState(.outputStack, ["output": .int(output), "stack": .int(stack)])
         case .stackBlackout(let stack, let on): state = FormState(.blackout, ["stack": channel(stack), "state": .text(on.rawValue)])
         case .stackMute(let stack, let ch, let on):
@@ -709,7 +768,11 @@ public enum CommandForms {
         case .systemRestoreSnapshot(let id): state = FormState(.restoreSnapshot, ["snapshot": .text(id)])
         case .media(let media):
             switch media {
-            case .importFile(let path): state = FormState(.mediaImport, ["path": .text(path)])
+            case .importFile(let path, let how): state = FormState(.mediaImport, ["path": .text(path), "as": .text(how?.rawValue ?? "converted")])
+            // Spec 13 §8.
+            case .original(let job, let file): state = FormState(.mediaOriginal, ["job": .text(job), "file": .text(file ?? "")])
+            case .cancel(let job, let file): state = FormState(.mediaCancel, ["job": .text(job), "file": .text(file ?? "")])
+            case .optimize(let id): state = FormState(.mediaOptimize, ["media": .text(id)])
             case .rebuild: state = FormState(.mediaRebuild)
             // As logged, a replace or delete carries what it did; one with that record has no form.
             case .replace(let old, let new, nil): state = FormState(.mediaReplace, ["old": .text(old), "new": .text(new)])

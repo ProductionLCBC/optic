@@ -76,6 +76,10 @@ public enum Effect: Equatable, Sendable {
     /// Spec 3 §6 as corrected 2026-11-30 — `seek`: "channel, position in ms past the in-point. Engine moves the
     /// instance's playhead there (Spec 4 §6); logged as `ok`".
     case seek(channel: Int, ms: Int)
+    /// Spec 3 §6 as corrected 2026-12-23 — `track`: "channel, `skip` or `back`. Engine moves an audio set to a song (Spec
+    /// 13 §9); logged as `ok`". `fromStart` when the instance was stopped, whose place is its beginning: the engine may
+    /// not have been told yet, both coming in one group.
+    case track(channel: Int, direction: TrackDirection, fromStart: Bool = false)
     /// Engine cuts the content; strip flashes; log records it.
     case steppedOn(channel: Int, dropped: String)
     /// Log records it; the strip shows a lock glint.

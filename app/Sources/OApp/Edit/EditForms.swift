@@ -28,6 +28,8 @@ public enum EditForms {
         // An output's device is its own, so it isn't copied (Spec 10 §11).
         case .outputs, .audioOutputs: return [.set, .create, .delete, .renumber, .swap] + arrays
         case .mediaDefaults, .sectionColors: return [.set]
+        // Spec 13 §9 — made and edited here; `media delete` deletes one.
+        case .audioSets: return [.set, .create]
         case .settings: return [.set] + arrays
         case .playlists: return [.set, .create, .delete, .duplicate, .archive, .insertItem]
         case .items, .slots: return [.set, .move, .remove]
@@ -44,7 +46,7 @@ public enum EditForms {
         case .playlists: return .archive
         case .items, .slots: return .move
         case .keys: return .insert
-        case .folders, .mediaDefaults, .sectionColors, .inputs: return nil
+        case .folders, .mediaDefaults, .audioSets, .sectionColors, .inputs: return nil
         default: return EditFieldList.arrays(object).isEmpty ? nil : .insert
         }
     }
@@ -87,7 +89,7 @@ public enum EditForms {
     // MARK: - What a form starts with, and a value set
 
     /// The values that pick which object: kept when the action changes.
-    static let whichKeys: Set<String> = ["list", "cue", "folder", "number", "media", "playlist", "item", "stack", "channel", "key"]
+    static let whichKeys: Set<String> = ["list", "cue", "folder", "number", "media", "set", "playlist", "item", "stack", "channel", "key"]
     /// A pick that another depends on: another list has other cues.
     static let dependents: [String: [String]] = ["list": ["cue"], "playlist": ["item"], "stack": ["channel"]]
 
@@ -113,7 +115,7 @@ public enum EditForms {
             next.values = next.values.filter { whichKeys.contains($0.key) || $0.key == "action" || $0.key == "field" }
             fresh = true
         } else if key == "field" {
-            next.values = next.values.filter { $0.key != "value" && $0.key != "notSet" && !$0.key.hasPrefix("at.") }
+            next.values = next.values.filter { $0.key != "value" && $0.key != "notSet" && !$0.key.hasPrefix("at.") && !$0.key.hasPrefix("song.") }
         } else if key == "array" {
             next.values = next.values.filter { !["position", "target", "value"].contains($0.key) && !$0.key.hasPrefix("at.") }
             fresh = true
@@ -145,7 +147,14 @@ public enum EditForms {
     /// field the object leaves out starts empty, as its control does.
     static func current(_ state: inout FormState, _ object: EditObject, _ context: BrowserContext) {
         guard let field = EditFieldList.fields(object).first(where: { $0.path == state.text("field") }), let path = concrete(field, state),
-              let value = tree(object, state, context).flatMap({ descend($0, path) }), !value.isNull, let shown = formValue(field, value) else { return }
+              let value = tree(object, state, context).flatMap({ descend($0, path) }), !value.isNull else { return }
+        if field.value == .songs {
+            // The set's own songs, a picker each.
+            state.values = state.values.filter { !$0.key.hasPrefix("song.") }
+            state.values.merge(songValues((value.arrayValue ?? []).compactMap(\.stringValue))) { _, new in new }
+            return
+        }
+        guard let shown = formValue(field, value) else { return }
         state.values["value"] = shown
     }
 
@@ -337,6 +346,8 @@ public enum EditForms {
             return [which(.editBrowserFolder, "folder", c.folders.map { FormChoice(.text($0), $0) })]
         case .mediaDefaults:
             return [which(.editContentFormItem, "media", CommandForms.pool(context))]
+        case .audioSets:
+            return [which(.editContentFormItem, "set", CommandForms.sets(context))]
         case .sectionColors, .settings, .inputs:
             return []
         case .playlists:
@@ -498,6 +509,7 @@ public enum EditForms {
         var rows = [row(.editBrowserField, [pick("field", menu, .full)])]
         guard let field = fields.first(where: { $0.path == state.text("field") }) else { return rows }
         rows += wildcardRows(object, field, state, context)
+        if field.value == .songs { return rows + songRows(state, context) }
         let notSet = canUnset(field, state) && field.value != .hue && state.flag("notSet")
         let label: StringKey = field.value == .command ? .editBrowserCommandLabel : field.value == .hue ? .editBrowserColor : .editBrowserValue
         var value = FormRow(Strings.text(label), valueControls(field, key: "value", context: context, enabled: !notSet))
@@ -509,6 +521,45 @@ public enum EditForms {
             rows.append(unset)
         }
         return rows
+    }
+
+    /// Spec 13 §9 — an audio set's songs: a picker for each in the order they play, and one more for the next, which starts at
+    /// None. A set has at least one, so the first offers no None.
+    static func songRows(_ state: FormState, _ context: BrowserContext) -> [FormRow] {
+        let songs = CommandForms.songs(context)
+        return (0...songCount(state)).map { index in
+            var choices = songs
+            // A song that has gone missing stays the set's until someone takes it out: a picker without it would drop it.
+            if let held = state.text("song.\(index)"), !held.isEmpty, !songs.contains(where: { $0.value == .text(held) }) {
+                let item = SongLookup(context.media).item(held)
+                choices.append(FormChoice(.text(held), item.map { MediaPool.name(of: $0.entry) } ?? String(held.prefix(19)), detail: Strings.text(.tagMissing)))
+            }
+            if index > 0 {
+                if !choices.isEmpty { choices[0].separatorBefore = true }
+                choices.insert(FormChoice(.text(""), Strings.text(.editBrowserNoSong)), at: 0)
+            }
+            return FormRow(Strings.text(.editBrowserSong, index + 1), [pick("song.\(index)", choices, .full)])
+        }
+    }
+
+    /// The place after the last song picked: how many rows there are, less the one for the next.
+    private static func songCount(_ state: FormState) -> Int {
+        let places = state.values.compactMap { entry -> Int? in
+            guard entry.key.hasPrefix("song."), case .text(let id) = entry.value, !id.isEmpty else { return nil }
+            return Int(entry.key.dropFirst(5))
+        }
+        return (places.max() ?? -1) + 1
+    }
+
+    /// The songs picked, in order, those set to None left out.
+    static func songs(_ state: FormState) throws -> [String] {
+        let picked = (0..<songCount(state)).compactMap { state.text("song.\($0)") }.filter { !$0.isEmpty }
+        guard !picked.isEmpty else { throw needs(.editFieldTracks) }
+        return picked
+    }
+
+    static func songValues(_ tracks: [String]) -> [String: CommandValue] {
+        Dictionary(uniqueKeysWithValues: tracks.enumerated().map { ("song.\($0.offset)", CommandValue.text($0.element)) })
     }
 
     /// G-197 — a row for each `*` and `#` in the field's path: "a key picked from what exists or typed for a map", "a
@@ -619,7 +670,8 @@ public enum EditForms {
         }
         let none = field.nullable ? Strings.text(.editBrowserNone) : ""
         switch field.value {
-        case .group:
+        // A set's songs have rows of their own (`songRows`).
+        case .group, .songs:
             return []
         case .text:
             return [FormControl(key, .field(placeholder: none, numeric: false), width: .full, enabled: enabled)]
@@ -685,6 +737,8 @@ public enum EditForms {
             return [row(.editBrowserTitle, [field("title")]), row(.editBrowserFolder, [pick("into", folders(context))]), number]
         case .playlists:
             return [row(.editBrowserTitle, [field("title")])]
+        case .audioSets:
+            return [row(.editFieldName, [field("title")])] + songRows(state, context)
         case .folders:
             return [row(.editBrowserFolderPath, [field("path")])]
         case .outputs:
@@ -834,7 +888,7 @@ public enum EditForms {
         if state.text("content") == "text" {
             rows.append(row(.editContentFormBody, [field("writeBody", "", .full)]))
         } else {
-            rows.append(row(.editContentFormItem, [pick("writeMedia", CommandForms.pool(context))]))
+            rows.append(row(.editContentFormItem, [pick("writeMedia", CommandForms.poolAndSets(context))]))
         }
         return rows
     }
@@ -910,6 +964,7 @@ public enum EditForms {
         case .cues: return .cue(list: try picked(state, "list", .editBrowserList), cue: try uuid(state, "cue", .editBrowserCueNumber))
         case .folders: return .folder(try text(state, "folder", .editBrowserFolder))
         case .mediaDefaults: return .media(try text(state, "media", .editContentFormItem))
+        case .audioSets: return .media(try text(state, "set", .editContentFormItem))
         case .sectionColors: return .library
         case .settings: return .machine
         case .playlists: return .playlist(try uuid(state, "playlist", .editBrowserPlaylistName))
@@ -1048,6 +1103,11 @@ public enum EditForms {
             return edit
         case .playlists:
             return try made(Edits.newPlaylist(title: try text(state, "title", .editBrowserTitle)))
+        case .audioSets:
+            // What New Audio Set… makes: looping, crossing over 4 seconds (Spec 13 §9).
+            var draft = SetDraft(songs: try songs(state))
+            draft.name = try text(state, "title", .editFieldName)
+            return try made(draft.sending)
         case .folders:
             return EditCommand(.folder(try text(state, "path", .editBrowserFolderPath)), .create(body: nil, folder: nil, title: nil))
         case .presets:
@@ -1122,6 +1182,8 @@ public enum EditForms {
         switch field.value {
         case .group:
             throw needs(.editBrowserField)
+        case .songs:
+            return .array(try songs(state).map(JSONValue.string))
         case .text:
             let text = state.text(key) ?? ""
             return field.nullable && text.isEmpty ? .null : .string(text)
@@ -1211,6 +1273,7 @@ public enum EditForms {
             tree["popups"] = encoded(settings.popupSlots)
             return .object(tree)
         case .sectionColors: return encoded(c.info)
+        case .audioSets: return encoded(context.sets.first { $0.id == state.text("set") }?.entry)
         case .keys: return .object(["bindings": .array(c.keys.compactMap { try? JSONCoding.encode($0) })])
         case .slots: return encoded(stack(state, context)?.slots.first { $0.channel == state.int("channel") })
         default: return nil
@@ -1241,9 +1304,15 @@ public enum EditForms {
         switch edit.action {
         case .set(let path, let value):
             action = .set
-            guard let (field, picks) = EditFieldList.match(path, in: EditFieldList.fields(object)), let shown = formValue(field, value) else { return nil }
+            guard let (field, picks) = EditFieldList.match(path, in: EditFieldList.fields(object)) else { return nil }
             values["field"] = .text(field.path)
-            values["value"] = shown
+            if field.value == .songs {
+                guard let tracks = value.arrayValue?.compactMap(\.stringValue), !tracks.isEmpty else { return nil }
+                values.merge(songValues(tracks)) { _, new in new }
+            } else {
+                guard let shown = formValue(field, value) else { return nil }
+                values["value"] = shown
+            }
             values.merge(wildcardValues(field, picks)) { _, new in new }
         case .unset(let path):
             action = .set
@@ -1258,6 +1327,9 @@ public enum EditForms {
             case .list(let n): values["to"] = .text(n.map(String.init) ?? ""); values["title"] = .text(body?["title"]?.stringValue ?? "")
                 values["into"] = .text(folder ?? "")
             case .playlist: values["title"] = .text(title ?? "")
+            case .media:
+                values["title"] = .text(body?["name"]?.stringValue ?? "")
+                values.merge(songValues((body?["tracks"]?.arrayValue ?? []).compactMap(\.stringValue))) { _, new in new }
             case .folder(let path): values["path"] = .text(path)
             case .numbered(_, let n):
                 values["to"] = .text(n.map(String.init) ?? "")
@@ -1381,7 +1453,9 @@ public enum EditForms {
         case .keys: return (.keys, [:])
         case .machine: return (.settings, [:])
         case .library: return (.sectionColors, [:])
-        case .media(let id): return (.mediaDefaults, ["media": .text(id)])
+        case .media(let id):
+            guard let id else { return (.audioSets, [:]) }
+            return MediaID.isSet(id) ? (.audioSets, ["set": .text(id)]) : (.mediaDefaults, ["media": .text(id)])
         case .numbered(let type, let n):
             guard let object = EditObject.allCases.first(where: { $0.type == type && $0 != .lists }) else { return nil }
             return (object, n.map { ["number": .int($0)] } ?? [:])
@@ -1405,7 +1479,7 @@ public enum EditForms {
             return text.map(CommandValue.text)
         }
         switch field.value {
-        case .group: return nil
+        case .group, .songs: return nil
         case .text: return typedOrNone(value.stringValue)
         case .flag, .onlyOn: return value.boolValue.map(CommandValue.bool)
         case .whole, .count: return typedOrNone(value.intValue.map(String.init))

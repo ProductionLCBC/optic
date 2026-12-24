@@ -5,8 +5,7 @@ import Synchronization
 
 /// Spec 4 §11 — the per-instance sample ring: interleaved float frames,
 /// written by the instance's decode thread, read by the device callback.
-/// Single producer, single consumer, no lock, no allocation after
-/// construction.
+/// Single producer, single consumer, no lock; the consumer allocates nothing.
 public final class AudioRing: @unchecked Sendable {
     public let channels: Int
     public let capacityFrames: Int
@@ -89,6 +88,47 @@ public final class AudioRing: @unchecked Sendable {
     public func lift() {
         limit.store(Int64.max, ordering: .releasing)
         ended.store(false, ordering: .releasing)
+    }
+
+    /// Spec 13 §9 — producer side: takes back what was written from `frame` on
+    /// and not heard yet, so something else can be written there: an audio
+    /// set's song moved to, or its end action changed close to its seam. The
+    /// frame writing goes on from: `frame`, or where the consumer has got to
+    /// when it was past that already. `keeping` is given what stood there.
+    ///
+    /// The limit goes down first, so the consumer stops short of `frame` while
+    /// the count of what is written follows it; what is taken back is then
+    /// never read again. `frame` is chosen far enough ahead that the consumer
+    /// doesn't come to it meanwhile; one that does hears silence, never a
+    /// frame half written.
+    @discardableResult
+    public func takeBack(toFrame frame: Int64, keeping count: Int = 0, _ body: (UnsafeBufferPointer<Float>) -> Void = { _ in }) -> Int64 {
+        let h = head.load(ordering: .relaxed)
+        guard frame < h else { return h }
+        limit.store(frame, ordering: .sequentiallyConsistent)
+        var at = max(frame, tail.load(ordering: .sequentiallyConsistent))
+        guard at < h else {
+            limit.store(Int64.max, ordering: .sequentiallyConsistent)
+            return h
+        }
+        if count > 0 {
+            let kept = Int(min(Int64(count), h - at))
+            var old = [Float](repeating: 0, count: kept * channels)
+            for i in 0..<kept {
+                let slot = Int((at + Int64(i)) % Int64(capacityFrames))
+                for c in 0..<channels { old[i * channels + c] = samples[slot * channels + c] }
+            }
+            old.withUnsafeBufferPointer(body)
+        }
+        head.store(at, ordering: .sequentiallyConsistent)
+        // The consumer was one frame into its check as the limit came down: the count follows it, and that frame was whole.
+        let now = tail.load(ordering: .sequentiallyConsistent)
+        if now > at {
+            at = now
+            head.store(at, ordering: .sequentiallyConsistent)
+        }
+        limit.store(Int64.max, ordering: .sequentiallyConsistent)
+        return at
     }
 
     /// Producer side: drop everything (Spec 4 §11, "stop flushes the ring").

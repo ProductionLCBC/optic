@@ -108,6 +108,10 @@ final class OSCMappingTests: XCTestCase {
         // Spec 2 §6 as Spec 8 §10 corrected it — "| `media rebuild` | `/o/media/rebuild` |", and the rest of the family typed.
         row(.media(.importFile(path: "/Users/Shared/Staging/a.mov")), "/o/media/import", [s("/Users/Shared/Staging/a.mov")]),
         row(.media(.rebuild), "/o/media/rebuild"),
+        // Spec 2 §6 as Spec 13 §8 corrected it.
+        row(.media(.optimize(id: Self.dawn)), "/o/media/optimize", [s(Self.dawn)]),
+        row(.media(.original(job: "j-3c1d9a20", file: "Baptism.mp4")), "/o/media/original", [s("j-3c1d9a20"), s("Baptism.mp4")]),
+        row(.media(.cancel(job: "j-3c1d9a20", file: nil)), "/o/media/cancel", [s("j-3c1d9a20")]),
         row(.media(.replace(old: Self.dawn, new: F.cross, record: nil)), "/o/media/replace", [s(Self.dawn), s(F.cross)]),
         row(.media(.delete(id: Self.dawn, files: nil)), "/o/media/delete", [s(Self.dawn)]),
         row(.media(.undelete(id: Self.dawn, files: MediaCommandTests.files)), "/o/media/undelete",
@@ -290,6 +294,7 @@ final class OSCMappingTests: XCTestCase {
         XCTAssertEqual(OSCFeedback.channelState(2, .playing), OSCMessage("/o/channel/2/state", [s("playing")]))
         XCTAssertEqual(OSCFeedback.channelState(2, .empty), OSCMessage("/o/channel/2/state", [s("empty")]))
         XCTAssertEqual(OSCFeedback.channelRemaining(2, ms: 12_345), OSCMessage("/o/channel/2/remaining", [i(12_345)]))
+        XCTAssertEqual(OSCFeedback.channelSong(3, name: "Ocean", place: 3, of: 12), OSCMessage("/o/channel/3/song", [s("Ocean"), i(3), i(12)]))
         XCTAssertEqual(OSCFeedback.outputStack(1, stack: 4), OSCMessage("/o/output/1/stack", [i(4)]))
         XCTAssertEqual(OSCFeedback.stackBlackout(2, on: true), OSCMessage("/o/stack/2/blackout", [i(1)]))
         XCTAssertEqual(OSCFeedback.stackBlackout(2, on: false), OSCMessage("/o/stack/2/blackout", [i(0)]))

@@ -74,6 +74,11 @@ public enum Actions {
         Sending(Selection.expand(channels) { .channelTransport(channel: .number($0), mode: mode) })
     }
 
+    /// Spec 13 §9 — Next Song and Previous Song on an audio set: "`channel N skip` and `back` move between songs".
+    public static func song(_ direction: TrackDirection, channel: Int) -> Sending {
+        Sending([.channelTrack(channel: .number(channel), direction: direction)])
+    }
+
     /// Spec 10 §7 as corrected 2026-11-30 — "A click on the scrubber moves the head there and sends `channel N
     /// seek`"; Start (`channel N seek 0`), Back 10 and Ahead 10 send one too.
     public static func seek(channel: Int, to ms: Int) -> Sending {

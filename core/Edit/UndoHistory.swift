@@ -49,7 +49,7 @@ public struct UndoStep: Equatable, Sendable {
             switch command {
             case .media(let media): ids.formUnion(media.ids)
             case .edit(let edit):
-                if case .media(let id) = edit.address { ids.insert(id) }
+                if case .media(let id?) = edit.address { ids.insert(id) }
             default: break
             }
         }

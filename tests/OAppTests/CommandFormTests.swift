@@ -72,6 +72,85 @@ final class CommandFormTests: XCTestCase {
         XCTAssertNil(CommandForms.open(record, context: context), "a logged delete carries what it did: no form")
     }
 
+    /// Spec 13 §8 — an import's three ways, a job named as its result gave it, and Optimize on the pool's videos; Spec 13 §9 —
+    /// the next song or the one before.
+    func test_theMediaCommandsAndTheSongsHaveTheirForms() throws {
+        let context = try BrowserFixture.context()
+        func text(_ state: FormState) -> String? { CommandForms.build(state, context: context).command.flatMap { CommandText.print($0) } }
+        var state = FormDriver.fill(CommandForms.start(.mediaImport, context: context), context)
+        XCTAssertEqual(text(state), "media import \"/Users/Shared/Welcome.mov\"")
+        state = CommandForms.set("as", .text("original"), in: state, context: context)
+        XCTAssertEqual(text(state), "media import \"/Users/Shared/Welcome.mov\" original")
+        state = CommandForms.set("as", .text("set"), in: state, context: context)
+        XCTAssertEqual(text(state), "media import \"/Users/Shared/Welcome.mov\" set")
+        for (kind, verb) in [(CommandLeaf.Kind.mediaOriginal, "original"), (.mediaCancel, "cancel")] {
+            var job = CommandForms.start(kind, context: context)
+            XCTAssertEqual(CommandForms.build(job, context: context), .needs("Job is needed."))
+            job = CommandForms.set("job", .text("12"), in: job, context: context)
+            XCTAssertEqual(CommandForms.build(job, context: context).problem, "A job is j- and eight letters and digits, not 12")
+            job = CommandForms.set("job", .text(" J-0A1B2C3D "), in: job, context: context)
+            XCTAssertEqual(text(job), "media \(verb) j-0a1b2c3d")
+            job = CommandForms.set("file", .text("Easter/a.mov"), in: job, context: context)
+            XCTAssertEqual(text(job), "media \(verb) j-0a1b2c3d \"Easter/a.mov\"")
+        }
+        guard case .pick(let videos)? = CommandForms.rows(CommandForms.start(.mediaOptimize, context: context), context: context).first?.controls.first?.kind else {
+            return XCTFail("Optimize picks its item")
+        }
+        XCTAssertTrue(videos.allSatisfy { video in context.media.contains { .text($0.id) == video.value && $0.entry.kind == .video } })
+        // Only one it can be asked for: not a converted video, and not one another has replaced.
+        XCTAssertGreaterThan(videos.count, 0)
+        var after = context
+        let first = try XCTUnwrap(after.media.firstIndex { .text($0.id) == videos[0].value })
+        after.media[first].entry.optimized = MediaOptimized(from: "sha256:a", reasons: ["hdr"])
+        guard case .pick(let left)? = CommandForms.rows(CommandForms.start(.mediaOptimize, context: after), context: after).first?.controls.first?.kind else {
+            return XCTFail("Optimize picks its item")
+        }
+        XCTAssertEqual(left.map(\.value), videos.dropFirst().map(\.value))
+        XCTAssertTrue(CommandCatalog.leaf(.mediaOptimize, in: CommandCatalog.groups(context: context, scope: .cue))?.canPick != true,
+                      "a cue's palette has nothing that changes the library (G-205)")
+        XCTAssertTrue(MacroCheck.changesLibrary(.media(.optimize(id: "sha256:a"))), "it ends in a replace (Spec 13 §7)")
+        var song = CommandForms.start(.track, context: context)
+        XCTAssertEqual(text(song), "channel 1 skip")
+        song = CommandForms.set("direction", .text("back"), in: song, context: context)
+        song = CommandForms.set("channel", .text("all"), in: song, context: context)
+        XCTAssertEqual(text(song), "channel all back")
+    }
+
+    /// Spec 13 §9 — a set's own edits: its songs a picker each, with one more for the next; a write of it has no trims.
+    func test_anAudioSetsEditsPickItsSongs() throws {
+        let context = try BrowserFixture.context()
+        let ids = BrowserFixture.sounds.map(\.id)
+        func labels(_ state: FormState) -> [String] { CommandForms.rows(state, context: context).map(\.label).filter { $0.hasPrefix("Song") } }
+        var state = FormDriver.start(.audioSets, .set, context)
+        state = CommandForms.set("field", .text("tracks"), in: state, context: context)
+        XCTAssertEqual(labels(state), ["Song 1", "Song 2", "Song 3"], "the set's two, and a place for the next")
+        XCTAssertEqual(state.text("song.0"), ids[0])
+        state = CommandForms.set("song.2", .text(ids[2]), in: state, context: context)
+        XCTAssertEqual(labels(state).count, 4)
+        state = CommandForms.set("song.1", .text(""), in: state, context: context)
+        XCTAssertEqual(CommandForms.build(state, context: context).command.flatMap { CommandText.print($0) },
+                       "edit media \(ids[3]) tracks [\"\(ids[0])\", \"\(ids[2])\"]", "None in the middle leaves its place out")
+        // A song that has gone missing is still the set's: opening the field on it, and adding another, keeps it.
+        var gone = context
+        for index in gone.media.indices where gone.media[index].id == ids[1] { gone.media[index].presence = "missing" }
+        var kept = FormDriver.start(.audioSets, .set, gone)
+        kept = CommandForms.set("field", .text("tracks"), in: kept, context: gone)
+        kept = CommandForms.set("song.2", .text(ids[2]), in: kept, context: gone)
+        XCTAssertEqual(try CommandForms.command(kept, context: gone), .edit(EditCommand(.media(ids[3]), .set(path: "tracks", value: .array(ids.prefix(3).map(JSONValue.string))))))
+        // Another set's songs, or another field, start afresh.
+        state = CommandForms.set("field", .text("crossfadeMs"), in: state, context: context)
+        XCTAssertEqual(state.text("value"), "4")
+        XCTAssertNil(state.text("song.0"))
+        var write = CommandForms.start(.write, context: context)
+        XCTAssertTrue(CommandForms.rows(write, context: context).contains { $0.label == "In" })
+        write = CommandForms.set("in", .text("0:05"), in: write, context: context)
+        // A write opened with a sync offset, whose field is v1.5's: the set it becomes has none to keep.
+        let synced = Command.channelWrite(ChannelWrite(channel: .number(1), content: .media(MediaContent(ref: ids[0], syncOffsetMs: 40))))
+        write = CommandForms.set("media", .text(ids[3]), in: try XCTUnwrap(CommandForms.open(synced, context: context)), context: context)
+        XCTAssertFalse(CommandForms.rows(write, context: context).contains { $0.label == "In" || $0.label == "Sync offset" })
+        XCTAssertEqual(CommandForms.build(write, context: context).command.flatMap { CommandText.print($0) }, "channel 1 write media \(ids[3])")
+    }
+
     /// The forms' checks before the engine's: "Duration ... isn't a time", a gain past ±60 dB, a replace with itself, and
     /// a value out of a field's range, each a sentence under the form.
     func test_aFormSaysWhatItNeedsAndWhatIsWrong() throws {
@@ -170,7 +249,7 @@ final class CommandFormTests: XCTestCase {
         let context = try BrowserFixture.context()
         let macro = CommandCatalog.groups(context: context, scope: .macro(1))
         func leaf(_ kind: CommandLeaf.Kind) -> CommandLeaf? { CommandCatalog.leaf(kind, in: macro) }
-        for kind: CommandLeaf.Kind in [.historyJump, .freeze, .track, .build, .object(.inputs)] {
+        for kind: CommandLeaf.Kind in [.historyJump, .freeze, .build, .object(.inputs)] {
             XCTAssertNotNil(leaf(kind)?.mark, "\(kind)")
             XCTAssertEqual(leaf(kind)?.canPick, false, "\(kind)")
         }
@@ -248,7 +327,7 @@ final class CommandFormTests: XCTestCase {
         let items = FormDriver.start(.items, .set, context, which: [("playlist", .text(Recorded.sunday))])
         XCTAssertEqual(choices(items, "item").count, 4, "Sunday's items but its local copy")
         let delete = CommandForms.start(.mediaDelete, context: context)
-        XCTAssertEqual(choices(delete, "media").count, context.poolItems.count)
+        XCTAssertEqual(choices(delete, "media").count, context.poolItems.count + 1, "and the audio set (Spec 13 §9)")
         let output = FormDriver.start(.outputs, .create, context)
         XCTAssertEqual(choices(output, "device").map(\.title), ["Studio Display", "DeckLink SDI 4K"], "G-200 — the devices the engine reports")
     }

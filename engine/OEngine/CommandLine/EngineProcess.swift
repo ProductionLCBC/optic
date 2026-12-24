@@ -253,7 +253,7 @@ public final class EngineProcess: @unchecked Sendable {
             .appendingPathComponent("Project O/Staging", isDirectory: true)
         let render = engine.render
         let worker = MediaWorker(folders: roots.media, machineRoot: roots.machineRoot, staging: staging,
-                                 seams: .live(blocked: { render.isSkippingAux }), log: log)
+                                 seams: .live(blocked: { render.isSkippingAux }, converter: ConvertProcess(log: log)), log: log)
         mediaWorker = worker
         control.attachMedia(worker)
         let mediaFolders = [roots.media.mediaRoot, roots.media.machineMedia].compactMap { $0 }
@@ -535,6 +535,8 @@ public final class EngineProcess: @unchecked Sendable {
     /// answer to the request that stopped the engine (Spec 10 §3's `stop`).
     @discardableResult
     public func stop() -> Engine.StopReport {
+        // Spec 13 §6 — the helper would see the engine go; told now, it has gone before.
+        mediaWorker?.stopConverting()
         watcher.stop()
         let outputs = displayOutputs
         if Thread.isMainThread {

@@ -86,6 +86,7 @@ final class DropsViewTests: XCTestCase {
             }
             model.imports.stager = stager
             model.imports.isFolder = { $0.hasSuffix("/Easter") }
+            model.imports.folderFiles = { _, _ in ["clip.mov"] }
             store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 1, machine: "7a7a", run: "51e2", mach: "org.lcbc.projecto.engine.51e2"))
             store.apply(catalog: try ShowWindowTests.Rig.load("catalog"))
             store.apply(media: try ShowWindowTests.Rig.load("media"))
@@ -466,7 +467,7 @@ final class DropsViewTests: XCTestCase {
         let id = tile.tile.id
         let menu = try XCTUnwrap(tile.menuNow)
         XCTAssertEqual(menu.items.filter { !$0.isSeparatorItem }.map(\.title),
-                       ["Fire to Channel 1 Background", "Fire to…", "Defaults…", "Replace with…", "Reveal in Finder", "Delete…"])
+                       ["Fire to Channel 1 Background", "Fire to…", "Defaults…", "Optimize", "Replace with…", "Reveal in Finder", "Delete…"])
         try XCTUnwrap(menu.entry("Fire to Channel 3 Clock")).choose()
         XCTAssertEqual(rig.commands, [["channel 3 write media \(id)"]])
         // Reveal in Finder: the file under the media root.

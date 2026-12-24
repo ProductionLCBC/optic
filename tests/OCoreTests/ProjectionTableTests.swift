@@ -477,6 +477,85 @@ final class ProjectionTableTests: XCTestCase {
         XCTAssertEqual(all.filter { if case .seek = $0 { return true } else { return false } }, [.seek(channel: 1, ms: 0), .seek(channel: 3, ms: 0)])
     }
 
+    // MARK: - Rows 52 to 54 (Spec 3 §9 as corrected 2026-12-23, Area 33: audio sets)
+
+    /// The table's library with a set of two songs in it.
+    private func libraryWithASet() -> Library {
+        var library = F.library
+        for n in 0..<2 { library.mediaIndex.add(AudioSetSample.song(n)) }
+        library.mediaIndex.add(AudioSetSample.set(AudioSetSample.walkIn, "Walk-in", Array(AudioSetSample.songs.prefix(2)), defaults: MediaDefaults(loop: true, gain: -3)))
+        return library
+    }
+
+    /// Row 52 — Channel 3 playing an audio set: `channel 3 skip`; `channel 3 back`. `track` effect {3, skip}, then {3,
+    /// back}; state unchanged.
+    func test_row52_skipAndBackMoveASet() {
+        var before = F.fresh()
+        before.channels[3]?.content = media(AudioSetSample.walkIn, startedAt: 100)
+        let moves = [Command.channelTrack(channel: .number(3), direction: .skip), .channelTrack(channel: .number(3), direction: .back)]
+        let (state, effects) = run(before, moves, frame: 300, library: libraryWithASet())
+        XCTAssertEqual(state, before)
+        XCTAssertEqual(effects, [.track(channel: 3, direction: .skip), .track(channel: 3, direction: .back)])
+        // "They pass channel lock, as `play` and `pause` do", and a paused set stays paused.
+        before.channels[3]?.lock = true
+        before.channels[3]?.content = media(AudioSetSample.walkIn, startedAt: 100, transport: .paused)
+        let (paused, pausedEffects) = run(before, [moves[0]], frame: 300, source: .cue, library: libraryWithASet())
+        XCTAssertEqual(paused, before)
+        XCTAssertEqual(pausedEffects, [.track(channel: 3, direction: .skip)])
+        XCTAssertEqual(moves[0].lockClass, .passes)
+        XCTAssertEqual(moves[0].undoClass, .runtime)
+        XCTAssertEqual(CommandRunner.result(of: pausedEffects), .ok)
+    }
+
+    /// Row 53 — Channel 3 stopped, holding an audio set: `channel 3 skip`. `transport: paused`; `track` effect {3, skip}.
+    func test_row53_aMoveLeavesAStoppedSetPaused() {
+        var before = F.fresh()
+        before.channels[3]?.content = media(AudioSetSample.walkIn, startedAt: 100, transport: .stopped)
+        let (state, effects) = run(before, [.channelTrack(channel: .number(3), direction: .skip)], frame: 300, library: libraryWithASet())
+        XCTAssertEqual(channel(3, in: state).content, media(AudioSetSample.walkIn, startedAt: 100, transport: .paused))
+        XCTAssertEqual(effects, [.track(channel: 3, direction: .skip, fromStart: true)], "from its beginning, wherever it had played to")
+    }
+
+    /// Row 54 — Channel 1 playing video A, channel 2 text, channel 4 empty: `channel all skip`. `noop` on each. And with a
+    /// set on channel 3, "`channel all skip` moves every set"; one that is missing has nothing to move (the plan's reading).
+    func test_row54_aMoveIsNoopOnAnythingElse() {
+        var before = F.fresh()
+        before.channels[1]?.content = media(F.mediaA, startedAt: 100)
+        before.channels[2]?.content = text("y")
+        let skip = Command.channelTrack(channel: .all, direction: .skip)
+        let (state, effects) = run(before, [skip], frame: 300, library: libraryWithASet())
+        XCTAssertEqual(state, before)
+        XCTAssertEqual(effects, [.noop(skip)])
+        let one = Command.channelTrack(channel: .number(1), direction: .back)
+        XCTAssertEqual(run(before, [one], frame: 300, library: libraryWithASet()).1, [.noop(one)])
+
+        before.channels[3]?.content = media(AudioSetSample.walkIn, startedAt: 100)
+        XCTAssertEqual(run(before, [skip], frame: 300, library: libraryWithASet()).1, [.track(channel: 3, direction: .skip)])
+        before.channels[3]?.content = .media(MediaInstance(ref: AudioSetSample.walkIn, startedAtFrame: 100, missing: true))
+        XCTAssertEqual(run(before, [skip], frame: 300, library: libraryWithASet()).1, [.noop(skip)])
+    }
+
+    /// Spec 3 §4 as corrected 2026-12-23 — "An audio set's instance has its end action and gain in the same way, and no
+    /// trims (Spec 13 §9)."
+    func test_aWriteOfASetTakesItsEndActionAndGainAndNoTrims() throws {
+        var library = libraryWithASet()
+        let write = Command.channelWrite(ChannelWrite(channel: .number(3), content: .media(MediaContent(ref: AudioSetSample.walkIn))))
+        let taken = try XCTUnwrap(run(F.fresh(), [write], frame: 100, library: library).0.channels[3]?.content.media)
+        XCTAssertEqual(taken, MediaInstance(ref: AudioSetSample.walkIn, loop: true, gainOverride: -3, startedAtFrame: 100, endBehavior: .loop))
+        // Even where a hand edit gave the set some.
+        let at = try XCTUnwrap(library.mediaIndex.position(of: AudioSetSample.walkIn))
+        library.mediaIndex.entries[at].defaults.trimInMs = 5000
+        library.mediaIndex.entries[at].defaults.trimOutMs = 9000
+        library.mediaIndex.entries[at].defaults.syncOffsetMs = 40
+        XCTAssertEqual(run(F.fresh(), [write], frame: 100, library: library).0.channels[3]?.content.media, taken)
+        // A write's own end action wins, as on any item.
+        let holds = Command.channelWrite(ChannelWrite(channel: .number(3), content: .media(MediaContent(ref: AudioSetSample.walkIn, gain: -9,
+                                                                                                       end: EndAction(action: .hold)))))
+        let held = try XCTUnwrap(run(F.fresh(), [holds], frame: 100, library: library).0.channels[3]?.content.media)
+        XCTAssertEqual(held.endBehavior, .hold)
+        XCTAssertEqual(held.gainOverride, -9)
+    }
+
     // MARK: - Rows 27 to 38 (Spec 3 §9 as corrected 2026-12-08, Area 27: end actions)
 
     /// A pool item with its defaults, in a copy of the library (Spec 8 §2: a write falls back to them).

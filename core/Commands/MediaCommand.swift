@@ -125,16 +125,39 @@ public struct MediaTrashedFile: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-/// Spec 8 §2 — the media commands, as Spec 2 §3 lists them:
+/// Spec 13 §8 — how an import brings its PATH in: `original`, "comes in as it
+/// is (§5)", or `set`, "a folder's songs become a set (§9)".
+public enum MediaImportAs: String, Codable, CaseIterable, Equatable, Sendable {
+    case original, set
+}
+
+/// Spec 13 §8 — "JOB is a job's id as its command's result gave it, `j-` and
+/// eight hex digits."
+public enum MediaJobID {
+    /// The id in lowercase, or nil when the word isn't one.
+    public static func normalized(_ word: String) -> String? {
+        let lower = word.lowercased()
+        guard lower.hasPrefix("j-") else { return nil }
+        let hex = lower.dropFirst(2)
+        guard hex.count == 8, hex.allSatisfy({ ($0 >= "0" && $0 <= "9") || ($0 >= "a" && $0 <= "f") }) else { return nil }
+        return lower
+    }
+}
+
+/// Spec 8 §2 — the media commands, as Spec 2 §3 lists them, and Spec 13 §8's
+/// beside them:
 ///
 /// | Text | Object |
 /// | --- | --- |
-/// | `media import "PATH"` | `media.import` `{path}` |
+/// | `media import "PATH" [original \| set]` | `media.import` `{path, as}` |
 /// | `media rebuild` | `media.rebuild` |
 /// | `media replace HASH HASH` | `media.replace` `{old, new}` |
 /// | `media delete HASH` | `media.delete` `{id}` |
 /// | `media undelete HASH {…}` | `media.undelete` `{id, files}` |
 /// | `media unreplace HASH HASH {…}` | `media.unreplace` `{old, new, refs, mapping, defaults}` |
+/// | `media optimize HASH` | `media.optimize` `{id}` |
+/// | `media original JOB ["FILE"]` | `media.original` `{job, file}` |
+/// | `media cancel JOB ["FILE"]` | `media.cancel` `{job, file}` |
 ///
 /// "The two inverses carry their recorded details as a JSON body, as Spec 5's
 /// edit forms do". As logged, `media replace` and `media delete` carry what
@@ -142,16 +165,24 @@ public struct MediaTrashedFile: Codable, Equatable, Hashable, Sendable {
 /// object at the end, as an edit's picks print (Spec 5 §4), and
 /// `parse(print(x)) == x` holds for the logged form too.
 public enum MediaCommand: Equatable, Sendable {
-    case importFile(path: String)
+    case importFile(path: String, as: MediaImportAs? = nil)
     case rebuild
     case replace(old: String, new: String, record: MediaReplaceRecord?)
     case delete(id: String, files: [MediaTrashedFile]?)
     case undelete(id: String, files: [MediaTrashedFile])
     case unreplace(old: String, new: String, record: MediaReplaceRecord)
+    /// Spec 13 §7 — "converts an item already in the library, whether or not §2 finds a reason".
+    case optimize(id: String)
+    /// Spec 13 §8 — "Uses the original in a waiting or converting import (§5)". "FILE is one file of a folder's job, as the
+    /// topic names it; without it, every file of the job still waiting or converting."
+    case original(job: String, file: String?)
+    /// Spec 13 §8 — "Ends a waiting or converting job".
+    case cancel(job: String, file: String?)
 
     /// Spec 2 §3 — every `cmd` of the family.
     public static let commandNames: Set<String> = [
         "media.import", "media.rebuild", "media.replace", "media.delete", "media.undelete", "media.unreplace",
+        "media.optimize", "media.original", "media.cancel",
     ]
 
     /// Spec 2 §4 — `cmd` is `target.verb`.
@@ -163,25 +194,30 @@ public enum MediaCommand: Equatable, Sendable {
         case .delete: return "media.delete"
         case .undelete: return "media.undelete"
         case .unreplace: return "media.unreplace"
+        case .optimize: return "media.optimize"
+        case .original: return "media.original"
+        case .cancel: return "media.cancel"
         }
     }
 
     /// Spec 8 §2 — "`media replace`, `media delete` and their inverses are
     /// ordinary edits, undone and redone through Spec 5 §8"; import and
-    /// rebuild are logged and not undoable.
+    /// rebuild are logged and not undoable. Spec 13 §8 — nor are its three:
+    /// "none; the `media replace` it ends in, edit".
     public var isEdit: Bool {
         switch self {
-        case .importFile, .rebuild: return false
+        case .importFile, .rebuild, .optimize, .original, .cancel: return false
         case .replace, .delete, .undelete, .unreplace: return true
         }
     }
 
     /// Spec 8 §6 — `media delete` and `media undelete`, which move files to
-    /// and from the Trash before they apply.
+    /// and from the Trash before they apply. Spec 13 §9 — "Deleting one, `media
+    /// delete set:…`, moves no file", so it applies with its group.
     public var movesFiles: Bool {
         switch self {
-        case .delete, .undelete: return true
-        case .importFile, .rebuild, .replace, .unreplace: return false
+        case .delete(let id, _), .undelete(let id, _): return !MediaID.isSet(id)
+        case .importFile, .rebuild, .replace, .unreplace, .optimize, .original, .cancel: return false
         }
     }
 }
@@ -198,7 +234,8 @@ extension MediaCommand {
     /// The media ids the command names, in the order it names them.
     public var ids: [String] {
         switch self {
-        case .importFile, .rebuild: return []
+        case .importFile, .rebuild, .original, .cancel: return []
+        case .optimize(let id): return [id]
         case .replace(let old, let new, _), .unreplace(let old, let new, _): return [old, new]
         case .delete(let id, _), .undelete(let id, _): return [id]
         }
@@ -213,6 +250,11 @@ extension MediaCommand {
             guard case .string(let s)? = fields[key] else { throw MediaCommand.bad(cmd, "\(key) must be a string") }
             return s
         }
+        func job() throws -> String {
+            guard let id = MediaJobID.normalized(try string("job")) else { throw MediaCommand.bad(cmd, "job is j- and eight hex digits") }
+            return id
+        }
+        func file() throws -> String? { try decoded(String.self, "file") }
         func decoded<T: Decodable>(_ type: T.Type, _ key: String) throws -> T? {
             guard let value = fields[key], value != .null else { return nil }
             return try JSONCoding.decode(type, from: value)
@@ -224,7 +266,7 @@ extension MediaCommand {
                                       defaults: try decoded(MediaDefaults.self, "defaults"))
         }
         switch cmd {
-        case "media.import": self = .importFile(path: try string("path"))
+        case "media.import": self = .importFile(path: try string("path"), as: try decoded(MediaImportAs.self, "as"))
         case "media.rebuild": self = .rebuild
         case "media.replace": self = .replace(old: try string("old"), new: try string("new"), record: try record())
         case "media.delete": self = .delete(id: try string("id"), files: try decoded([MediaTrashedFile].self, "files"))
@@ -233,6 +275,9 @@ extension MediaCommand {
             self = .undelete(id: try string("id"), files: files)
         case "media.unreplace":
             self = .unreplace(old: try string("old"), new: try string("new"), record: try record() ?? MediaReplaceRecord())
+        case "media.optimize": self = .optimize(id: try string("id"))
+        case "media.original": self = .original(job: try job(), file: try file())
+        case "media.cancel": self = .cancel(job: try job(), file: try file())
         default:
             throw MediaCommand.bad(cmd, "not a media command")
         }
@@ -252,7 +297,13 @@ extension MediaCommand {
         }
         var out: [String: JSONValue] = [:]
         switch self {
-        case .importFile(let path): out["path"] = .string(path)
+        case .importFile(let path, let how):
+            out["path"] = .string(path)
+            if let how { out["as"] = .string(how.rawValue) }
+        case .optimize(let id): out["id"] = .string(id)
+        case .original(let job, let file), .cancel(let job, let file):
+            out["job"] = .string(job)
+            if let file { out["file"] = .string(file) }
         case .rebuild: break
         case .replace(let old, let new, let r):
             out["old"] = .string(old)

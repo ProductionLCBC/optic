@@ -42,6 +42,18 @@ final class MediaWalkTests: XCTestCase {
                    codec: "avc1", defaults: defaults, addedAt: "2026-11-01T09:00:00Z", deletedAt: deletedAt)
     }
 
+    /// What is at each location when every item's own file is there but those named, as the engine knows it: by
+    /// location, never by what an id leads to.
+    static func files(_ library: MediaIndex, _ machine: MediaLocalIndex, missing: Set<String> = []) -> (MediaLocation) -> MediaFileState {
+        var gone: Set<MediaLocation> = []
+        for id in missing {
+            guard let (entry, tier) = MediaResolver.entry(for: id, library: library, machine: machine),
+                  let location = MediaResolver.location(of: entry, tier: tier, overrides: machine.overrides).location else { continue }
+            gone.insert(location)
+        }
+        return { gone.contains($0) ? .absent : .unhashed }
+    }
+
     /// A machine's indexes and cache, walked again and again.
     struct World {
         var library = MediaIndex()

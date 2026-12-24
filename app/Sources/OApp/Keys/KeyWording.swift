@@ -47,9 +47,20 @@ public enum KeyWording {
     /// guard, the edits and the media commands (Area 13 reading: a plain
     /// name never says less than the command does).
     /// `transitions` names a clear's own transition where the library has it (Spec 10 §15 as corrected 2026-12-08:
-    /// "Clear channel 2 with Dissolve over 5 seconds"); without it the transition is its number.
-    public static func plain(_ command: Command, transitions: [Transition] = []) -> String {
-        sentence(command, transitions: transitions) ?? CommandText.print(command) ?? command.cmd
+    /// "Clear channel 2 with Dissolve over 5 seconds"); without it the transition is its number. `channels` names the
+    /// channel of an audio set's moves (Spec 13 §9: "Next song on 3 Music"); without it, it is "channel 3".
+    public static func plain(_ command: Command, transitions: [Transition] = [], channels: [Channel] = []) -> String {
+        if case .channelTrack(let target, let direction) = command { return song(direction, target, channels: channels) }
+        return sentence(command, transitions: transitions) ?? CommandText.print(command) ?? command.cmd
+    }
+
+    /// Spec 13 §9, Plain names — ""Next song on 3 Music", "Previous song on 3 Music"".
+    private static func song(_ direction: TrackDirection, _ target: Target, channels: [Channel]) -> String {
+        let next = direction == .skip
+        guard case .number(let number) = target else { return Strings.text(next ? .commandChannelNextSongAll : .commandChannelPreviousSongAll) }
+        let label = channels.first { $0.number == number }?.label ?? ""
+        if label.isEmpty { return Strings.text(next ? .commandChannelNextSong : .commandChannelPreviousSong, number) }
+        return Strings.text(next ? .commandChannelNextSongNamed : .commandChannelPreviousSongNamed, number, label)
     }
 
     /// Spec 10 §15 — "a span, as "5 seconds"": whole seconds counted, others with their fraction.
@@ -242,8 +253,8 @@ public struct KeysOverlay: Equatable, Sendable {
     /// system took ⌃⌥⌘⎋ as a hot key: when it didn't, the key works only
     /// while the app is active, and the overlay says so (Area 13 reading).
     @MainActor
-    public static func make(table: BindingTable, releaseKeyRegistered: Bool, layout: (UInt16) -> String? = { _ in nil }) -> KeysOverlay {
-        let bindings = table.rows.map { Row(key: KeyWording.key($0.key, layout: layout), what: KeyWording.plain($0.binding.command)) }
+    public static func make(table: BindingTable, releaseKeyRegistered: Bool, channels: [Channel] = [], layout: (UInt16) -> String? = { _ in nil }) -> KeysOverlay {
+        let bindings = table.rows.map { Row(key: KeyWording.key($0.key, layout: layout), what: KeyWording.plain($0.binding.command, channels: channels)) }
         let fixed = [
             Row(key: Strings.text(.keysFixedReleaseKey), what: Strings.text(.keysFixedRelease)),
             Row(key: Strings.text(.keyEscape), what: Strings.text(.keysFixedEscape)),

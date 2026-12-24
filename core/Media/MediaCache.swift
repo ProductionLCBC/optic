@@ -7,15 +7,20 @@ import Foundation
 /// the file's modification date as the engine reads it, written at the
 /// precision the file system gives (ISO 8601, Spec 1 §5); the cache compares
 /// it as written. `hash` is the file's identity: its `sha256:` id, or a
-/// slide's or template's `slide:` id (Spec 8 §2).
+/// slide's or template's `slide:` id (Spec 8 §2). As corrected 2026-12-23: "A
+/// video's record also holds what Spec 13 §5's check read of it; the walk
+/// reads it where it is missing", as `facts`, written only once it is read.
 public struct MediaCacheRecord: Codable, Equatable, Sendable {
     public var location: MediaLocation
     public var size: Int
     public var modified: String
     public var hash: String
+    public var facts: MediaFacts?
     public var extra: [String: JSONValue]
 
-    public init(location: MediaLocation, size: Int, modified: String, hash: String, extra: [String: JSONValue] = [:]) {
+    public init(location: MediaLocation, size: Int, modified: String, hash: String, facts: MediaFacts? = nil,
+                extra: [String: JSONValue] = [:]) {
+        self.facts = facts
         self.location = location
         self.size = size
         self.modified = modified
@@ -28,7 +33,7 @@ public struct MediaCacheRecord: Codable, Equatable, Sendable {
         self.size == size && self.modified == modified
     }
 
-    private enum CodingKeys: String, CodingKey, CaseIterable { case folder, path, size, modified, hash }
+    private enum CodingKeys: String, CodingKey, CaseIterable { case folder, path, size, modified, hash, facts }
 
     public init(from decoder: Decoder) throws {
         location = try MediaLocation(from: decoder)
@@ -36,6 +41,7 @@ public struct MediaCacheRecord: Codable, Equatable, Sendable {
         size = try c.decode(Int.self, forKey: .size)
         modified = try c.decode(String.self, forKey: .modified)
         hash = try c.decode(String.self, forKey: .hash)
+        facts = try c.decodeIfPresent(MediaFacts.self, forKey: .facts)
         extra = try decoder.unknownKeys(besides: CodingKeys.known)
     }
 
@@ -46,6 +52,7 @@ public struct MediaCacheRecord: Codable, Equatable, Sendable {
         try c.encode(size, forKey: .size)
         try c.encode(modified, forKey: .modified)
         try c.encode(hash, forKey: .hash)
+        try c.encodeIfPresent(facts, forKey: .facts)
     }
 }
 
@@ -88,6 +95,18 @@ public struct MediaCache: Codable, Equatable, Sendable {
     public func hash(at location: MediaLocation, size: Int, modified: String) -> String? {
         guard let record = record(at: location), record.matches(size: size, modified: modified) else { return nil }
         return record.hash
+    }
+
+    /// Spec 13 §5 — what the check read of the file with this id, wherever in the media folders it is.
+    public func facts(of id: String) -> MediaFacts? {
+        records.first { $0.hash == id && $0.facts != nil }?.facts
+    }
+
+    /// The same for every file the cache knows, by id.
+    public var factsByID: [String: MediaFacts] {
+        var out: [String: MediaFacts] = [:]
+        for record in records { if let facts = record.facts, out[record.hash] == nil { out[record.hash] = facts } }
+        return out
     }
 
     private enum CodingKeys: String, CodingKey, CaseIterable { case records }

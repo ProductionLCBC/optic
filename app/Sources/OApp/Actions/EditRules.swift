@@ -40,6 +40,12 @@ public enum CannotEdit: Equatable, Sendable {
     case startsSection
     /// "Join with Section Before ..., enabled when the section just before has the same name".
     case nothingToJoin
+    /// Spec 13 §7 — a video that was "neither converted nor replaced already": a newer file has taken its place.
+    case replaced
+    /// Spec 13 §9 — "A library set never names such a song, since other campuses don't have it".
+    case onlyOnThisMac
+    /// Spec 13 §9 — "`tracks` names audio items".
+    case notSound
 }
 
 /// Spec 10 §10, "Undo and redo" — "Their names come from the `history`
@@ -58,6 +64,7 @@ public enum HistoryKind: Equatable, Sendable, CaseIterable {
             case .set(let path, _):
                 // A title or a label is a name; any other field is a change.
                 let field = path.split(separator: ".").last.map { String($0) } ?? path
+                if case .media = edit.address { return field == "name" ? .rename : .change }
                 return field == "title" || field == "label" ? .rename : .change
             case .rename: return .rename
             case .create, .insert: return .add
@@ -122,7 +129,9 @@ public enum EditedObject: Equatable, Sendable {
             case .list(let number): return edit.action.isOfAChild ? .cue(list: listTitle(number)) : .list(listTitle(number))
             case .cue(let list, _): return .cue(list: listTitle(list))
             case .folder(let path): return .folder(path)
-            case .media(let id): return .media(media.first { $0.id == id }.map { ($0.entry.path as NSString).lastPathComponent } ?? id)
+            case .media(let id):
+                let named = media.first { $0.id == id }.map { MediaPool.name(of: $0.entry) }
+                return .media(named ?? edit.action.createdName ?? id ?? "")
             case .numbered(let type, let number?): return .numbered(type, number)
             case .slot(let stack, let channel): return .slot(stack: stack, channel: channel)
             case .machine: return .machine
@@ -130,7 +139,7 @@ public enum EditedObject: Equatable, Sendable {
             default: return .library
             }
         case .media(.delete(let id, _)):
-            return .media(media.first { $0.id == id }.map { ($0.entry.path as NSString).lastPathComponent } ?? id)
+            return .media(media.first { $0.id == id }.map { MediaPool.name(of: $0.entry) } ?? id)
         case .systemRestoreList(let list, _): return .list(listTitle(list))
         default: return .library
         }
@@ -141,6 +150,12 @@ private extension EditAction {
     /// The title a create names, since the playlist isn't in the catalog under a uuid yet.
     var createdTitle: String? {
         if case .create(_, _, let title) = self { return title }
+        return nil
+    }
+
+    /// Spec 13 §9 — the name a new audio set's body gives it, before the pool has an entry for it.
+    var createdName: String? {
+        if case .create(let body, _, _) = self { return body?["name"]?.stringValue }
         return nil
     }
 
@@ -179,6 +194,8 @@ public struct MenuEntry: Equatable, Sendable {
         case gradeMenu(channel: Int), grade(channel: Int, grade: Int?)
         // A pool tile (§6)
         case fireTo(channel: Int), fireToMenu, defaults, replace, reveal, deleteMedia
+        // A video's, a song's and a set's own (Spec 13 §8, §9)
+        case optimize, alreadyOptimized, addToSetMenu, addToSet(String), newSet, editSet
     }
 
     public var kind: Kind
@@ -201,6 +218,12 @@ public struct MenuEntry: Equatable, Sendable {
         self.name = name
         self.children = children
         self.swatch = swatch
+    }
+
+    /// An entry that says something and does nothing: Already Optimized (Spec 13 §8).
+    public init(_ kind: Kind, isEnabled: Bool) {
+        self.init(kind)
+        self.isEnabled = isEnabled
     }
 
     public static let separator = MenuEntry(.separator)
@@ -419,13 +442,44 @@ public enum Menus {
         return entries
     }
 
+    /// Why Optimize can't be asked for an item (Spec 13 §7): it isn't "a present video that was neither converted nor replaced
+    /// already", or its index can't be written here.
+    public static func cannotOptimize(_ id: String, media: [MediaItem], cannotEditMasters: Unavailable?, cannotEditMachine: Unavailable?) -> CannotEdit? {
+        guard let item = media.first(where: { $0.id == id }), !item.isDeleted, !item.isMissing, item.entry.kind == .video, item.entry.optimized == nil else { return .missing }
+        if item.replacedBy != nil { return .replaced }
+        return reason(item.index == "library" ? cannotEditMasters : cannotEditMachine)
+    }
+
+    /// Spec 13 §9 — why a song can't go in a set: "adding one [that is only on this machine to a library set] is refused with
+    /// `unknownReference`".
+    public static func cannotJoin(song: String, set: MediaItem?, among songs: SongLookup) -> CannotEdit? {
+        guard let item = songs.item(song), !item.isDeleted else { return .missing }
+        guard item.entry.kind == .audio else { return .notSound }
+        return set?.index == "library" && item.index == "machine" ? .onlyOnThisMac : nil
+    }
+
+    /// "Add to Set ▸, with each set and New Set…" (Spec 13 §9), the sets in the Finder's order.
+    private static func addToSet(_ song: MediaItem, gone: CannotEdit?, media: [MediaItem], cannotEditMasters: Unavailable?, cannotEditMachine: Unavailable?) -> MenuEntry {
+        let sets = media.filter { $0.entry.kind == .audioSet && !$0.isDeleted }.sorted { finderOrder(MediaPool.name(of: $0.entry), MediaPool.name(of: $1.entry)) }
+        let songs = SongLookup(sets.isEmpty ? [] : media)
+        let entries = sets.map { set in
+            let cannot = reason(set.index == "library" ? cannotEditMasters : cannotEditMachine)
+            return MenuEntry(.addToSet(set.id), reason: gone ?? cannot ?? cannotJoin(song: song.id, set: set, among: songs), name: MediaPool.name(of: set.entry))
+        }
+        let new = MenuEntry(.newSet, reason: gone ?? reason(cannotEditMachine))
+        return MenuEntry(.addToSetMenu, reason: gone, children: entries + (entries.isEmpty ? [] : [.separator]) + [new])
+    }
+
     /// "A tile's menu: Fire to Channel N (its drop channel); Fire to… (a
     /// channel); Defaults… ...; Replace with… ...; Reveal in Finder;
     /// Delete… (§10)." Replace and delete are for "Machine-index items;
     /// library items are refused with `readOnlyLibrary`" on a machine whose
-    /// masters are read-only (Spec 8 §2).
-    public static func tile(_ item: MediaItem, dropChannel: Int?, channels: [Channel], cannotSend: Unavailable?, cannotEditMasters: Unavailable?,
-                            cannotEditMachine: Unavailable?) -> [MenuEntry] {
+    /// masters are read-only (Spec 8 §2). Spec 13 §8 and §9 — "a video's has
+    /// Optimize, a song's Add to Set ▸, and a set's Edit Set… in place of
+    /// Defaults…": a set has no file to replace or to show. `media` is the
+    /// pool, for the sets a song may join.
+    public static func tile(_ item: MediaItem, dropChannel: Int?, channels: [Channel], media: [MediaItem] = [], cannotSend: Unavailable?,
+                            cannotEditMasters: Unavailable?, cannotEditMachine: Unavailable?) -> [MenuEntry] {
         let gone: CannotEdit? = item.isMissing || item.isDeleted ? .missing : nil
         let live = reason(cannotSend) ?? gone
         let edit = reason(item.index == "library" ? cannotEditMasters : cannotEditMachine)
@@ -438,8 +492,23 @@ public enum Menus {
         }))
         // A deleted item has nothing left to set, replace, show or delete; a missing one can still be replaced or deleted.
         let deleted: CannotEdit? = item.isDeleted ? .missing : nil
-        entries += [.separator, MenuEntry(.defaults, reason: deleted ?? edit), MenuEntry(.replace, reason: deleted ?? edit),
-                    MenuEntry(.reveal, reason: gone), .separator, MenuEntry(.deleteMedia, reason: deleted ?? edit)]
+        entries.append(.separator)
+        switch item.entry.kind {
+        case .audioSet:
+            entries.append(MenuEntry(.editSet, reason: deleted ?? edit))
+        case .video:
+            let optimize = item.entry.optimized == nil
+                ? MenuEntry(.optimize, reason: cannotOptimize(item.id, media: [item], cannotEditMasters: cannotEditMasters, cannotEditMachine: cannotEditMachine))
+                : MenuEntry(.alreadyOptimized, isEnabled: false)
+            entries += [MenuEntry(.defaults, reason: deleted ?? edit), optimize]
+        case .audio:
+            entries += [MenuEntry(.defaults, reason: deleted ?? edit),
+                        addToSet(item, gone: gone, media: media, cannotEditMasters: cannotEditMasters, cannotEditMachine: cannotEditMachine)]
+        default:
+            entries.append(MenuEntry(.defaults, reason: deleted ?? edit))
+        }
+        if item.entry.kind != .audioSet { entries += [MenuEntry(.replace, reason: deleted ?? edit), MenuEntry(.reveal, reason: gone)] }
+        entries += [.separator, MenuEntry(.deleteMedia, reason: deleted ?? edit)]
         return entries
     }
 }

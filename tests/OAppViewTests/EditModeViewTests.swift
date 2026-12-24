@@ -1498,7 +1498,7 @@ final class EditModeViewTests: XCTestCase {
         // Spec 11 §4 as corrected 2026-12-08 — one Write… whose Media or Text decides its rows; the later ones last, dimmed.
         XCTAssertEqual(browser.nodes[1].children.map(\.title),
                        ["Write…", "Clear…", "Reset…", "Play, Pause or Stop…", "Go to a Position…", "At the End…", "Lock or Unlock…",
-                        "Grade…", "Transition…", "Audio Transition…", "Gain…", "Freeze…", "Skip or Back…", "Build…"])
+                        "Grade…", "Transition…", "Audio Transition…", "Gain…", "Next or Previous Song…", "Freeze…", "Build…"], "with an audio set's songs (Spec 13 §9)")
         XCTAssertFalse(browser.select("1 · Welcome"), "Recursive and not offered")
         XCTAssertFalse(browser.select("Freeze…"), "v1.5's, not picked")
         // A write from the pool picks its item in the form's Item menu.

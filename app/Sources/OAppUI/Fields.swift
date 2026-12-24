@@ -45,6 +45,13 @@ extension KeyField {
 class ShowField: NSTextField, KeyField {
     let fieldKind: FieldKind
     var onEscape: (() -> Void)?
+    /// Something was typed in it.
+    var onTyped: (() -> Void)?
+
+    override func textDidChange(_ notification: Notification) {
+        super.textDidChange(notification)
+        onTyped?()
+    }
 
     /// Spec 10 §4, "Field" — its line in the middle of its height, as every field of the app sets it.
     override class var cellClass: AnyClass? {

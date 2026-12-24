@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://project-o.lcbcchurch.com/schemas/media-cache.schema.json",
   "title": "media-cache.json",
-  "description": "Spec 8 §4 — the machine's media cache: a record for every file the media walk last found and hashed, with its folder (the media root or machine/media/), path, size, modification date and hash. Written by the engine; the loader leaves it alone.",
+  "description": "Spec 8 §4 — the machine's media cache: a record for every file the media walk last found and hashed, with its folder (the media root or machine/media/), path, size, modification date and hash, and for a video what Spec 13 §5's check read of it (facts). Written by the engine; the loader leaves it alone.",
   "type": "object",
   "required": ["schema", "app", "kind", "records"],
   "properties": {
@@ -20,7 +20,27 @@
         "path": { "type": "string", "minLength": 1 },
         "size": { "type": "integer", "minimum": 0 },
         "modified": { "type": "string" },
-        "hash": { "type": "string", "pattern": "^(sha256:[0-9a-f]{64}|slide:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$" }
+        "hash": { "type": "string", "pattern": "^(sha256:[0-9a-f]{64}|slide:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$" },
+        "facts": {
+          "type": "object",
+          "required": ["turn", "mirrored", "interlaced"],
+          "properties": {
+            "primaries": { "type": "string" },
+            "transfer": { "type": "string" },
+            "turn": { "enum": [0, 90, 180, 270] },
+            "mirrored": { "type": "boolean" },
+            "interlaced": { "type": "boolean" },
+            "pixelShape": {
+              "type": "object",
+              "required": ["width", "height"],
+              "properties": { "width": { "type": "integer", "minimum": 1 }, "height": { "type": "integer", "minimum": 1 } }
+            },
+            "bitRate": { "type": "integer", "minimum": 0 },
+            "soundEndMs": { "type": "integer", "minimum": 0 },
+            "pictureEndMs": { "type": "integer", "minimum": 0 },
+            "hardwareDecoder": { "type": "boolean" }
+          }
+        }
       }
     }
   }

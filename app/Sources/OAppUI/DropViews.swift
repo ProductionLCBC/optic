@@ -13,63 +13,290 @@ protocol KeyList: NSView {}
 /// What a cue's cell or a strip's cell says about a drop: the words, and
 /// Cancel while a file is on its way in (Spec 10 §6: "the cell shows the
 /// import's progress ..., with Cancel").
+///
+/// Spec 13 §8 — a file that waits or is converted: "the cell says the same words with the same two buttons", Use the
+/// Original and Cancel, and a strip's cell then ""Baptism.mov is ready" with Go Live, and Dismiss (choice OP-13)". Those
+/// take two lines, the words over the buttons, with a bar between them on a cue's picture, as drawn in
+/// `docs/mockups/optimize-and-sets.mockup.html`. On a strip's cell a conversion's words take one line, with Cancel: it goes on
+/// for minutes, and what is live there keeps its Play, Stop and Clear (G-281).
 @MainActor
 final class DropNoteView: Surface {
-    let label = Kit.label("", .small, weight: .medium)
-    let cancel = FlatButton(Strings.text(.cancel), style: .plain)
-    /// The row of the pool's jobs that Cancel lets go of.
-    private(set) var row: Int?
-    var onCancel: ((Int) -> Void)?
+    /// What it says: one line, with Cancel for an import under way; a conversion's two; or a file ready to go live.
+    struct Words: Equatable {
+        enum Kind: Equatable {
+            /// `live` draws it in the live red (Spec 10 §7).
+            case line(live: Bool)
+            case conversion(progress: Double?, paused: Bool, offersOriginal: Bool, cannotOriginal: String?)
+            case ready(channel: Int, away: String?)
+        }
 
-    init() {
+        var text: String
+        /// The row of the pool's jobs that Cancel and Use the Original are for.
+        var row: Int?
+        /// The file's name, for VoiceOver.
+        var name = ""
+        /// The words without the file's name, for a place they don't fit even with it cut short.
+        var short: String?
+        /// How far it is alone, where those don't fit either.
+        var share: String?
+        var kind = Kind.line(live: false)
+
+        /// Whether it takes two lines.
+        var hasTwoLines: Bool {
+            if case .line = kind { return false }
+            return true
+        }
+    }
+
+    let label = Kit.label("", .small, weight: .medium, digits: .tabular)
+    let bar = ProgressBar(frame: .zero)
+    let cancel = FlatButton(Strings.text(.cancel), style: .plain)
+    let original = FlatButton(Strings.text(.importUseOriginal), style: .plain)
+    let goLive = FlatButton(Strings.text(.dropGoLive), style: .strong)
+    let dismiss = FlatButton(Strings.text(.importDismiss), style: .plain)
+    private(set) var words: Words?
+    var row: Int? { words?.row }
+    var onCancel: ((Int) -> Void)?
+    var onOriginal: ((Int) -> Void)?
+    var onGoLive: ((Int) -> Void)?
+    var onDismiss: ((Int) -> Void)?
+    /// Whether it stands over a picture and hides it, as on a cue; on the strip it stands on the cell itself.
+    let isOverPicture: Bool
+
+    init(overPicture: Bool = true) {
+        isOverPicture = overPicture
         super.init(frame: .zero)
         radius = 5
         fill = Palette.overlay
         label.textColor = Palette.text
         label.lineBreakMode = .byTruncatingTail
-        cancel.textSize = .small
-        cancel.onPress = { [weak self] in
-            guard let self, let row = self.row else { return }
-            self.onCancel?(row)
+        bar.track = Palette.strongPressed
+        bar.setAccessibilityElement(false)
+        for button in [cancel, original, goLive, dismiss] {
+            button.textSize = .small
+            button.isOnRaised = true
         }
-        addSubview(label)
-        addSubview(cancel)
+        cancel.onPress = { [weak self] in self?.pressed { $0.onCancel } }
+        original.onPress = { [weak self] in self?.pressed { $0.onOriginal } }
+        goLive.onPress = { [weak self] in self?.answered { $0.onGoLive } }
+        dismiss.onPress = { [weak self] in self?.answered { $0.onDismiss } }
+        for view in [label, bar, cancel, original, goLive, dismiss] as [NSView] { addSubview(view) }
         isHidden = true
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    /// What it shows now, so showing the same again touches nothing (Spec 10 §18 as corrected 2026-12-05, Area 20).
-    private var shown: (text: String?, row: Int?, name: String, live: Bool)?
+    private func pressed(_ action: (DropNoteView) -> ((Int) -> Void)?) {
+        guard let row = words?.row else { return }
+        action(self)?(row)
+    }
 
-    /// Shows words, or nothing. `row` offers Cancel for that import; `live` draws it in the live red (Spec 10 §7).
-    func show(_ text: String?, row: Int? = nil, name: String = "", live: Bool = false) {
-        if let shown, shown.text == text, shown.row == row, shown.name == name, shown.live == live { return }
-        shown = (text, row, name, live)
-        let changed = text != label.stringValue || isHidden != (text == nil)
-        self.row = row
-        label.stringValue = text ?? ""
-        label.toolTip = text
-        isHidden = text == nil
-        cancel.isHidden = row == nil
-        cancel.setAccessibilityLabel(Strings.text(.dropCancel, name))
-        fill = live ? Palette.live : Palette.overlay
-        label.textColor = live ? Palette.onSolid : Palette.text
-        needsLayout = true
-        // VoiceOver hears a cell's word when it appears or changes, not at every step of a progress.
-        if changed, let text, row == nil {
-            NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+    private func answered(_ action: (DropNoteView) -> ((Int) -> Void)?) {
+        guard case .ready(let channel, _)? = words?.kind else { return }
+        action(self)?(channel)
+    }
+
+    /// The buttons it shows now, in their order.
+    private var shownButtons: [FlatButton] {
+        guard let words else { return [] }
+        switch words.kind {
+        case .line: return words.row == nil ? [] : [cancel]
+        case .conversion(_, _, let offers, _): return offers ? [original, cancel] : [cancel]
+        case .ready: return [goLive, dismiss]
         }
     }
 
-    var text: String { isHidden ? "" : label.stringValue }
+    /// Where its buttons stand in the cell it is on, with the room a hand misses them by.
+    private var pressPlaces: [NSRect] {
+        guard let superview else { return [] }
+        return shownButtons.map(\.frame).filter { !$0.isEmpty }.map { superview.convert($0, from: self).insetBy(dx: -4, dy: -4) }
+    }
+
+    /// Changes what it shows through `change`. Where that changes its buttons, what is pressed where they were and where they
+    /// are now is let go by for a double-click's time (`PressHold`).
+    func change(under hold: PressHold, for seconds: TimeInterval, _ change: () -> Void) {
+        let was = shownButtons.map(ObjectIdentifier.init), places = pressPlaces
+        change()
+        guard shownButtons.map(ObjectIdentifier.init) != was else { return }
+        superview?.layoutSubtreeIfNeeded()
+        hold.hold(places + pressPlaces, for: seconds)
+    }
+
+    /// Shows words, or nothing. What it shows already touches nothing (Spec 10 §18 as corrected 2026-12-05, Area 20).
+    func show(_ new: Words?) {
+        guard new != words else { return }
+        let old = words
+        words = new
+        label.stringValue = new?.text ?? ""
+        label.toolTip = new?.text
+        // Whole to VoiceOver, wherever they are cut short to fit.
+        label.setAccessibilityLabel(new?.text)
+        isHidden = new == nil
+        var live = false, ready = false
+        if let new {
+            switch new.kind {
+            case .line(let isLive): live = isLive
+            case .conversion(let progress, let paused, _, let cannot):
+                bar.fraction = progress ?? 0
+                bar.color = paused ? Palette.faintText : Palette.text
+                original.isEnabled = cannot == nil
+                original.reason = cannot
+                original.setAccessibilityLabel(Strings.text(.importUseOriginalLabel, new.name))
+            case .ready(let channel, let away):
+                ready = true
+                goLive.isEnabled = away == nil
+                goLive.reason = away
+                goLive.setAccessibilityLabel(Strings.text(.dropGoLiveLabel, new.name, channel))
+                dismiss.setAccessibilityLabel(Strings.text(.importDismissLabel, new.name))
+            }
+            cancel.setAccessibilityLabel(Strings.text(.dropCancel, new.name))
+        }
+        let shown = shownButtons
+        for button in [cancel, original, goLive, dismiss] { button.isHidden = !shown.contains { $0 === button } }
+        bar.isHidden = !isOverPicture || !(new?.hasTwoLines ?? false) || ready
+        let twoLines = new?.hasTwoLines ?? false
+        fill = live ? Palette.live : (twoLines ? (isOverPicture ? Palette.panel : nil) : Palette.overlay)
+        label.textColor = live ? Palette.onSolid : (ready ? Palette.browsingText : Palette.text)
+        needsLayout = true
+        // VoiceOver hears a cell's word when it appears or changes, not at every step of a progress.
+        if let new, new.row == nil, new.text != old?.text {
+            NSAccessibility.post(element: self, notification: .announcementRequested,
+                                 userInfo: [.announcement: new.text, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+        }
+    }
+
+    /// Shows a line, or nothing: `row` offers Cancel for that import.
+    func show(_ text: String?, row: Int? = nil, name: String = "", live: Bool = false) {
+        show(text.map { Words(text: $0, row: row, name: name, kind: .line(live: live)) })
+    }
+
+    /// Shows what the model says of a drop here, `channel` being the strip cell's. A cue drawn without its picture, and a
+    /// strip's cell, have one line for a conversion, with Cancel: Use the Original is in the pool's row (G-281).
+    func show(_ note: DropNote?, channel: Int = 0, compact: Bool = false, model: ShowModel) {
+        guard let note else { return show(nil as Words?) }
+        let row = note.row.flatMap { id in model.imports.rows.first { $0.id == id } }
+        var words = Words(text: ImportWording.note(note, compact: compact), row: note.row, name: row?.name ?? "",
+                          short: ImportWording.note(note, compact: true), share: ImportWording.share(note))
+        switch note {
+        case .converting where compact || !isOverPicture: break
+        case .converting(_, _, let state):
+            var progress: Double?, isPaused = false
+            if case .converting(let part, _, let paused) = state { (progress, isPaused) = (part, paused) }
+            words.kind = .conversion(progress: progress, paused: isPaused, offersOriginal: row?.offersOriginal ?? false,
+                                     cannotOriginal: row.flatMap { model.imports.cannotUseOriginal(row: $0) }.map(ImportWording.cannotUseOriginal))
+        case .ready(let name):
+            words.name = name
+            words.kind = .ready(channel: channel, away: ShowWording.unavailable(model.store.cannotSend))
+        default:
+            break
+        }
+        show(words)
+    }
+
+    var text: String { isHidden ? "" : (words?.text ?? "") }
+
+    /// The width its buttons take in the second line.
+    var buttonsWidth: CGFloat {
+        let buttons = shownButtons
+        return buttons.map(\.fitting.width).reduce(0, +) + CGFloat(max(0, buttons.count - 1)) * Kit.Space.tight
+    }
 
     override func layout() {
         super.layout()
-        let cancelWidth = cancel.isHidden ? 0 : cancel.fitting.width
-        cancel.frame = NSRect(x: bounds.width - cancelWidth - 3, y: max(0, (bounds.height - 18) / 2), width: cancelWidth, height: 18)
-        label.frame = NSRect(x: 6, y: max(0, (bounds.height - 14) / 2), width: max(0, bounds.width - 12 - cancelWidth - (cancelWidth > 0 ? 4 : 0)), height: 14)
+        guard let words, words.hasTwoLines else {
+            // Where the words and Cancel don't both fit, Cancel gives up the room beside its word first.
+            cancel.isCompact = false
+            if !cancel.isHidden, !fits(self.words?.text ?? "", bounds.width - 16 - cancel.fitting.width, lines: 1) { cancel.isCompact = true }
+            let cancelWidth = cancel.isHidden ? 0 : cancel.fitting.width
+            cancel.frame = NSRect(x: bounds.width - cancelWidth - 3, y: max(0, (bounds.height - 18) / 2), width: cancelWidth, height: 18)
+            // 6 from the left, and 4 from Cancel or 6 from the right.
+            let width = max(0, (cancelWidth > 0 ? cancel.frame.minX - 4 : bounds.width - 6) - 6)
+            label.maximumNumberOfLines = 1
+            label.cell?.wraps = false
+            if let words = self.words {
+                let shown = shortened(words, width, lines: 1)
+                if label.stringValue != shown { label.stringValue = shown }
+            }
+            label.frame = NSRect(x: 6, y: max(0, (bounds.height - 14) / 2), width: width, height: 14)
+            return
+        }
+        let pad: CGFloat = isOverPicture ? 8 : 0, tight = Kit.Space.tight
+        let height = isOverPicture ? Kit.Height.pill : Kit.Height.small
+        let wordsWidth = max(0, bounds.width - 2 * pad)
+        let buttons = shownButtons
+        buttons.forEach { $0.isCompact = false }
+        // The buttons side by side, 4 from a picture's sides, with less room beside their words where they need it; one over
+        // the other on a picture they still don't fit across.
+        let room = bounds.width - (isOverPicture ? 2 * tight : 0)
+        if buttonsWidth > room { buttons.forEach { $0.isCompact = true } }
+        let stacks = isOverPicture && buttonsWidth > room && buttons.count > 1
+        let buttonsHeight = stacks ? CGFloat(buttons.count) * (height + tight) - tight : height
+        let barHeight: CGFloat = bar.isHidden ? 0 : 3
+        let rest = (bar.isHidden ? 0 : barHeight + 6) + 6 + buttonsHeight
+        // The words on one line, or on two where a picture has the height for them; a name too long for that is cut in its
+        // middle, so how far the file is always shows.
+        let lines = isOverPicture && !fits(words.text, wordsWidth, lines: 1) && bounds.height >= 28 + rest + 4 ? 2 : 1
+        label.maximumNumberOfLines = lines
+        label.cell?.wraps = lines > 1
+        let shown = shortened(words, wordsWidth, lines: lines)
+        if label.stringValue != shown { label.stringValue = shown }
+        let wordsHeight = CGFloat(14 * lines)
+        var y = isOverPicture ? max(2, floor((bounds.height - wordsHeight - rest) / 2)) : 3
+        label.frame = NSRect(x: pad, y: y, width: wordsWidth, height: wordsHeight)
+        y += wordsHeight + 6
+        if !bar.isHidden {
+            bar.frame = NSRect(x: pad, y: y, width: wordsWidth, height: barHeight)
+            y += barHeight + 6
+        }
+        if !isOverPicture { y = bounds.height - height }
+        // From the words' edge, or where that leaves too little, from the middle.
+        var x = !isOverPicture ? 0 : (stacks || buttonsWidth <= wordsWidth ? pad : max(tight, floor((bounds.width - buttonsWidth) / 2)))
+        for button in buttons {
+            let width = button.fitting.width
+            button.frame = NSRect(x: x, y: y, width: width, height: height)
+            if stacks { y += height + tight } else { x += width + tight }
+        }
+    }
+
+    private func fits(_ text: String, _ width: CGFloat, lines: Int) -> Bool {
+        let bounds = NSRect(x: 0, y: 0, width: max(1, width), height: 1000)
+        let measured = Kit.label(text, .small, weight: .medium, digits: .tabular)
+        if lines == 1 { return Kit.width(of: measured) <= width }
+        measured.maximumNumberOfLines = 0
+        measured.cell?.wraps = true
+        return (measured.cell?.cellSize(forBounds: bounds).height ?? 0) <= CGFloat(14 * lines + 2)
+    }
+
+    /// The words, the file's name in them cut in its middle until they fit: "Bapt….mov: converting… 42%".
+    private func shortened(_ words: Words, _ width: CGFloat, lines: Int) -> String {
+        guard !words.text.isEmpty, !fits(words.text, width, lines: lines) else { return words.text }
+        let least = [words.short, words.share].compactMap { $0 }
+        let shorter = least.first { fits($0, width, lines: lines) } ?? least.last ?? words.text
+        guard !words.name.isEmpty, words.text.contains(words.name) else { return shorter }
+        let name = Array(words.name)
+        var kept = name.count - 2
+        while kept > 6 {
+            let head = (kept + 1) / 2, tail = kept / 2
+            let text = words.text.replacingOccurrences(of: words.name, with: String(name.prefix(head)) + "…" + String(name.suffix(tail)))
+            if fits(text, width, lines: lines) { return text }
+            kept -= 2
+        }
+        return shorter
+    }
+
+    /// On the strip nothing but its buttons takes a press: the stacks' dots and Clear stay in reach beside them.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return isOverPicture || hit is FlatButton ? hit : nil
+    }
+
+    /// A press beside its buttons isn't one on the cell under it: a cue isn't fired by a finger that missed Cancel. The
+    /// words above them let it through, so the cue can still be fired while its file is converted.
+    override func mouseDown(with event: NSEvent) {
+        let y = convert(event.locationInWindow, from: nil).y
+        let band = shownButtons.map(\.frame.minY).min().map { $0 - 4 } ?? .infinity
+        if y < band { super.mouseDown(with: event) }
     }
 }
 
@@ -169,51 +396,6 @@ final class ChannelPickerView: Surface, KeyList {
 
     /// The channels' titles, for a test.
     var titles: [String] { rows.map(\.title) }
-}
-
-/// One row of the pool header's imports: "each file's progress and outcome",
-/// with Cancel while something waits on it and Dismiss once it is over
-/// (Spec 10 §6, "Importing").
-@MainActor
-final class ImportRowView: Surface {
-    static let height: CGFloat = 22
-    let label = Kit.content(Kit.label("", .secondary))
-    let button = FlatButton(style: .bare)
-    let row: ImportRow
-
-    init(_ row: ImportRow, model: ShowModel) {
-        self.row = row
-        super.init(frame: .zero)
-        label.stringValue = ImportWording.row(row)
-        label.toolTip = label.stringValue
-        // A refusal is the line to read; what ended well is quiet.
-        label.textColor = row.staysUntilDismissed ? Palette.browsing : Palette.dimText
-        button.textSize = .small
-        let id = row.id
-        if row.canCancel {
-            button.title = Strings.text(.cancel)
-            button.setAccessibilityLabel(Strings.text(.dropCancel, row.name))
-            button.onPress = { [weak model] in model?.imports.cancel(row: id) }
-        } else if row.isOver {
-            button.title = Strings.text(.importDismiss)
-            button.setAccessibilityLabel(Strings.text(.importDismissLabel, row.name))
-            button.onPress = { [weak model] in model?.imports.dismiss(row: id) }
-        } else {
-            button.isHidden = true
-        }
-        addSubview(label)
-        addSubview(button)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { nil }
-
-    override func layout() {
-        super.layout()
-        let width = button.isHidden ? 0 : button.fitting.width
-        button.frame = NSRect(x: bounds.width - width, y: 1, width: width, height: 20)
-        label.frame = NSRect(x: 0, y: 3, width: max(0, bounds.width - width - (width > 0 ? 8 : 0)), height: 16)
-    }
 }
 
 /// A number field with its unit after it, 96 points wide as the media inspector's fields are (Spec 10 §6 as corrected

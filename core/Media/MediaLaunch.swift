@@ -61,7 +61,8 @@ public enum MediaLaunch {
     /// machine names, with their posters. Their mappings stay, so anything
     /// still naming them resolves." A replaced entry is one a `replaced` map
     /// leads from; its file is gone when it has no path or nothing is at its
-    /// location. Only the indexes this machine writes are pruned. Returns the
+    /// location. "An audio set is never pruned" (as corrected 2026-12-23): it
+    /// has no file to be gone. Only the indexes this machine writes are pruned. Returns the
     /// indexes, what was pruned, and the posters of the pruned entries, for
     /// the worker to remove.
     public static func prune(library: MediaIndex, machine: MediaLocalIndex, libraryWritable: Bool,
@@ -79,7 +80,7 @@ public enum MediaLaunch {
             return false
         }
         func prunable(_ entry: MediaEntry, _ tier: MediaTier) -> Bool {
-            replaced.contains(entry.id) && !named.contains(entry.id) && gone(entry, tier)
+            entry.kind != .audioSet && replaced.contains(entry.id) && !named.contains(entry.id) && gone(entry, tier)
         }
         func poster(_ entry: MediaEntry, _ folder: MediaFolder) {
             if let path = entry.poster, let location = MediaLocation(folder, path) { posters.append(location) }
@@ -107,8 +108,9 @@ public enum MediaReferences {
     /// Every media id something on this machine names, as written: the
     /// commands of every cue (master lists and local copies), macro, key
     /// binding and scheduler entry, an edit or media command they hold
-    /// included, and the content of the last state (Spec 9 §4). Read from
-    /// each command's object form, so whatever a newer command holds is seen too.
+    /// included, the songs of every audio set (Spec 13 §9), and the content of
+    /// the last state (Spec 9 §4). Read from each command's object form, so
+    /// whatever a newer command holds is seen too.
     public static func named(library: Library, machine: Machine) -> Set<String> {
         var ids: Set<String> = []
         func collect(_ value: JSONValue) {
@@ -133,6 +135,7 @@ public enum MediaReferences {
         }
         for macro in library.macros + machine.macros { commands(macro.commands) }
         commands(machine.keys.map { GuardedCommand($0.command) })
+        for entry in library.mediaIndex.entries + machine.mediaLocal.entries where entry.kind == .audioSet { ids.formUnion(entry.tracks ?? []) }
         if let state = machine.lastState, let tree = try? JSONCoding.encode(state) { collect(tree) }
         return ids
     }

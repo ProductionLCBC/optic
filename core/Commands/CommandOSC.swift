@@ -88,7 +88,7 @@ public enum OSCMapping {
                 arguments.append(real(value.doubleValue ?? 0))
             case .duration, .optionalDuration, .optionalKeywordSeconds:
                 arguments.append(seconds(ms: value.intValue ?? 0))
-            case .string, .optionalString, .keyword, .hash:
+            case .string, .optionalString, .optionalQuoted, .keyword, .optionalKeyword, .job, .hash:
                 arguments.append(.string(value.stringValue ?? ""))
             case .flag(let word):
                 // Spec 2 §6 — "`up` follows as `s:"up"`".
@@ -257,7 +257,7 @@ public enum OSCMapping {
             case .double(let x): piece = x.description
             case .string(let s):
                 switch kind {
-                case .string, .optionalString: piece = CommandPrinter.quoted(s)
+                case .string, .optionalString, .optionalQuoted: piece = CommandPrinter.quoted(s)
                 default: piece = s
                 }
             default:
@@ -353,6 +353,11 @@ public enum OSCFeedback {
     /// "Once a second while timed content plays, only to clients that subscribed".
     public static func channelRemaining(_ channel: Int, ms: Int) -> OSCMessage {
         OSCMessage("/o/channel/\(channel)/remaining", [.int32(Int32(clamping: ms))])
+    }
+
+    /// "`s:name` `i:place` `i:count`: An audio set's song changes (Spec 13 §9)".
+    public static func channelSong(_ channel: Int, name: String, place: Int, of count: Int) -> OSCMessage {
+        OSCMessage("/o/channel/\(channel)/song", [.string(name), .int32(Int32(clamping: place)), .int32(Int32(clamping: count))])
     }
 
     public static func outputStack(_ output: Int, stack: Int) -> OSCMessage {

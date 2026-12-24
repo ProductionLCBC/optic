@@ -521,6 +521,12 @@ public struct PoolTile: Equatable, Sendable {
     public var tile: String?
     public var overlay: Overlay
     public var isOnThisMac: Bool
+    /// Spec 13 §8 — "A tile's tag, amber, ... on an item that wouldn't play right here ..., the first of them when there are
+    /// several, all of them in its tooltip and to VoiceOver".
+    public var needs: [OptimizeReason] = []
+    /// Spec 13 §9 — an audio set's number of songs, and how many of them aren't there: "the set's tile says "1 missing"".
+    public var songs: Int?
+    public var missingSongs = 0
 
     /// Spec 11 §2, "Picking media" (G-42) — also the chooser's first tile, which picks nothing.
     public init(id: String, name: String, kind: MediaKind, durationMs: Int?, tile: String?, overlay: Overlay, isOnThisMac: Bool) {
@@ -551,9 +557,10 @@ public enum MediaPool {
         public init() {}
     }
 
-    /// An item's name: its file's name.
+    /// An item's name: its file's name, or an audio set's own (Spec 13 §9).
     public static func name(of entry: MediaEntry) -> String {
-        entry.path.split(separator: "/").last.map(String.init) ?? entry.path
+        if let name = entry.name { return name }
+        return entry.path.split(separator: "/").last.map(String.init) ?? entry.path
     }
 
     /// The tiles to show, in the header's order. A deleted item "is hidden
@@ -584,12 +591,26 @@ public enum MediaPool {
         case .name: sorted = kept.sorted { finderOrder(name(of: $0.entry), name(of: $1.entry)) }
         case .dateAdded: sorted = kept.sorted { ($0.entry.addedAt ?? "") > ($1.entry.addedAt ?? "") }
         }
-        return sorted.map(tile)
+        return tiles(of: sorted, among: media)
+    }
+
+    /// The items' tiles; a set among them says how many of its songs aren't there, from the rest of the pool.
+    static func tiles(of items: [MediaItem], among media: [MediaItem]) -> [PoolTile] {
+        guard items.contains(where: { $0.entry.kind == .audioSet }) else { return items.map(tile) }
+        let songs = SongLookup(media)
+        return items.map { item in
+            var made = tile(item)
+            if item.entry.kind == .audioSet { made.missingSongs = (item.entry.tracks ?? []).filter { songs.playing($0) == nil }.count }
+            return made
+        }
     }
 
     public static func tile(_ item: MediaItem) -> PoolTile {
-        PoolTile(id: item.id, name: name(of: item.entry), kind: item.entry.kind, durationMs: item.entry.durationMs, tile: item.tile,
-                 overlay: item.isDeleted ? .deleted : (item.isMissing ? .missing : .none), isOnThisMac: item.index == "machine")
+        var tile = PoolTile(id: item.id, name: name(of: item.entry), kind: item.entry.kind, durationMs: item.entry.durationMs, tile: item.tile,
+                            overlay: item.isDeleted ? .deleted : (item.isMissing ? .missing : .none), isOnThisMac: item.index == "machine")
+        tile.needs = item.needs
+        if item.entry.kind == .audioSet { tile.songs = item.entry.tracks?.count ?? 0 }
+        return tile
     }
 
     /// Spec 10 §6, "The folder rail" — "the default import folder pinned at
@@ -623,7 +644,7 @@ public enum MediaPool {
 
     /// The recently used strip: those of `recent` the pool still shows, newest first.
     public static func recents(_ media: [MediaItem], recent: [String]) -> [PoolTile] {
-        recent.compactMap { id in media.first { $0.id == id && !($0.isDeleted && $0.uses == 0) } }.map(tile)
+        tiles(of: recent.compactMap { id in media.first { $0.id == id && !($0.isDeleted && $0.uses == 0) } }, among: media)
     }
 }
 

@@ -35,6 +35,8 @@ final class StripCellView: Surface {
     let badge = FlatButton(style: .plain)
     private let picture = SurfaceView()
     private let text = Kit.content(Kit.label("", .small, weight: .medium))
+    /// Spec 13 §9, as drawn — an audio set's glyph, where a sound shows its ♪.
+    let setGlyph = SetGlyphView(frame: .zero)
     let label = Kit.content(Kit.label("", .secondary, weight: .semibold))
     let kind = Kit.label("", .small)
     let detail = Kit.content(Kit.label("", .small))
@@ -49,13 +51,16 @@ final class StripCellView: Surface {
     /// Spec 10 §7, "Drops" — what the cell says about a drop: "Goes live on
     /// 2 Foreground" while one is held over it, an import's progress with
     /// Cancel, or why nothing was sent.
-    let dropNote = DropNoteView()
+    let dropNote = DropNoteView(overPicture: false)
+    /// Lets go by what is pressed as the note's buttons change under the pointer.
+    let hold: PressHold
 
     init(_ cell: StripCell, model: ShowModel, showsOriginUntil: TimeInterval = 0) {
         self.cell = cell
         self.model = model
         self.showsOriginUntil = showsOriginUntil
         built = Built(cell, model: model)
+        hold = PressHold { [weak model] in model?.now ?? 0 }
         super.init(frame: .zero)
         // It draws nothing but its surface: in the running app its layer draws that (Area 22, the dividers).
         drawnByLayer = true
@@ -84,9 +89,13 @@ final class StripCellView: Surface {
         meter.setAccessibilityElement(false)
         transition.isHidden = true
         transition.setAccessibilityElement(false)
-        for view in [picture, text, badge, label, kind, detail, remaining, meter, transition] as [NSView] { addSubview(view) }
+        for view in [picture, text, setGlyph, badge, label, kind, detail, remaining, meter, transition] as [NSView] { addSubview(view) }
         dropNote.onCancel = { [weak model] row in model?.imports.cancel(row: row) }
+        dropNote.onOriginal = { [weak model] row in model?.imports.useOriginal(row: row) }
+        dropNote.onGoLive = { [weak model] channel in model?.imports.goLive(offerOn: channel) }
+        dropNote.onDismiss = { [weak model] channel in model?.imports.withdraw(offerOn: channel) }
         addSubview(dropNote)
+        addSubview(hold)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         show(cell)
@@ -111,9 +120,10 @@ final class StripCellView: Surface {
         kind.stringValue = ShowWording.kind(cell.kind)
         switch cell.picture {
         case .text(let body): text.stringValue = body
-        case .audio: text.stringValue = "♪"
+        case .audio: text.stringValue = cell.kind == .audioSet ? "" : "♪"
         case .live, .none: text.stringValue = ""
         }
+        setGlyph.isHidden = cell.picture != .audio || cell.kind != .audioSet
         var wanted: [(text: String, style: TagView.Style)] = []
         if cell.isLocked { wanted.append((Strings.text(.tagLocked), model.isBlocked(number) ? .red : .quiet)) }
         if let grade = cell.grade { wanted.append((grade, .quiet)) }
@@ -135,6 +145,8 @@ final class StripCellView: Surface {
                 switch button {
                 case .play: made = FlatButton(Strings.text(.transportPlay)) { [weak model] in model?.send(Actions.transport(.play, channels: [number])) }
                 case .pause: made = FlatButton(Strings.text(.transportPause)) { [weak model] in model?.send(Actions.transport(.pause, channels: [number])) }
+                // Spec 13 §9 — "Next Song, after Play or Pause".
+                case .nextSong: made = FlatButton(Strings.text(.transportNextSong)) { [weak model] in model?.send(Actions.song(.skip, channel: number)) }
                 case .stop: made = FlatButton(Strings.text(.transportStop)) { [weak model] in model?.send(Actions.transport(.stop, channels: [number])) }
                 case .clear: made = FlatButton(Strings.text(.transportClear)) { [weak model] in model?.send(Actions.clear(channel: number)) }
                 }
@@ -143,6 +155,7 @@ final class StripCellView: Surface {
                 switch button {
                 case .play: made.symbol = "play.fill"
                 case .pause: made.symbol = "pause.fill"
+                case .nextSong: made.symbol = "forward.end.fill"
                 case .stop: made.symbol = "stop.fill"
                 case .clear: break
                 }
@@ -194,7 +207,11 @@ final class StripCellView: Surface {
         }
         meter.isHidden = !cell.hasMeter
         // The parts in one order, whichever were made again: VoiceOver's order within the cell.
-        let ordered: [NSView] = [picture, text, badge, label, kind, detail, remaining, meter, transition] + tags + buttons + dots + [dropNote]
+        var ordered: [NSView] = [picture, text, setGlyph, badge, label, kind, detail, remaining, meter, transition]
+        ordered.append(contentsOf: tags)
+        ordered.append(contentsOf: buttons)
+        ordered.append(contentsOf: dots)
+        ordered.append(contentsOf: [dropNote, hold])
         if !subviews.elementsEqual(ordered, by: ===) { subviews = ordered }
         // Spec 10 §15 — "Every control has a label and its state ("Channel 2 Foreground, text, "Great is Thy
         // faithfulness", locked, in stacks 1 and 2")."
@@ -205,7 +222,11 @@ final class StripCellView: Surface {
     /// The channel in words: its number and label, the kind of what it holds, that in quotation marks, its lock and the stacks that show it.
     var spoken: String {
         var parts = [Strings.text(.stripChannel, cell.number, cell.label), ShowWording.kind(cell.kind)]
-        if !cell.contentLabel.isEmpty { parts.append(Strings.text(.stripSpokenContent, cell.contentLabel)) }
+        if let song = cell.song {
+            parts.append(Strings.text(.stripSpokenSong, song.label, song.place, song.of, cell.contentLabel))
+        } else if !cell.contentLabel.isEmpty {
+            parts.append(Strings.text(.stripSpokenContent, cell.contentLabel))
+        }
         if cell.isLocked { parts.append(Strings.text(.stripSpokenLocked)) }
         let stacks = cell.dots.filter { $0.state == .showing }.map(\.stack)
         if stacks.count == 1 {
@@ -222,18 +243,78 @@ final class StripCellView: Surface {
     /// Shows what a drag held over the cell would do, in "the live red", or
     /// what the model says of a drop that landed here.
     func show(note: DropNote?, hover: String?) {
-        if let hover {
-            dropNote.show(hover, live: true)
-        } else {
-            let name = note?.row.flatMap { row in model.imports.rows.first { $0.id == row }?.name } ?? ""
-            dropNote.show(note.map { ImportWording.note($0) }, row: note?.row, name: name)
+        dropNote.change(under: hold, for: model.doubleClickInterval()) {
+            if let hover {
+                dropNote.show(hover, live: true)
+            } else {
+                dropNote.show(note, channel: cell.number, model: model)
+            }
+            placeNote()
         }
         if hover != nil {
             outline = Palette.live
             outlineWidth = 2
+        } else if case .ready? = dropNote.words?.kind {
+            // Spec 13 §8, as drawn: a file that waits for Go Live edges its cell in amber.
+            outline = Palette.browsingEdge
+            outlineWidth = 2
         } else {
             outline = cell.isSelected ? Palette.selection : nil
             outlineWidth = 1.5
+        }
+    }
+
+    /// Where the note stands. A line, an import's or a conversion's, covers the line that says what the channel holds, and the
+    /// transport's buttons stay in reach. A file's Go Live and Dismiss take that line and the buttons' (Spec 13 §8, as drawn),
+    /// all but Clear, which stands after them: what is on air can always be taken off (G-281).
+    private func placeNote() {
+        let offers = dropNote.words?.hasTwoLines ?? false
+        let left: CGFloat = 114
+        let right = bounds.width - 10 - (cell.hasMeter ? 10 : 0)
+        dropNote.frame = offers ? NSRect(x: left, y: 28, width: max(20, right - left), height: 45)
+                                : NSRect(x: left - 4, y: 28, width: max(20, right - left + 4), height: 20)
+        for view in [detail, remaining] + tags as [NSView] where view.isHidden != offers { view.isHidden = offers }
+        placeControls(from: left, to: right, offers: offers)
+    }
+
+    /// The transport's buttons from the left and the stacks' dots from the right, on one line. Where a narrow column, a set's
+    /// Next Song or a longer language leaves too little for both, the dots come closer, each still 16 points to press; then
+    /// Clear has less room beside its word; then Next Song goes, which the cell's menu and the Transport tab have too
+    /// (G-284).
+    private func placeControls(from left: CGFloat, to right: CGFloat, offers: Bool) {
+        let tight = Kit.Space.tight
+        var shown = zip(buttonsMade, buttons).filter { !offers || $0.0 == .clear }
+        let start = left + (offers ? dropNote.buttonsWidth + tight : 0)
+        var isCompact = false
+        func width(of button: FlatButton) -> CGFloat { button.symbol == nil ? button.fitting(compact: isCompact).width : Kit.Height.small }
+        /// Where the last of them ends.
+        func end() -> CGFloat { start + shown.map { width(of: $0.1) + tight }.reduce(0, +) - tight }
+        // Spec 10 §7 — each stack dot has "a hit area of at least 16 points".
+        var pitch: CGFloat = 20
+        func fits() -> Bool { end() + 2 <= right - 16 - CGFloat(max(0, dots.count - 1)) * pitch }
+        if !fits() { pitch = 16 }
+        if !fits() { isCompact = true }
+        if !fits() { shown.removeAll { $0.0 == .nextSong } }
+        if offers, end() > right { shown = [] }
+        let last = end()
+        var x = start
+        for (_, button) in shown {
+            button.isCompact = isCompact
+            button.frame = NSRect(x: x, y: 49, width: width(of: button), height: Kit.Height.small)
+            x += button.frame.width + tight
+        }
+        for button in buttons {
+            let hidden = !shown.contains { $0.1 === button }
+            if button.isHidden != hidden { button.isHidden = hidden }
+        }
+        var dx = right
+        for (button, mark) in zip(dots, dotMarks).reversed() {
+            button.frame = NSRect(x: dx - 16, y: 53, width: 16, height: 16)
+            mark.frame = NSRect(x: 4, y: 4, width: 10, height: 10)
+            // One that still has no room of its own isn't left under a button.
+            let hidden = button.frame.minX < last
+            if button.isHidden != hidden { button.isHidden = hidden }
+            dx -= pitch
         }
     }
 
@@ -249,7 +330,7 @@ final class StripCellView: Surface {
         if model.now < showsOriginUntil, let origin = cell.origin {
             detail.stringValue = ShowWording.origin(origin)
         } else {
-            detail.stringValue = cell.contentLabel
+            detail.stringValue = ShowWording.content(cell)
         }
     }
 
@@ -307,6 +388,7 @@ final class StripCellView: Surface {
         let w = bounds.width
         picture.frame = NSRect(x: 8, y: 8, width: 96, height: 54)
         text.frame = picture.frame.insetBy(dx: 4, dy: 4)
+        setGlyph.frame = picture.frame
         let x: CGFloat = 114
         let meterWidth: CGFloat = cell.hasMeter ? 10 : 0
         let right = w - 10 - meterWidth
@@ -323,23 +405,10 @@ final class StripCellView: Surface {
             tagRight -= size.width + 4
         }
         detail.frame = NSRect(x: x, y: 31, width: max(20, tagRight - x - 4), height: 14)
-        var bx = x
-        for button in buttons {
-            let width = button.symbol == nil ? button.fitting.width : Kit.Height.small
-            button.frame = NSRect(x: bx, y: 49, width: width, height: Kit.Height.small)
-            bx += width + Kit.Space.tight
-        }
-        var dx = right
-        for (button, mark) in zip(dots, dotMarks).reversed() {
-            // Spec 10 §7 — each stack dot has "a hit area of at least 16 points".
-            button.frame = NSRect(x: dx - 16, y: 53, width: 16, height: 16)
-            mark.frame = NSRect(x: 4, y: 4, width: 10, height: 10)
-            dx -= 20
-        }
+        hold.frame = bounds
         meter.frame = NSRect(x: w - 14, y: 8, width: 6, height: 60)
         transition.frame = NSRect(x: 8, y: bounds.height - 6, width: w - 16, height: 3)
-        // Over the line that says what the channel holds; the transport's buttons stay in reach.
-        dropNote.frame = NSRect(x: x - 4, y: 28, width: max(20, right - x + 4), height: 20)
+        placeNote()
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -378,6 +447,21 @@ final class StripCellView: Surface {
             let line = NSMenuItem(title: ShowWording.origin(origin), action: nil, keyEquivalent: "")
             line.isEnabled = false
             menu.addItem(line)
+            menu.addItem(.separator())
+        }
+        // Spec 13 §8 — a file on its way here that is converted: the button its line has no room for (G-281).
+        if let row = model.imports.row(onChannel: number), row.offersOriginal {
+            let cannot = model.imports.cannotUseOriginal(row: row).map(ImportWording.cannotUseOriginal)
+            let item = ClosureMenuItem(title: Strings.text(.importUseOriginal)) { [weak model] in model?.imports.useOriginal(row: row.id) }
+            item.isEnabled = cannot == nil
+            item.toolTip = cannot
+            menu.addItem(item)
+            menu.addItem(.separator())
+        }
+        // Spec 13 §9 — "its menu, Next Song and Previous Song".
+        if cell.song != nil {
+            add(Strings.text(.transportNextSong)) { Actions.song(.skip, channel: number) }
+            add(Strings.text(.transportPreviousSong)) { Actions.song(.back, channel: number) }
             menu.addItem(.separator())
         }
         let locked = cell.isLocked
@@ -824,6 +908,12 @@ final class PoolTileView: Surface, NSDraggingSource {
     let kind = Kit.label("", .small)
     private let duration = Kit.label("", .small, weight: .medium, digits: .tabular)
     private var overlay: TagView?
+    /// Spec 13 §8 and §9 — "A tile's tag, amber, at the picture's top right": why it wouldn't play right here, or how many of
+    /// a set's songs are missing.
+    private(set) var mark: TagView?
+    private var setGlyph: SetGlyphView?
+    private var kindShort: String?
+    private var kindWhole = ""
     var onClick: ((_ clicks: Int, NSEvent) -> Void)?
 
     /// Whether the tile is drawn selected; with `tile`, what the pool compares to keep the view (Area 20).
@@ -846,7 +936,7 @@ final class PoolTileView: Surface, NSDraggingSource {
         picture.imageScaling = .scaleProportionallyUpOrDown
         picture.setAccessibilityElement(false)
         // "for audio its kind glyph and duration".
-        glyph.stringValue = tile.kind == .audio || tile.kind == .audioSet ? "♪" : ""
+        glyph.stringValue = tile.kind == .audio ? "♪" : ""
         glyph.textColor = Palette.dimText
         glyph.alignment = .center
         glyph.setAccessibilityElement(false)
@@ -855,13 +945,23 @@ final class PoolTileView: Surface, NSDraggingSource {
         }
         name.stringValue = tile.name
         var kindText = ShowWording.kind(tile.kind)
+        if let songs = tile.songs { kindText += " · " + Strings.counted(.poolSongs, songs) }
         if tile.isOnThisMac { kindText += " · " + Strings.text(.poolThisMac) }
         kind.stringValue = kindText
+        // The stack behind its ♪ says it is a set where the line has no room for the words too.
+        kindShort = tile.songs.map { Strings.counted(.poolSongs, $0) }
+        kindWhole = kindText
         kind.textColor = Palette.dimText
         duration.stringValue = tile.durationMs.map { TimeText.clock(ms: $0) } ?? ""
         duration.textColor = Palette.text
         duration.alignment = .right
         for view in [picture, glyph, name, kind, duration] as [NSView] { addSubview(view) }
+        // Spec 13 §9 — "a set's tile has the ♪ glyph of a sound item with a stack behind it".
+        if tile.kind == .audioSet {
+            let stack = SetGlyphView(frame: .zero)
+            addSubview(stack, positioned: .above, relativeTo: picture)
+            setGlyph = stack
+        }
         // "A missing item keeps its place with a striped, red-dashed overlay."
         switch tile.overlay {
         case .none: break
@@ -873,9 +973,17 @@ final class PoolTileView: Surface, NSDraggingSource {
             outline = Palette.live
             isDashed = true
         }
+        let marks = ImportWording.marks(tile)
+        if let first = marks.first, overlay == nil {
+            let mark = TagView(first, style: .amberOnPicture)
+            mark.setAccessibilityElement(false)
+            addSubview(mark)
+            self.mark = mark
+            toolTip = ([tile.name] + marks).joined(separator: " · ")
+        }
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel(([tile.name, kindText, duration.stringValue] + (overlay.map { [$0.text] } ?? [])).filter { !$0.isEmpty }.joined(separator: ", "))
+        setAccessibilityLabel(([tile.name, kindText, duration.stringValue] + (overlay.map { [$0.text] } ?? marks)).filter { !$0.isEmpty }.joined(separator: ", "))
     }
 
     @available(*, unavailable)
@@ -887,9 +995,20 @@ final class PoolTileView: Surface, NSDraggingSource {
         let pictureHeight = max(20, bounds.height - 44)
         picture.frame = NSRect(x: 6, y: 6, width: bounds.width - 12, height: pictureHeight)
         glyph.frame = NSRect(x: 6, y: 6 + (pictureHeight - 24) / 2, width: bounds.width - 12, height: 24)
+        // The stack stands clear of the tag, as drawn.
+        setGlyph?.frame = mark == nil ? picture.frame : picture.frame.offsetBy(dx: -min(33, max(0, picture.frame.width / 2 - 33)), dy: 0)
+        if let mark {
+            // Never wider than the picture, whatever the language.
+            let width = min(mark.fitting.width, picture.frame.width - 2 * Kit.Space.tight)
+            mark.frame = NSRect(x: picture.frame.maxX - Kit.Space.tight - width, y: picture.frame.minY + Kit.Space.tight, width: width, height: mark.fitting.height)
+        }
         duration.frame = NSRect(x: 6, y: 6 + pictureHeight - 16, width: bounds.width - 16, height: 13)
         name.frame = NSRect(x: 7, y: pictureHeight + 9, width: bounds.width - 14, height: 14)
         kind.frame = NSRect(x: 7, y: pictureHeight + 24, width: bounds.width - 14, height: 13)
+        if let kindShort {
+            kind.stringValue = kindWhole
+            if !Kit.fits(kind) { kind.stringValue = kindShort }
+        }
         if let overlay {
             let size = overlay.fitting
             overlay.frame = NSRect(x: (bounds.width - size.width) / 2, y: 6 + (pictureHeight - size.height) / 2, width: size.width, height: size.height)
@@ -1083,6 +1202,11 @@ final class PoolView: Surface {
             case .fireTo(let channel): self.model.goLive(media: id, on: channel)
             case .defaults: self.host?.showDefaults(of: id, at: anchor ?? self)
             case .replace: self.host?.replace(media: id)
+            // Spec 13 §8 and §9 — a video's Optimize, a song's Add to Set ▸, a set's Edit Set….
+            case .optimize: self.model.optimize(media: id)
+            case .addToSet(let set): self.model.add(song: id, toSet: set)
+            case .newSet: self.host?.newSet(with: [id], at: anchor ?? self)
+            case .editSet: self.host?.editSet(id, at: anchor ?? self)
             case .reveal: self.host?.reveal(media: id)
             case .deleteMedia: self.model.deleteMedia(id)
             default: break
@@ -1090,12 +1214,16 @@ final class PoolView: Surface {
         }
     }
 
-    /// The imports the header has room for: what must be read first, then
-    /// what is under way, then what ended well.
-    private func shownJobs(limit: Int) -> [ImportRow] {
-        let rows = model.imports.rows
-        let ordered = rows.filter(\.staysUntilDismissed) + rows.filter { !$0.isOver } + rows.filter { $0.isOver && !$0.staysUntilDismissed }
-        return Array(ordered.prefix(limit))
+    /// Brings them up to date in place, alone when nothing else of the pool changed: what `.jobs` redraws, four times a
+    /// second while a file is converted (Spec 13 §8).
+    func refreshJobs() {
+        let limit = model.settings.panel == .collapsed ? 1 : 3
+        jobs = ImportRowView.update(jobs, with: model.imports.shown(limit: limit), in: self, model: model)
+        let hidden = model.imports.rows.count - jobs.count
+        moreJobs.isHidden = hidden <= 0
+        moreJobs.stringValue = hidden > 0 ? Strings.counted(.importMore, hidden) : ""
+        dismissAll.isHidden = hidden <= 0 || !model.imports.rows.contains(where: \.isOver)
+        needsLayout = true
     }
 
     @available(*, unavailable)
@@ -1156,14 +1284,7 @@ final class PoolView: Surface {
         details.stringValue = selected.map { ImportWording.details($0) } ?? ""
         details.toolTip = details.stringValue
         details.isHidden = selected == nil || collapsed || !notice.isHidden
-        for job in jobs { job.removeFromSuperview() }
-        let limit = collapsed ? 1 : 3
-        jobs = shownJobs(limit: limit).map { ImportRowView($0, model: model) }
-        for job in jobs { addSubview(job) }
-        let hidden = model.imports.rows.count - jobs.count
-        moreJobs.isHidden = hidden <= 0
-        moreJobs.stringValue = hidden > 0 ? Strings.counted(.importMore, hidden) : ""
-        dismissAll.isHidden = hidden <= 0 || !model.imports.rows.contains(where: \.isOver)
+        refreshJobs()
         // "The folder rail shows the default import folder pinned at the top, then the media root's folders as a tree."
         var rows: [RowView] = []
         var all = RowContent(title: Strings.text(.poolAllMedia), isSelected: filter.folder == nil)
@@ -1265,15 +1386,18 @@ final class PoolView: Surface {
             details.frame = NSRect(x: pad, y: top + within, width: w - 2 * pad, height: 15)
             top += within + 16
         }
+        // Spec 13 §8, as drawn: the rows 12 under what stands over them, 4 apart.
+        if !jobs.isEmpty { top += pad - ImportRowView.gap }
         for job in jobs {
-            job.frame = NSRect(x: pad, y: top, width: w - 2 * pad, height: ImportRowView.height)
-            top += ImportRowView.height
+            let height = job.height(width: w - 2 * pad)
+            job.frame = NSRect(x: pad, y: top + ImportRowView.gap, width: w - 2 * pad, height: height)
+            top += ImportRowView.gap + height
         }
         if !moreJobs.isHidden {
             let allWidth = dismissAll.isHidden ? 0 : dismissAll.fitting.width
             dismissAll.frame = NSRect(x: w - pad - allWidth + dismissAll.wordsInset, y: top + 1, width: allWidth, height: 20)
             moreJobs.frame = NSRect(x: pad, y: top + 3, width: max(0, w - 2 * pad - allWidth), height: 15)
-            top += ImportRowView.height
+            top += 22
         }
         // The folder rail and the tiles, 12 under the header: the rail's rows 4 in from the panel's edge, their words at
         // 12; the tiles 12 apart, 12 from the panel's far edge.

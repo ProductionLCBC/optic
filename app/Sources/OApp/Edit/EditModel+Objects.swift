@@ -574,17 +574,17 @@ extension EditModel {
     private func macroCommandName(_ command: Command) -> String {
         let transitions = model.store.catalog?.transitions ?? []
         guard case .channelWrite(let write) = command, case .number(let channel) = write.channel else {
-            return KeyWording.plain(command, transitions: transitions)
+            return KeyWording.plain(command, transitions: transitions, channels: model.store.catalog?.channels ?? [])
         }
         switch write.content {
         case .media(let media):
-            let name = model.store.media.first { $0.id == media.ref }.map { ($0.entry.path as NSString).lastPathComponent } ?? media.ref
+            let name = model.store.media.first { $0.id == media.ref }.map { MediaPool.name(of: $0.entry) } ?? media.ref
             return Strings.text(.editObjectWriteMedia, channel, name)
         case .text(let fields):
             let body = fields["body"] ?? fields.keys.sorted().first.flatMap { fields[$0] } ?? ""
             return Strings.text(.editObjectWriteText, channel, body.components(separatedBy: "\n").first ?? body)
         default:
-            return KeyWording.plain(command, transitions: transitions)
+            return KeyWording.plain(command, transitions: transitions, channels: model.store.catalog?.channels ?? [])
         }
     }
 

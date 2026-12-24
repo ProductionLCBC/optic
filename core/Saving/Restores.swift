@@ -177,12 +177,14 @@ public enum Restores {
     /// Spec 9 §6, "A snapshot" — "It replaces the documents people author
     /// with the snapshot's copies. It leaves alone the machine's setup, so a
     /// restore during a service never moves an output, and the media
-    /// indexes, which the walk keeps true to the files (choice G-5)":
+    /// indexes, which the walk keeps true to the files (choice G-5), but for
+    /// audio sets, which have no file: the snapshot's come back as they were,
+    /// and one made since stays (Spec 13 §9)":
     ///
     /// | Replaced | Left as they are |
     /// | --- | --- |
     /// | `library.json`, channels, text styles, grades, transitions, audio transitions, presets, portable macros, the lists and their folders | `machine.json`, stacks, outputs, audio outputs, inputs and clocks |
-    /// | Key bindings and the scheduler, machine macros, playlists (archived ones too) and local copies | Both media indexes |
+    /// | Key bindings and the scheduler, machine macros, playlists (archived ones too) and local copies | Both media indexes, but for their audio sets |
     ///
     /// Checked in this order: the snapshot is of this library and every
     /// document in it reads (`badValue`); no numbered object was renumbered
@@ -289,14 +291,31 @@ public enum Restores {
 
     // MARK: - The library's documents
 
+    /// Spec 9 §6 as corrected 2026-12-23 — a media index as it is now, with
+    /// the snapshot's audio sets put back as they were.
+    static func withSets(of then: [MediaEntry], in now: [MediaEntry], _ changes: inout [LibraryChange]) -> [MediaEntry] {
+        var out = now
+        for set in then where set.kind == .audioSet {
+            if let i = MediaEntries.position(of: set.id, in: out) {
+                guard out[i] != set else { continue }
+                out[i] = set
+            } else {
+                out.insert(set, at: MediaEntries.lowerBound(set.id, in: out))
+            }
+            changes.append(MediaIndexDiff.change(set.id))
+        }
+        return out
+    }
+
     /// The library after the restore: the snapshot's `library.json`,
     /// catalogs, presets, portable macros, lists and folders; this
-    /// library's media index, and the files under `lists/` that aren't
+    /// library's media index with the snapshot's audio sets, and the files under `lists/` that aren't
     /// lists, which stay where they are with the folders that hold them.
     static func restoredLibrary(_ theirs: Library, over library: Library, structure: inout [StructureChange],
                                 changes: inout [LibraryChange]) -> Library {
         var out = theirs
         out.mediaIndex = library.mediaIndex
+        out.mediaIndex.entries = withSets(of: theirs.mediaIndex.entries, in: library.mediaIndex.entries, &changes)
         out.documentExtras[.mediaIndex] = library.documentExtras[.mediaIndex]
         out.otherFiles = library.otherFiles
         out.documentPaths = [:]
@@ -386,8 +405,8 @@ public enum Restores {
     // MARK: - The machine's documents
 
     /// The machine after the restore: the snapshot's key bindings and
-    /// scheduler, machine macros, playlists and local copies; everything
-    /// else of this machine as it is.
+    /// scheduler, machine macros, playlists, local copies and the audio sets
+    /// of its own index; everything else of this machine as it is.
     static func restoredMachine(_ theirs: Machine, over machine: Machine, structure: inout [StructureChange],
                                 changes: inout [LibraryChange]) -> Machine {
         var out = machine
@@ -396,6 +415,8 @@ public enum Restores {
         if out.keys != machine.keys || out.documentExtras[.keys] != machine.documentExtras[.keys] {
             changes.append(LibraryChange(object: "keys", address: [:]))
         }
+
+        out.mediaLocal.entries = withSets(of: theirs.mediaLocal.entries, in: machine.mediaLocal.entries, &changes)
 
         out.macros = theirs.macros
         numbered("macro", machine.macros.map { ($0.number, $0) }, theirs.macros.map { ($0.number, $0) }, &changes)

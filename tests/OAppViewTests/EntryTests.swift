@@ -182,7 +182,8 @@ final class EntryTests: XCTestCase {
         XCTAssertEqual(bar.titles, ["Project O", "File", "Edit", "View", "Go", "Mode", "Help"])
         func entries(_ menu: String) -> [String] { bar.entries(of: menu).map { $0.title + ($0.keyEquivalent.isEmpty ? "" : " " + $0.keyEquivalent) } }
         XCTAssertEqual(entries("Project O"), ["About Project O", "Settings… ,", "Lock Station l", "Quit Project O q"])
-        XCTAssertEqual(entries("File"), ["New Playlist n", "New List n", "Import Media… i", "Take Snapshot", "Restore a Snapshot…"])
+        XCTAssertEqual(entries("File"), ["New Playlist n", "New List n", "Import Media… i", "New Audio Set…", "Take Snapshot", "Restore a Snapshot…"],
+                       "New Audio Set… with Spec 13 §9")
         // Spec 10 §4 — "in edit mode's text editor, Split Cue Return, Move Line to Previous Cue ⌥⌘↑, Move Line to Next
         // Cue ⌥⌘↓ and Paste as Two-Line Cues ⌥⌘V (Spec 11 §5)".
         let up = String(utf16CodeUnits: [unichar(NSUpArrowFunctionKey)], count: 1)

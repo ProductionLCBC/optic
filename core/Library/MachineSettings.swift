@@ -276,7 +276,9 @@ public struct VariableSlot: Codable, Equatable, Sendable {
 /// Spec 1 §3 — Machine settings (one document, `machine.json`): machine
 /// `uuid` and `campusName`, `defaultRole`, `operatorLock`, `libraryMode`,
 /// `mediaRoot`, `defaultImportFolder`, `dropChannels` ("a channel per media
-/// kind for drops from the pool, Spec 8 §8"), `fallbackFont`,
+/// kind for drops from the pool, Spec 8 §8"), `optimizeOnImport` ("whether an
+/// import converts files that wouldn't play right, true when left out; Spec 13
+/// §2"), `fallbackFont`,
 /// `thumbnailStack`, `decoderCapDefault`, `tracking`, `timers` and `popups`
 /// (the slots, each `{label}`, as corrected 2026-11-29; `timers` and `popups`
 /// here are their counts), `timeFormat`, `timeZone`, `startupMacro`, `shutdownMacro`,
@@ -285,6 +287,8 @@ public struct VariableSlot: Codable, Equatable, Sendable {
 /// `dropChannels` is nil when `machine.json` doesn't hold it, and is then
 /// written back absent, so a machine root from before Spec 8 round-trips
 /// unchanged; read as a setting, nil means the pool asks for every kind.
+/// `optimizeOnImport` is nil, and written back absent, in the same way;
+/// `optimizesOnImport` reads it.
 public struct MachineSettings: Codable, Equatable, Sendable {
     public var uuid: UUID
     public var campusName: String
@@ -294,6 +298,8 @@ public struct MachineSettings: Codable, Equatable, Sendable {
     public var mediaRoot: String
     public var defaultImportFolder: String
     public var dropChannels: DropChannels?
+    /// Spec 13 §2 — as `machine.json` holds it; nil where it doesn't say, which is on.
+    public var optimizeOnImport: Bool?
     public var fallbackFont: String
     public var thumbnailStack: Int
     public var decoderCapDefault: Int
@@ -314,7 +320,7 @@ public struct MachineSettings: Codable, Equatable, Sendable {
     public init(uuid: UUID = UUID(), campusName: String = "", defaultRole: Role = .editor,
                 operatorLock: OperatorLock = OperatorLock(), libraryMode: LibraryMode = .readOnlyMasters,
                 mediaRoot: String = "../library/media", defaultImportFolder: String = "imports",
-                dropChannels: DropChannels? = nil,
+                dropChannels: DropChannels? = nil, optimizeOnImport: Bool? = nil,
                 fallbackFont: String = "HelveticaNeue", thumbnailStack: Int = 1, decoderCapDefault: Int = 2,
                 tracking: TrackingSwitches = TrackingSwitches(), timers: Int = 4, popups: Int = 4,
                 timeFormat: String = "h:mm a", timeZone: String = "America/New_York", startupMacro: Int? = nil,
@@ -328,6 +334,7 @@ public struct MachineSettings: Codable, Equatable, Sendable {
         self.mediaRoot = mediaRoot
         self.defaultImportFolder = defaultImportFolder
         self.dropChannels = dropChannels
+        self.optimizeOnImport = optimizeOnImport
         self.fallbackFont = fallbackFont
         self.thumbnailStack = thumbnailStack
         self.decoderCapDefault = decoderCapDefault
@@ -346,7 +353,8 @@ public struct MachineSettings: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
-        case uuid, campusName, defaultRole, operatorLock, libraryMode, mediaRoot, defaultImportFolder, dropChannels, fallbackFont
+        case uuid, campusName, defaultRole, operatorLock, libraryMode, mediaRoot, defaultImportFolder, dropChannels, optimizeOnImport
+        case fallbackFont
         case thumbnailStack, decoderCapDefault, tracking, timers, popups, timeFormat, timeZone, startupMacro, shutdownMacro
         case restoreLastState, snapshots, commandBar, network
     }
@@ -361,6 +369,7 @@ public struct MachineSettings: Codable, Equatable, Sendable {
         mediaRoot = try c.value(.mediaRoot, default: "../library/media")
         defaultImportFolder = try c.value(.defaultImportFolder, default: "imports")
         dropChannels = try c.decodeIfPresent(DropChannels.self, forKey: .dropChannels)
+        optimizeOnImport = try c.decodeIfPresent(Bool.self, forKey: .optimizeOnImport)
         fallbackFont = try c.value(.fallbackFont, default: "HelveticaNeue")
         thumbnailStack = try c.value(.thumbnailStack, default: 1)
         decoderCapDefault = try c.value(.decoderCapDefault, default: 2)
@@ -390,6 +399,7 @@ public struct MachineSettings: Codable, Equatable, Sendable {
         try c.encode(defaultImportFolder, forKey: .defaultImportFolder)
         // Spec 8 §8 — written when the document holds it, so older machine roots round-trip.
         try c.encodeIfPresent(dropChannels, forKey: .dropChannels)
+        try c.encodeIfPresent(optimizeOnImport, forKey: .optimizeOnImport)
         try c.encode(fallbackFont, forKey: .fallbackFont)
         try c.encode(thumbnailStack, forKey: .thumbnailStack)
         try c.encode(decoderCapDefault, forKey: .decoderCapDefault)
@@ -412,6 +422,9 @@ public struct MachineSettings: Codable, Equatable, Sendable {
         get { timerSlots.count }
         set { timerSlots = VariableSlot.resized(timerSlots, to: newValue) }
     }
+
+    /// Spec 13 §2 — "`optimizeOnImport`, a machine setting, true at first. While it is false nothing is converted on import".
+    public var optimizesOnImport: Bool { optimizeOnImport ?? true }
 
     /// The popup slots' count (Spec 6 §7), as `timers`.
     public var popups: Int {

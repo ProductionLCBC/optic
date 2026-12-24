@@ -88,9 +88,11 @@ public struct MediaDefaults: Codable, Equatable, Sendable {
 /// `hasAlpha`, `codec`, `poster`, `defaults`, `addedAt`, `folder`,
 /// `deletedAt` ("Set when `media delete` trashed the file; the entry stays,
 /// so references show missing", Spec 8 §6); for audio sets, `tracks` ("the
-/// member ids in play order") and `crossfadeMs`. `deletedAt`, like `tracks`,
-/// is written only when it is set, so the indexes written before Spec 8 read
-/// and write back unchanged.
+/// member ids in play order") and `crossfadeMs`, and as corrected 2026-12-23
+/// `name`; and on a file converted as it was imported, or by hand, `optimized`
+/// (Spec 13 §5, §9). `deletedAt`, like `tracks` and the two added since, is
+/// written only when it is set, so the indexes written before Spec 8 and Spec
+/// 13 read and write back unchanged.
 public struct MediaEntry: Codable, Equatable, Sendable {
     public var id: String
     public var path: String
@@ -109,16 +111,24 @@ public struct MediaEntry: Codable, Equatable, Sendable {
     public var addedAt: String?
     public var folder: String?
     public var deletedAt: String?
+    /// Spec 13 §5 — what was done to a converted file, and the file it was made from.
+    public var optimized: MediaOptimized?
+    /// Spec 13 §9 — an audio set's name.
+    public var name: String?
+    /// Spec 13 §9 — an audio set's songs, in play order.
     public var tracks: [String]?
+    /// Spec 13 §9 — how long each song of a set crosses into the next, "0 to 15,000, 4,000 at first".
     public var crossfadeMs: Int?
     public var extra: [String: JSONValue]
 
     public init(id: String, path: String, kind: MediaKind, size: Int, modified: String? = nil, durationMs: Int? = nil,
                 fps: FrameRate? = nil, width: Int? = nil, height: Int? = nil, hasAudio: Bool = false, hasAlpha: Bool = false,
                 codec: String? = nil, poster: String? = nil, defaults: MediaDefaults = MediaDefaults(), addedAt: String? = nil,
-                folder: String? = nil, deletedAt: String? = nil, tracks: [String]? = nil, crossfadeMs: Int? = nil,
-                extra: [String: JSONValue] = [:]) {
+                folder: String? = nil, deletedAt: String? = nil, optimized: MediaOptimized? = nil, name: String? = nil,
+                tracks: [String]? = nil, crossfadeMs: Int? = nil, extra: [String: JSONValue] = [:]) {
         self.id = id
+        self.optimized = optimized
+        self.name = name
         self.path = path
         self.kind = kind
         self.size = size
@@ -151,7 +161,7 @@ public struct MediaEntry: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case id, path, kind, size, modified, durationMs, fps, width, height, hasAudio, hasAlpha, codec, poster, defaults
-        case addedAt, folder, deletedAt, tracks, crossfadeMs
+        case addedAt, folder, deletedAt, optimized, name, tracks, crossfadeMs
     }
 
     public init(from decoder: Decoder) throws {
@@ -165,7 +175,8 @@ public struct MediaEntry: Codable, Equatable, Sendable {
         fps = try c.decodeIfPresent(FrameRate.self, forKey: .fps)
         width = try c.decodeIfPresent(Int.self, forKey: .width)
         height = try c.decodeIfPresent(Int.self, forKey: .height)
-        hasAudio = try c.value(.hasAudio, default: false)
+        // Spec 13 §9 — a set is sound.
+        hasAudio = try c.value(.hasAudio, default: kind == .audioSet)
         hasAlpha = try c.value(.hasAlpha, default: false)
         codec = try c.decodeIfPresent(String.self, forKey: .codec)
         poster = try c.decodeIfPresent(String.self, forKey: .poster)
@@ -173,6 +184,8 @@ public struct MediaEntry: Codable, Equatable, Sendable {
         addedAt = try c.decodeIfPresent(String.self, forKey: .addedAt)
         folder = try c.decodeIfPresent(String.self, forKey: .folder)
         deletedAt = try c.decodeIfPresent(String.self, forKey: .deletedAt)
+        optimized = try c.decodeIfPresent(MediaOptimized.self, forKey: .optimized)
+        name = try c.decodeIfPresent(String.self, forKey: .name)
         tracks = try c.decodeIfPresent([String].self, forKey: .tracks)
         crossfadeMs = try c.decodeIfPresent(Int.self, forKey: .crossfadeMs)
         extra = try decoder.unknownKeys(besides: CodingKeys.known)
@@ -199,7 +212,10 @@ public struct MediaEntry: Codable, Equatable, Sendable {
         try c.encodeNullable(folder, forKey: .folder)
         // Spec 8 §6 — only once `media delete` trashed the file.
         try c.encodeIfPresent(deletedAt, forKey: .deletedAt)
+        // Spec 13 §5 — "The key is written only on a converted file".
+        try c.encodeIfPresent(optimized, forKey: .optimized)
         // Spec 1 §7 — audio sets only.
+        try c.encodeIfPresent(name, forKey: .name)
         try c.encodeIfPresent(tracks, forKey: .tracks)
         try c.encodeIfPresent(crossfadeMs, forKey: .crossfadeMs)
     }

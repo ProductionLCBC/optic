@@ -146,10 +146,53 @@ public enum MediaResolver {
     }
 
     /// Spec 8 §2 — the presence of what an id resolves to; an id that
-    /// resolves to no entry is missing.
+    /// resolves to no entry is missing. An audio set has no file of its own:
+    /// `presence(_:library:machine:state:)` asks its songs.
     public static func presence(_ resolution: MediaResolution?, state: (MediaLocation) -> MediaFileState) -> MediaPresence {
         guard let resolution else { return .missing }
         return presence(of: resolution.entry, at: resolution.location, state: resolution.location.map(state) ?? .absent)
+    }
+
+    /// Spec 8 §2 as corrected 2026-12-23 — the presence of what an id
+    /// resolves to, an audio set's among them: "An audio set is present while
+    /// any of its songs is (Spec 13 §9)."
+    public static func presence(_ resolution: MediaResolution?, library: MediaIndex, machine: MediaLocalIndex?,
+                                state: (MediaLocation) -> MediaFileState) -> MediaPresence {
+        guard let resolution, resolution.entry.kind == .audioSet else { return presence(resolution, state: state) }
+        if resolution.entry.isDeleted { return .deleted }
+        let plays = (resolution.entry.tracks ?? []).contains {
+            song($0, library: library, machine: machine, isPresent: { presence($0, state: state) == .ok }) != nil
+        }
+        return plays ? .ok : .missing
+    }
+
+    /// The same over a library and a machine's indexes.
+    public static func presence(_ resolution: MediaResolution?, library: Library, machine: Machine?,
+                                state: (MediaLocation) -> MediaFileState) -> MediaPresence {
+        presence(resolution, library: library.mediaIndex, machine: machine?.mediaLocal, state: state)
+    }
+
+    /// Spec 8 §2 — the presence of the item with this id itself, by its own
+    /// file, whatever a `replaced` map leads its id to: what an import asks of
+    /// an original and of the item converted from it (Spec 13 §5). The
+    /// engine's `missing` set answers for what an id leads to, which is
+    /// another question. Missing for an id neither index holds.
+    public static func ownPresence(of id: String, library: MediaIndex, machine: MediaLocalIndex?,
+                                   state: (MediaLocation) -> MediaFileState) -> MediaPresence {
+        guard let (entry, tier) = entry(for: id, library: library, machine: machine) else { return .missing }
+        let (location, overridden) = location(of: entry, tier: tier, overrides: machine?.overrides ?? [:])
+        let itself = MediaResolution(chain: MediaChain(ids: [id]), entry: entry, tier: tier, location: location, overridden: overridden)
+        return presence(itself, library: library, machine: machine, state: state)
+    }
+
+    /// Spec 13 §9 — the song a set's track is, or nil for one that is left
+    /// out: "A song that is missing, or that a replace turned into something
+    /// that isn't sound". A track that names a set is no song.
+    public static func song(_ track: String, library: MediaIndex, machine: MediaLocalIndex?,
+                            isPresent: (MediaResolution) -> Bool) -> MediaResolution? {
+        guard let resolution = resolve(track, library: library, machine: machine), resolution.entry.kind == .audio,
+              !resolution.entry.isDeleted, isPresent(resolution) else { return nil }
+        return resolution
     }
 
     /// Every id the two indexes name: their entries' ids, and the ids their
@@ -173,7 +216,7 @@ public enum MediaResolver {
         var missing: Set<String> = []
         for id in knownIds(library: library.mediaIndex, machine: machine?.mediaLocal) {
             let resolution = resolve(id, library: library, machine: machine)
-            if presence(resolution, state: state) != .ok { missing.insert(id) }
+            if presence(resolution, library: library, machine: machine, state: state) != .ok { missing.insert(id) }
         }
         return missing
     }

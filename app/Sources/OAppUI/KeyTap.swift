@@ -80,6 +80,7 @@ final class KeyTap {
         var context = KeyContext()
         context.field = Self.fieldKind(responder)
         context.sheet = elsewhere || window.attachedSheet != nil || regions.hasPopover
+        context.panel = regions.stayingPanel != nil && !elsewhere
         context.dialog = key is NSSavePanel || window.attachedSheet is NSSavePanel || (context.sheet && Self.isList(responder))
         context.overlay = regions.isShowingKeys
         // Spec 11 §2, "Keys" — "a focused cue grid, canvas, or list in the workspace or the inspector takes the arrow
@@ -111,11 +112,20 @@ final class KeyTap {
         let route = keys.press(Self.stroke(event), context: context())
         switch route {
         case .passed:
-            return false
+            // The system closes a popover of its own on Escape, but not one that stays open through a click elsewhere: there
+            // Escape is Cancel, wherever in it the focus is, but in a field or a list, which have it first.
+            guard event.keyCode == 53, event.modifierFlags.isDisjoint(with: [.control, .option, .shift, .command]),
+                  let panel = regions.stayingPanel, let own = panel.window, own === keyWindow(), own !== window,
+                  Self.fieldKind(responder) == nil, !Self.isList(responder) else { return false }
+            panel.onClose?()
+            return true
         case .fire, .digit, .completeDigits, .nothing, .escape(.digits):
             return true
         case .escape(.overlay):
             regions.hideKeys()
+            return true
+        case .escape(.panel):
+            regions.closeStayingPanel()
             return true
         case .escape(.editMode):
             regions.leaveEdit()

@@ -242,6 +242,47 @@ final class RestoreRulesTests: XCTestCase {
     }
 
     /// The catalogs, presets and portable macros of the snapshot replace today's; the media index stays.
+    /// Spec 9 §6 as corrected 2026-12-23 — "the media indexes, which the walk keeps true to the files (choice G-5), but for
+    /// audio sets, which have no file: the snapshot's come back as they were, and one made since stays (Spec 13 §9)".
+    func test_aSnapshotsAudioSetsComeBackAndNothingElseOfTheMediaIndexes() throws {
+        typealias S = AudioSetSample
+        let (then, thenMachine): (Library, Machine) = {
+            var (library, machine) = S.roots()
+            machine.mediaLocal.add(S.set(S.evening, "Evening", [S.songs[3]]))
+            return (library, machine)
+        }()
+        let taken = snapshot(then, thenMachine)
+        var now = then, nowMachine = thenMachine
+        // The library's set was changed, the machine's lost whole; a song was renamed and another set made since.
+        let at = try XCTUnwrap(now.mediaIndex.position(of: S.walkIn))
+        now.mediaIndex.entries[at].name = "Pre-service"
+        now.mediaIndex.entries[at].tracks = [S.songs[3]]
+        now.mediaIndex.entries[try XCTUnwrap(now.mediaIndex.position(of: S.songs[0]))].path = "imports/Renamed.m4a"
+        now.mediaIndex.replaced[S.songs[1]] = S.songs[2]
+        let since = "set:5c1e0000-0000-4000-8000-000000000003"
+        now.mediaIndex.add(S.set(since, "Since", [S.songs[0]]))
+        nowMachine.mediaLocal.entries.removeAll { $0.id == S.evening }
+
+        let outcome = try restore(taken, library: now, machine: nowMachine).get()
+        XCTAssertEqual(outcome.library.mediaIndex.entry(S.walkIn), then.mediaIndex.entry(S.walkIn))
+        XCTAssertEqual(outcome.machine.mediaLocal.entry(S.evening), thenMachine.mediaLocal.entry(S.evening))
+        XCTAssertNotNil(outcome.library.mediaIndex.entry(since))
+        XCTAssertEqual(outcome.library.mediaIndex.entry(S.songs[0])?.path, "imports/Renamed.m4a", "the rest is the walk's")
+        XCTAssertEqual(outcome.library.mediaIndex.replaced, now.mediaIndex.replaced)
+        XCTAssertEqual(Set(outcome.changes.filter { $0.object == "media" }.compactMap { $0.address["media"]?.stringValue }), [S.walkIn, S.evening])
+        XCTAssertNotNil(outcome.inverse)
+
+        // One deleted since comes back too.
+        var deleted = then
+        deleted.mediaIndex.entries[at].deletedAt = "2026-12-23T12:00:00Z"
+        XCTAssertNil(try restore(taken, library: deleted, machine: thenMachine).get().library.mediaIndex.entry(S.walkIn)?.deletedAt)
+        // Where the masters are read-only the library's sets stay, and the machine's come back (choice G-7).
+        nowMachine.settings.libraryMode = .readOnlyMasters
+        let campus = try restore(taken, library: now, machine: nowMachine).get()
+        XCTAssertEqual(campus.library, now)
+        XCTAssertNotNil(campus.machine.mediaLocal.entry(S.evening))
+    }
+
     func test_catalogsPresetsAndMacrosAreReplacedAndTheMediaIndexIsLeft() throws {
         let then = snapshot()
         var now = library

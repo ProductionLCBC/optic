@@ -341,6 +341,8 @@ public final class OSCServer: @unchecked Sendable {
         // Spec 6 §8 — the timers, to every target; Spec 2 §6 — the remaining time, to its subscribers.
         messages += control.lastTimerFeedback.map(\.message)
         messages += control.lastRemaining
+        // Spec 2 §6 — an audio set's song, as it changes (Spec 13 §9).
+        messages += control.lastSongs
         feedback(messages)
         let rejected = control.lastRejected
         guard !(executed.isEmpty && rejected.isEmpty) else { return }
@@ -555,13 +557,16 @@ public enum OSCFeedbackDeriver {
 
     /// Spec 2 §6 — `s:label`: the first line of text, the media item's name,
     /// the slide's or input's id. The item is the one the ref resolves to, in
-    /// either index (Spec 8 §2); one whose file has no path is named by its id.
+    /// either index (Spec 8 §2); one whose file has no path is named by its id. An audio set is named by its own name (Spec
+    /// 13 §9).
     static func label(of content: ContentInstance, library: Library, machine: Machine?) -> String {
         switch content {
         case .empty: return ""
         case .text(let t): return String((t.fields["body"] ?? t.fields.values.sorted().first ?? "").split(separator: "\n").first ?? "")
         case .media(let m):
-            let path = MediaResolver.resolve(m.ref, library: library, machine: machine)?.entry.path ?? ""
+            let entry = MediaResolver.resolve(m.ref, library: library, machine: machine)?.entry
+            if let name = entry?.name, entry?.kind == .audioSet { return name }
+            let path = entry?.path ?? ""
             let name = path.isEmpty ? m.ref : path
             return String(name.split(separator: "/").last ?? Substring(name))
         case .slide(let s): return s.ref

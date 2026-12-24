@@ -88,12 +88,12 @@ enum CommandPrinter {
             return [decimalText(value.doubleValue ?? 0)]
         case .duration(let style), .optionalDuration(let style):
             return [DurationText.text(ms: value.intValue ?? 0, style: style)]
-        case .string:
+        case .string, .optionalQuoted:
             return [quoted(value.stringValue ?? "")]
         case .optionalString:
             let s = value.stringValue ?? ""
             return [isBareWord(s) ? s : quoted(s)]
-        case .keyword:
+        case .keyword, .optionalKeyword, .job:
             return [value.stringValue ?? ""]
         case .optionalKeywordSeconds(let word):
             return [word, secondsText(ms: value.intValue ?? 0)]

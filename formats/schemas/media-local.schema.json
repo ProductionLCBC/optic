@@ -14,7 +14,7 @@
     "replaced": { "type": "object", "additionalProperties": { "$ref": "#/$defs/mediaId" } }
   },
   "$defs": {
-    "mediaId": { "type": "string", "pattern": "^(sha256:[0-9a-f]{64}|slide:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$" },
+    "mediaId": { "type": "string", "pattern": "^(sha256:[0-9a-f]{64}|(slide|set):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$" },
     "rate": {
       "type": "object",
       "required": ["num", "den"],
@@ -54,8 +54,19 @@
         "addedAt": { "type": ["string", "null"] },
         "folder": { "type": ["string", "null"] },
         "deletedAt": { "type": ["string", "null"] },
+        "optimized": {
+          "type": "object",
+          "required": ["by", "for", "from"],
+          "properties": {
+            "by": { "type": "integer", "minimum": 1 },
+            "for": { "type": "array", "items": { "type": "string" } },
+            "from": { "$ref": "#/$defs/mediaId" },
+            "silenceMs": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "name": { "type": "string" },
         "tracks": { "type": "array", "items": { "$ref": "#/$defs/mediaId" } },
-        "crossfadeMs": { "type": "integer", "minimum": 0 }
+        "crossfadeMs": { "type": "integer", "minimum": 0, "maximum": 15000 }
       }
     }
   }
