@@ -108,7 +108,7 @@ Each start, and a file's `tc`, may hold the `rate` (`{num, den}`) and `drop` (tr
   "timecode": { "input": { "kind": "ltc", "device": "BlackHole2ch_UID", "channel": 1 }, "offsetMs": 0, "firstHour": 1 } }
 ```
 
-`input` is null for none, or `{"kind": "mtc", "device": "<the MIDI source's unique id>"}`. `offsetMs`, −1000 to 1000, moves every following file ahead when positive: it is where an LED processor's delay goes, and the engine's own, a display showing each frame 50 ms after its tick (Spec 4 §10). `firstHour`, 0 to 23 and 1 when left out, is the hour of the first slot. It is this Mac's, so a campus whose tracks start at another hour sets it once.
+`input` is null for none, or `{"kind": "mtc", "device": "<the MIDI source's unique id>"}`. `channel` counts from 1, as an interface labels its inputs; an audio output's `channels` in `audio-outputs.json` count from 0 (Spec 1 §3). `timecode` is written once any of the three is set to something else than none, 0 and 1, and then with all three. `offsetMs`, −1000 to 1000, moves every following file ahead when positive: it is where an LED processor's delay goes, and the engine's own, a display showing each frame 50 ms after its tick (Spec 4 §10). `firstHour`, 0 to 23 and 1 when left out, is the hour of the first slot. It is this Mac's, so a campus whose tracks start at another hour sets it once.
 
 `chase`, the tracked attribute Spec 3 §2 reserves, stays reserved: following belongs to the file, as its trim and end action do.
 
