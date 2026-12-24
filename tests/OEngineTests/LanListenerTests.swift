@@ -9,7 +9,7 @@ import OCore
 /// or send every few seconds, and the `engine` topic shows the LAN as
 /// waiting meanwhile". Spec 2 §9 — "the first message on a connection must
 /// be `{"type": "auth", "token": "..."}` or the socket closes"; "advertises
-/// over Bonjour as `_projecto._tcp` with the machine's campus name".
+/// over Bonjour as `_optic._tcp` with the machine's campus name".
 /// Spec 10 §18, Area 19, the LAN and the Keychain: "No auth closes a LAN
 /// socket; the listener opens only once the token is read, and the `engine`
 /// topic says so meanwhile; a Bonjour registration or OSC send refused while
@@ -66,14 +66,14 @@ final class LanListenerTests: XCTestCase {
 
         store.answerPrompt()
         XCTAssertTrue(waitUntil(5) { self.standing.state == .open })
-        XCTAssertEqual(server.starts, [FakeLanServer.Start(port: 8220, serviceName: "Manheim", serviceType: "_projecto._tcp")],
-                       "on apiPort, advertised as _projecto._tcp with the campus name")
+        XCTAssertEqual(server.starts, [FakeLanServer.Start(port: 8220, serviceName: "Manheim", serviceType: "_optic._tcp")],
+                       "on apiPort, advertised as _optic._tcp with the campus name")
         XCTAssertEqual(said(), ["open"], "and the engine topic says so, once")
         XCTAssertEqual(store.writes, 0, "the token that was there is the token")
     }
 
     /// Spec 10 §2 — "The app's Info.plist describes its local network use (`NSLocalNetworkUsageDescription`, and
-    /// `NSBonjourServices` with `_projecto._tcp`)". macOS counts the engine's registration as the app's, so a type the
+    /// `NSBonjourServices` with `_optic._tcp`)". macOS counts the engine's registration as the app's, so a type the
     /// app doesn't declare can leave the listener retrying for good, with nothing to say why.
     func test_theAppDeclaresTheTypeTheEngineAdvertises() throws {
         let data = try Data(contentsOf: EngineFixtures.repoRoot.appendingPathComponent("app/Info.plist"))

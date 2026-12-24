@@ -168,7 +168,7 @@ public final class ApiHub: @unchecked Sendable {
 
     /// Spec 10 §2 — `{ "type": "hello", "api": 1, "engine": "0.4.0", "pid":
     /// 4182, "machine": "7a7a…", "run": "51e2…", "mach":
-    /// "org.lcbc.projecto.engine.51e2…" }`.
+    /// "org.lcbc.optic.engine.51e2…" }`.
     static func hello(_ identity: Identity?) -> JSONValue {
         var fields: [String: JSONValue] = ["type": .string("hello"), "api": .number(Double(apiVersion)), "engine": .string(identity?.engine ?? OCore.appVersion),
                                            "pid": .number(Double(identity?.pid ?? getpid()))]

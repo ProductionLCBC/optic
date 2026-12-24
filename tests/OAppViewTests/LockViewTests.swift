@@ -48,7 +48,7 @@ final class LockViewTests: XCTestCase {
         delegate.openMainWindow(show: false, controller: controller)
         let bar = try XCTUnwrap(delegate.menuBar)
         let store = controller.store
-        store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 1, machine: "7a7a", run: "51e2", mach: "org.lcbc.projecto.engine.51e2"))
+        store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 1, machine: "7a7a", run: "51e2", mach: "org.lcbc.optic.engine.51e2"))
         store.apply(catalog: try ShowWindowTests.Rig.load("catalog"))
         store.apply(state: try ShowWindowTests.Rig.load("state"), now: 0)
         var sent: [EngineRequest] = []

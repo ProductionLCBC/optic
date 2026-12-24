@@ -62,5 +62,5 @@ ln -s "../Resources/ProjectO_OEngine.bundle" "$CONTENTS/Helpers/ProjectO_OEngine
 
 # ADR 0007 — ad hoc signing. The helper is signed here, under a name of its
 # own, so the app's signature, which Xcode makes last, finds it signed.
-codesign --force --sign - --identifier org.lcbc.projecto.engine "$CONTENTS/Helpers/oengine"
+codesign --force --sign - --identifier org.lcbc.optic.engine "$CONTENTS/Helpers/oengine"
 echo "embed-engine.sh: embedded $(basename "$BIN")/oengine and its resources in $CONTENTS"

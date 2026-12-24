@@ -5,7 +5,7 @@ import OApp
 
 extension NSPasteboard.PasteboardType {
     /// The app's own drags: a playlist item, a library list or folder, a pool tile.
-    static let projectO = NSPasteboard.PasteboardType("org.lcbc.projecto.drag")
+    static let projectO = NSPasteboard.PasteboardType("org.lcbc.optic.drag")
 }
 
 /// Where a drag would land on a row: on it, or on the line above or below it.

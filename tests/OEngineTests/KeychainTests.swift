@@ -27,7 +27,7 @@ final class KeychainTests: XCTestCase {
     }
 
     /// The bench test: the real login keychain, through the engine's store and its keeper. It adds items under the
-    /// service "Project O" with accounts no machine has, reads them back and removes them. It runs only with
+    /// service "Optic" with accounts no machine has, reads them back and removes them. It runs only with
     /// `O_REAL_KEYCHAIN=1`, on Adam's go: it touches his login keychain.
     func test_theLoginKeychainOnTheBench() throws {
         guard ProcessInfo.processInfo.environment["O_REAL_KEYCHAIN"] == "1" else {

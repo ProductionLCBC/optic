@@ -71,7 +71,7 @@ cat > "$WORK/Proof.app/Contents/Info.plist" <<'PLIST'
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key><string>oengine-proof</string>
-    <key>CFBundleIdentifier</key><string>org.lcbc.projecto.machproof</string>
+    <key>CFBundleIdentifier</key><string>org.lcbc.optic.machproof</string>
     <key>CFBundleName</key><string>Project O Mach proof</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>LSUIElement</key><true/>
@@ -79,8 +79,8 @@ cat > "$WORK/Proof.app/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-FIRST="org.lcbc.projecto.engine.$(uuidgen | tr 'A-Z' 'a-z')"
-SECOND="org.lcbc.projecto.engine.$(uuidgen | tr 'A-Z' 'a-z')"
+FIRST="org.lcbc.optic.engine.$(uuidgen | tr 'A-Z' 'a-z')"
+SECOND="org.lcbc.optic.engine.$(uuidgen | tr 'A-Z' 'a-z')"
 echo "macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion)), this shell is pid $$"
 
 echo

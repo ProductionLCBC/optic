@@ -51,7 +51,7 @@ final class CommandLogViewTests: XCTestCase {
         let model: ShowModel
         let window: MainWindowController
         var sent: [EngineRequest] = []
-        let board = NSPasteboard(name: NSPasteboard.Name("org.lcbc.projecto.tests.log.\(UUID().uuidString)"))
+        let board = NSPasteboard(name: NSPasteboard.Name("org.lcbc.optic.tests.log.\(UUID().uuidString)"))
         var menus: [NSMenu] = []
         var view: ShowWindowView { window.regions }
         var log: CommandLogView { view.commandLog }
@@ -60,7 +60,7 @@ final class CommandLogViewTests: XCTestCase {
             model = ShowModel(store: store, clock: clock)
             window = MainWindowController(model: model, mach: nil, clock: clock)
             model.transmit = { [unowned self] request, _ in self.sent.append(request) }
-            store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 1, machine: "7a7a", run: "51e2", mach: "org.lcbc.projecto.engine.51e2"))
+            store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 1, machine: "7a7a", run: "51e2", mach: "org.lcbc.optic.engine.51e2"))
             var catalog = try ShowWindowTests.Rig.load("catalog")
             var machine = try XCTUnwrap(catalog["machine"]?.objectValue)
             var settings = try XCTUnwrap(machine["settings"]?.objectValue)
@@ -285,7 +285,7 @@ final class CommandLogViewTests: XCTestCase {
         XCTAssertTrue(try rig.line(0).words.isNote)
         XCTAssertNil(try rig.line(0).words.result, "a note has no result")
         // Another run of the engine.
-        rig.store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 2, machine: "7a7a", run: "9c0d", mach: "org.lcbc.projecto.engine.9c0d"))
+        rig.store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 2, machine: "7a7a", run: "9c0d", mach: "org.lcbc.optic.engine.9c0d"))
         rig.store.apply(commands: ["run": .string("9c0d"), "lines": .array([.object(LogLines.line(1, "previous", at: 20_000).filter { $0.key != "type" && $0.key != "topic" })])])
         rig.view.layoutSubtreeIfNeeded()
         XCTAssertEqual(rig.commands, ["Engine started", "next", "—", "previous"])
@@ -423,7 +423,7 @@ final class CommandLogViewTests: XCTestCase {
         let delegate = AppDelegate()
         delegate.openMainWindow(show: false, controller: controller)
         let store = controller.store
-        store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 1, machine: "7a7a", run: "51e2", mach: "org.lcbc.projecto.engine.51e2"))
+        store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 1, machine: "7a7a", run: "51e2", mach: "org.lcbc.optic.engine.51e2"))
         var catalog = try ShowWindowTests.Rig.load("catalog")
         store.apply(catalog: catalog)
         let bar = try XCTUnwrap(delegate.menuBar)

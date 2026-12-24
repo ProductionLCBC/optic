@@ -64,7 +64,7 @@ final class EngineLinkTests: XCTestCase {
 
     func test_messagesArriveInTheOrderTheEngineSentThemAndClosedIsTheLast() throws {
         engine.hello = .object(["type": .string("hello"), "api": .number(1), "engine": .string("0.1.0"), "pid": .number(4182),
-                                "machine": .string("7a7a"), "run": .string("51e2"), "mach": .string("org.lcbc.projecto.engine.51e2")])
+                                "machine": .string("7a7a"), "run": .string("51e2"), "mach": .string("org.lcbc.optic.engine.51e2")])
         try engine.start()
         let (_, recorder) = try connect()
         XCTAssertTrue(engine.waitForConnections(1))

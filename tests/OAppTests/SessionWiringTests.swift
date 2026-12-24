@@ -70,7 +70,7 @@ final class SessionWiringTests: XCTestCase {
         XCTAssertEqual(commands.count, 1)
         XCTAssertEqual(commands.first?["source"], .string("key"))
         XCTAssertEqual(commands.first?["command"]?.objectValue?["cmd"], .string("playlist.next"))
-        XCTAssertEqual(rig.source.connects, ["org.lcbc.projecto.engine.51e2"], "the Mach channel `hello` named")
+        XCTAssertEqual(rig.source.connects, ["org.lcbc.optic.engine.51e2"], "the Mach channel `hello` named")
     }
 
     /// Spec 10 §3, "Notes" — `browse` and `backToLive` go to the engine the

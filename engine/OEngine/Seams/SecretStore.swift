@@ -14,7 +14,7 @@ public enum SecretRead: Equatable, Sendable {
 }
 
 /// Spec 10 §12 — "The Keychain (R2). Only the engine reads or writes it: two
-/// generic-password items under the service "Project O", with the machine's
+/// generic-password items under the service "Optic", with the machine's
 /// uuid in their account names". Spec 4 §14 — every device and system
 /// service behind a seam, so the engine's rules are tested without it:
 /// `KeychainStore` is the real one, `MemorySecretStore` the harness's. A
@@ -30,10 +30,10 @@ public protocol SecretStore: Sendable {
     func delete(account: String) -> Bool
 }
 
-/// Spec 10 §12 — the items' names: the service "Project O", and the
+/// Spec 10 §12 — the items' names: the service "Optic", and the
 /// machine's uuid in each account name.
 public enum SecretAccount {
-    public static let service = "Project O"
+    public static let service = "Optic"
 
     /// The API token's item for one machine (Area 19 reading: the account is `api-token.<uuid>`).
     public static func token(machine: UUID) -> String {

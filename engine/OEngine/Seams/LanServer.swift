@@ -29,7 +29,7 @@ public enum LanServerEvent: Sendable {
 }
 
 /// Spec 2 §9 — "The engine listens on the LAN ... The service advertises
-/// over Bonjour as `_projecto._tcp` with the machine's campus name". Spec 4
+/// over Bonjour as `_optic._tcp` with the machine's campus name". Spec 4
 /// §14 — a seam: `NetworkLanServer` is the real one, over Network.framework;
 /// `FakeLanServer` is the harness's, so the listener's rules (closed until
 /// the token is read, a refusal retried) are tested without a network.

@@ -61,7 +61,7 @@ final class EngineContractTests: XCTestCase {
         XCTAssertEqual(hello.pid, getpid(), "the hub runs in this process")
         XCTAssertEqual(hello.machine, engine.machineUUID.uuidString.lowercased())
         XCTAssertEqual(hello.run, engine.run.uuidString.lowercased())
-        XCTAssertEqual(hello.mach, "org.lcbc.projecto.engine." + hello.run)
+        XCTAssertEqual(hello.mach, "org.lcbc.optic.engine." + hello.run)
     }
 
     func test_theQueriesAnswerAsRecorded() throws {

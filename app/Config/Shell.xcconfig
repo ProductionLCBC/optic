@@ -9,8 +9,8 @@ PRODUCT_NAME = Project O
 PRODUCT_MODULE_NAME = ProjectOShell
 // The defaults domain that holds the two roots (Spec 10 §2), and the name
 // macOS files the app's privacy answers under. The engine's Mach service
-// names start with it (`org.lcbc.projecto.engine.`).
-PRODUCT_BUNDLE_IDENTIFIER = org.lcbc.projecto
+// names start with it (`org.lcbc.optic.engine.`).
+PRODUCT_BUNDLE_IDENTIFIER = org.lcbc.optic
 MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1
 

@@ -14,8 +14,8 @@ final class WireTests: XCTestCase {
     }
 
     func test_helloIsReadAsTheSpecShowsIt() {
-        let message = read(#"{ "type": "hello", "api": 1, "engine": "0.4.0", "pid": 4182, "machine": "7a7a", "run": "51e2", "mach": "org.lcbc.projecto.engine.51e2" }"#)
-        XCTAssertEqual(message, .hello(Hello(api: 1, engine: "0.4.0", pid: 4182, machine: "7a7a", run: "51e2", mach: "org.lcbc.projecto.engine.51e2")))
+        let message = read(#"{ "type": "hello", "api": 1, "engine": "0.4.0", "pid": 4182, "machine": "7a7a", "run": "51e2", "mach": "org.lcbc.optic.engine.51e2" }"#)
+        XCTAssertEqual(message, .hello(Hello(api: 1, engine: "0.4.0", pid: 4182, machine: "7a7a", run: "51e2", mach: "org.lcbc.optic.engine.51e2")))
     }
 
     func test_anEngineOfAnotherApiCannotBeDriven() {

@@ -519,7 +519,7 @@ final class EditMenuTests: XCTestCase {
                                        executable: URL(fileURLWithPath: "/nowhere/oengine"), releaseKey: FakeReleaseKey())
             delegate.openMainWindow(show: false, controller: controller)
             let store = controller.store
-            store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 1, machine: "7a7a", run: "51e2", mach: "org.lcbc.projecto.engine.51e2"))
+            store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 1, machine: "7a7a", run: "51e2", mach: "org.lcbc.optic.engine.51e2"))
             store.apply(catalog: try ShowWindowTests.Rig.load("catalog"))
             store.apply(media: try ShowWindowTests.Rig.load("media"))
             for name in ["list-42", "list-7", "list-local"] { store.apply(list: try ShowWindowTests.Rig.load(name)) }

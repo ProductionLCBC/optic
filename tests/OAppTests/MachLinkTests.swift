@@ -57,11 +57,11 @@ final class MachLinkTests: XCTestCase {
         let link = link(source, ManualClock())
         var changes = 0
         link.onChange = { changes += 1 }
-        link.connect(name: "org.lcbc.projecto.engine.51e2")
+        link.connect(name: "org.lcbc.optic.engine.51e2")
         XCTAssertTrue(link.isConnected)
-        XCTAssertEqual(source.connects, ["org.lcbc.projecto.engine.51e2"])
+        XCTAssertEqual(source.connects, ["org.lcbc.optic.engine.51e2"])
         XCTAssertEqual(changes, 1)
-        link.connect(name: "org.lcbc.projecto.engine.51e2")
+        link.connect(name: "org.lcbc.optic.engine.51e2")
         XCTAssertEqual(source.connects.count, 1, "the same engine isn't connected to twice")
     }
 
