@@ -1,12 +1,12 @@
 # Spec 12: Timecode
 
-2026-12-23 · @Adam Granby · Status: accepted 2026-12-23, corrected the same day with Spec 13 (§5, audio sets) and from building Area 30 (§4, when `clocks.json` holds `timecode`; §5, the lead; §6, the rate in the `channels` event), with Adam's answers in §13 · Builds on Spec 1 (§2 lists, §3 machine objects, §5 `clocks.json`, §6 media writes, §7 an item's defaults), Spec 2 (§2 to §6, §8), Spec 3 (§2 media instances, §4 media and transport, §5 firing), Spec 4 (§2 media time, §3 threads, §6 trims, seeking and end of media, §12 failures, §14 seams), Spec 5 (§3 addressing, §6 checks), Spec 7 (§3 playlist items), Spec 8 (§5 defaults), Spec 9 (§4 the last state), Spec 10 (§3, §5, §7, §8, §11) and Spec 11 (§4 the media inspector); written from Adam's answers of 2026-12-23 and the tests on his Mac that day (§3)
+2026-12-23 · @Adam Granby · Status: accepted 2026-12-23, corrected the same day with Spec 13 (§5, audio sets) and from building Area 30 (§4, when `clocks.json` holds `timecode`; §5, the lead; §6, the rate in the `channels` event), and 2026-12-24 for the product's name, Optic (§1, §3), with Adam's answers in §13 · Builds on Spec 1 (§2 lists, §3 machine objects, §5 `clocks.json`, §6 media writes, §7 an item's defaults), Spec 2 (§2 to §6, §8), Spec 3 (§2 media instances, §4 media and transport, §5 firing), Spec 4 (§2 media time, §3 threads, §6 trims, seeking and end of media, §12 failures, §14 seams), Spec 5 (§3 addressing, §6 checks), Spec 7 (§3 playlist items), Spec 8 (§5 defaults), Spec 9 (§4 the last state), Spec 10 (§3, §5, §7, §8, §11) and Spec 11 (§4 the media inspector); written from Adam's answers of 2026-12-23 and the tests on his Mac that day (§3)
 
 Area 30 builds it, all but reading LTC. That is Area 34, on Adam's answer of 2026-12-24: macOS's orange dot showed on both his screens (§8), and following and MTC needn't wait for it. Until Area 34 is built, MTC is the only input Settings offers. Areas 31 and 32, the timecode timeline and sending timecode, get their own pages before their own sessions; §12 keeps what Adam has already said about them.
 
 ## 1. Purpose and scope
 
-A band plays to a track, and the track's timecode comes to Project O. A video or a sound file set to follow it is always at the spot that goes with the music: it starts with the song, comes up in the right place when its cue is fired late, moves when the band's track jumps, and does what the operator chose when the timecode stops. "For now I'd just like to have this per video tracking working" (Adam).
+A band plays to a track, and the track's timecode comes to Optic. A video or a sound file set to follow it is always at the spot that goes with the music: it starts with the song, comes up in the right place when its cue is fired late, moves when the band's track jumps, and does what the operator chose when the timecode stops. "For now I'd just like to have this per video tracking working" (Adam).
 
 **In scope:** reading LTC from an audio input (Area 34) and MTC from a MIDI input; following timecode, set per file and changeable by a cue; where a song starts in timecode; the on and off switch, its command, OSC and topic; the readout, the strip, the inspector's rows and the Timecode page in Settings; what happens when any of it fails.
 
@@ -32,14 +32,14 @@ Spec 4 §14 had timecode arriving as a `MasterClock`, the thing that paces every
 
 ### What the tests found
 
-LTC is sound, so macOS treats reading it as using the microphone. Three small throwaway apps, signed as Project O is (ADR 0007) and starting their helper as the app starts `oengine`, ran on Adam's Mac (macOS 26.3) on 2026-12-23, with BlackHole 2ch as the cable.
+LTC is sound, so macOS treats reading it as using the microphone. Three small throwaway apps, signed as Optic is (ADR 0007) and starting their helper as the app starts `oengine`, ran on Adam's Mac (macOS 26.3) on 2026-12-23, with BlackHole 2ch as the cable.
 
 | Asked | Found |
 | --- | --- |
 | Whose name does macOS ask under? | The app's, for a helper it starts |
 | What asks? | Listening, and also **playing sound to any device that has inputs too**, by each of the four ways tried. Only a device without inputs doesn't ask |
 | While the question waits | The call that asked waits, and so does every other app opening that device: a second app's sound output took 19.7 s, ending with the click, and 15 ms once it was answered |
-| An app that doesn't declare microphone use, as Project O doesn't today | Is refused without a question. Its sound output works; its input gives silence and no error |
+| An app that doesn't declare microphone use, as Optic doesn't today | Is refused without a question. Its sound output works; its input gives silence and no error |
 | After an update | macOS asks again: a rebuilt app counts as never asked |
 | A reader app **inside** the app's bundle | Counts as the app outside it, whose declaration is the one read, so it can't ask for itself |
 | A reader app **outside** the bundle | Asks under its own name. Rebuilt from the same source with the same Xcode it was the same build to macOS, and a fresh copy of it kept the permission. Once allowed, the running reader heard sound at once, though its own check still said "not asked" |
@@ -62,14 +62,14 @@ Not tried: a real console's signal.
 
 ### The reader
 
-**LTC is read by a small app of its own, `Timecode Reader.app`** (choice TC-1). It alone declares microphone use. If Project O declared it, macOS would ask on every Mac that plays through an audio interface with inputs, timecode or not, after every update, and that interface would stay silent until someone clicked.
+**LTC is read by a small app of its own, `Timecode Reader.app`** (choice TC-1). It alone declares microphone use. If Optic declared it, macOS would ask on every Mac that plays through an audio interface with inputs, timecode or not, after every update, and that interface would stay silent until someone clicked.
 
-- **Where it is.** Project O carries it in its bundle's `Resources`. The engine puts a copy at `~/Library/Application Support/Project O/Timecode Reader.app` when none is there or the one there has an older version number of its own, and opens that one. That number goes up only when the reader's own code changes, so an update of Project O that doesn't touch it leaves the copy, and its permission, alone.
+- **Where it is.** Optic carries it in its bundle's `Resources`. The engine puts a copy at `~/Library/Application Support/Optic/Timecode Reader.app` when none is there or the one there has an older version number of its own, and opens that one. That number goes up only when the reader's own code changes, so an update of Optic that doesn't touch it leaves the copy, and its permission, alone.
 - **When it runs.** While this Mac's input is LTC and timecode is on. At launch the engine opens it after its own audio outputs have opened (Spec 4 §12), so its question never holds up the room's sound. It has no window and no Dock icon, and runs an app's event loop, so macOS tells the engine at once that it is open.
 - **How it reports.** It connects to the engine's local socket (Spec 10 §2) and sends each reading as a `timecode` request (§6), with the input's level and what macOS has allowed. It ends when that connection closes. If it ends by itself with its permission given, the engine opens it again after a second, then every five seconds.
 - **What it opens.** The device the settings name, by its Core Audio UID, one channel of it, at the device's own sample rate and buffer size. It changes nothing on the device and never touches the system's default input.
 
-**macOS's answer.** The reader asks with macOS's own request, waits for the answer, and opens the input only on a yes. In the first tests the wait came from opening the device while the question stood; asked in this order, nothing waited. On a no the reader ends, and the engine opens it again when the operator picks an input, presses Ask Again in Settings, or starts Project O. Until there is a yes the state is `notAllowed`, never a missing signal.
+**macOS's answer.** The reader asks with macOS's own request, waits for the answer, and opens the input only on a yes. In the first tests the wait came from opening the device while the question stood; asked in this order, nothing waited. On a no the reader ends, and the engine opens it again when the operator picks an input, presses Ask Again in Settings, or starts Optic. Until there is a yes the state is `notAllowed`, never a missing signal.
 
 ### LTC, and when it counts
 
