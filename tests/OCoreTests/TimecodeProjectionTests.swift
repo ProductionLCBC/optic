@@ -206,6 +206,67 @@ final class TimecodeProjectionTests: XCTestCase {
         ])
     }
 
+    // MARK: - A long Sunday
+
+    /// Twenty-five songs of forty cues, a headerless playlist of them, and a pool of eight hundred items: the last song's
+    /// first cue is the next one.
+    private static func longSunday(thatFollow: Int) -> Show {
+        let lists = (0..<25).map { n in
+            var list = List(uuid: F.listUuid(100 + n), number: 100 + n, title: "Song \(n)", cues: (0..<40).map { cue in
+                F.cue(list: 100 + n, cue + 1, commands: [cue == 39 && n < thatFollow ? write(F.mediaB) : F.write(1, media: F.mediaC),
+                                                         F.write(2, text: "Line \(cue)")])
+            })
+            if n == 24 { list.cues[0].commands = [GuardedCommand(write(F.mediaA))] }
+            return list
+        }
+        var show = Show(items: (0..<25).map { .linked(list: 100 + $0, listUuid: F.listUuid(100 + $0), uuid: F.itemUuid($0 + 1)) }, lists: lists)
+        show.library.mediaIndex.entries = ((0..<800).map { "sha256:" + String(repeating: "0", count: 60) + String(format: "%04d", $0) } + [F.mediaA, F.mediaB, F.mediaC])
+            .sorted().map { MediaEntry(id: $0, path: $0 + ".mov", kind: .video, size: 1) }
+        show.run(.itemCue(item: 24, cue: 40))
+        return show
+    }
+
+    /// `ProjectionContext.songHours` — the hours worked out beforehand are those the fold would find, and an edit of either
+    /// root puts them away.
+    func test_theHoursWorkedOutBeforehand() {
+        for follow in [0, 7, 24] {
+            let show = Self.longSunday(thatFollow: follow)
+            var context = ProjectionContext(frame: 100, library: show.library, machine: show.machine, source: CommandSource(kind: .ui))
+            let without = project(show.state, [.next], context: context).0
+            context.songHours = TimecodeSongs(library: show.library, machine: show.machine).hours(of: show.machine.playlists[0])
+            XCTAssertEqual(context.songHours?.count, 25)
+            XCTAssertEqual(project(show.state, [.next], context: context).0, without)
+            XCTAssertEqual(without.channels[1]?.content.media?.timecode?.start.tc, TimecodeSongs.start(hour: (1 + follow) % 24).tc)
+            context.machine.clocks.timecode.firstHour = 3
+            XCTAssertNil(context.songHours)
+            XCTAssertEqual(project(show.state, [.next], context: context).0.channels[1]?.content.media?.timecode?.start.tc, TimecodeSongs.start(hour: (3 + follow) % 24).tc)
+            context.songHours = [:]
+            context.library.lists = []
+            XCTAssertNil(context.songHours)
+        }
+    }
+
+    /// What the next cue costs the control thread at every frame: `O_BENCH=1 swift test -c release --filter
+    /// TimecodeProjectionTests/test_whatTheNextCueCosts` prints it for a long Sunday whose last song's file follows it.
+    func test_whatTheNextCueCosts() throws {
+        guard ProcessInfo.processInfo.environment["O_BENCH"] == "1" else { throw XCTSkip("set O_BENCH=1 to time the next cue") }
+        func microseconds(_ body: () -> Void) -> Double {
+            let clock = ContinuousClock()
+            let took = clock.measure { for _ in 0..<500 { body() } }
+            return Double(took.components.attoseconds) / 1e12 / 500 + Double(took.components.seconds) * 1e6 / 500
+        }
+        for follow in [0, 24] {
+            let show = Self.longSunday(thatFollow: follow)
+            var context = ProjectionContext(frame: 100, library: show.library, machine: show.machine, source: CommandSource(kind: .engine))
+            let found = microseconds { _ = project(show.state, [.next], context: context) }
+            context.songHours = TimecodeSongs(library: show.library, machine: show.machine).hours(of: show.machine.playlists[0])
+            let given = microseconds { _ = project(show.state, [.next], context: context) }
+            context.machine.clocks.timecode.input = nil
+            let none = microseconds { _ = project(show.state, [.next], context: context) }
+            print("next cue, \(follow) of 25 songs before it following: \(Int(found)) µs finding its hour, \(Int(given)) µs given it, \(Int(none)) µs with no timecode input")
+        }
+    }
+
     // MARK: - What follows
 
     private func item(_ kind: MediaKind = .video, loop: Bool = false, timecode: TimecodeSetting? = nil) -> MediaEntry {

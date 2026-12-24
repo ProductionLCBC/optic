@@ -9,10 +9,17 @@ import Foundation
 public struct TimecodeSongs: Sendable {
     let library: Library
     let machine: Machine
+    /// Whether any item's own defaults follow the song: with none, a write that doesn't say so itself can't.
+    private let someItemFollows: Bool
 
     public init(library: Library, machine: Machine) {
         self.library = library
         self.machine = machine
+        func follows(_ entry: MediaEntry) -> Bool {
+            if case .song? = entry.defaults.timecode?.follow { return true }
+            return false
+        }
+        someItemFollows = library.mediaIndex.entries.contains(where: follows) || machine.mediaLocal.entries.contains(where: follows)
     }
 
     /// Spec 12 §4 — where a start comes from.
@@ -34,6 +41,12 @@ public struct TimecodeSongs: Sendable {
         switch command {
         case .channelWrite(let write):
             guard case .media(let media) = write.content else { return false }
+            // The write's own word first: most say nothing, and finding an item costs more than reading every command.
+            if let own = media.timecode?.follow {
+                guard case .song = own else { return false }
+            } else if !someItemFollows {
+                return false
+            }
             let entry = MediaResolver.resolve(media.ref, library: library, machine: machine)?.entry
             guard case .song? = Self.follow(media, item: entry) else { return false }
             return true
@@ -64,13 +77,25 @@ public struct TimecodeSongs: Sendable {
     // MARK: - Starts
 
     /// Spec 12 §4 — the start of `list`, at an item that may have one of its
-    /// own, after the items `before` it; no items for "A list fired from the
-    /// library", which "has no slot, and starts at the first hour unless it has
+    /// own, and with neither at the `hour` its place gives it; "A list fired
+    /// from the library has no slot, and starts at the first hour unless it has
     /// a start of its own".
-    func start(of list: List, itemStart: TimecodeStart?, before: ArraySlice<PlaylistItem>) -> (start: TimecodeStart, from: Origin) {
-        if let own = itemStart, own.label != nil { return (own, .item) }
-        if let own = list.timecodeStart, own.label != nil { return (own, .list) }
-        return (Self.start(hour: hour(after: before)), .place)
+    func start(of list: List, itemStart: TimecodeStart?, hour: @autoclosure () -> Int) -> TimecodeStart {
+        if let own = itemStart, own.label != nil { return own }
+        if let own = list.timecodeStart, own.label != nil { return own }
+        return Self.start(hour: hour())
+    }
+
+    /// The hours the songs of `playlist` have by their places, by item (`ProjectionContext.songHours`).
+    public func hours(of playlist: Playlist) -> [UUID: Int] {
+        var used = 0
+        var out: [UUID: Int] = [:]
+        for item in playlist.items {
+            guard let list = CueAddressing.list(for: item.kind, library: library, machine: machine) else { continue }
+            out[item.uuid] = hour(used: used)
+            if usesTimecode(list) { used += 1 }
+        }
+        return out
     }
 
     /// Spec 12 §4 — the hour a song's place gives it: this Mac's first, and
@@ -81,8 +106,12 @@ public struct TimecodeSongs: Sendable {
             guard let list = CueAddressing.list(for: item.kind, library: library, machine: machine), usesTimecode(list) else { return count }
             return count + 1
         }
-        let first = machine.clocks.timecode.firstHour
-        return (((first + used) % 24) + 24) % 24
+        return hour(used: used)
+    }
+
+    /// "and so on, hour 0 after 23".
+    private func hour(used: Int) -> Int {
+        (((machine.clocks.timecode.firstHour + used) % 24) + 24) % 24
     }
 
     static func start(hour: Int) -> TimecodeStart {
@@ -107,14 +136,13 @@ public struct TimecodeSongs: Sendable {
     public func songs(of playlist: Playlist) -> [Song] {
         var used = 0
         var out: [Song] = []
-        let first = machine.clocks.timecode.firstHour
         for item in playlist.items {
             if case .header = item.kind { continue }
             guard let list = CueAddressing.list(for: item.kind, library: library, machine: machine) else {
                 out.append(Song(item: item.uuid, uses: false))
                 continue
             }
-            let hour = (((first + used) % 24) + 24) % 24
+            let hour = hour(used: used)
             let uses = usesTimecode(list)
             let own = item.timecodeStart.flatMap { $0.label != nil ? $0 : nil }, lists = list.timecodeStart.flatMap { $0.label != nil ? $0 : nil }
             out.append(Song(item: item.uuid, uses: uses, start: own ?? lists ?? Self.start(hour: hour),
@@ -131,21 +159,22 @@ extension Fold {
     /// until the cue's commands have run (§5), or from the pointer's for a write
     /// no cue makes." With nothing live, "the first hour" (Spec 12 §4).
     func songStart() -> TimecodeStart {
-        let songs = TimecodeSongs(library: context.library, machine: context.machine)
+        let list: List, playlist: Playlist?, item: Int?
         if let firing {
-            guard let playlist = firing.playlist else { return songs.start(of: firing.list, itemStart: nil, before: []).start }
-            if let item = firing.item, item >= 1, item <= playlist.items.count {
-                return songs.start(of: firing.list, itemStart: playlist.items[item - 1].timecodeStart, before: playlist.items[..<(item - 1)]).start
-            }
+            (list, playlist, item) = (firing.list, firing.playlist, firing.item)
+        } else if case .placed(let place) = placer.placement(of: state.pointer) {
+            (list, playlist, item) = (place.list, place.playlist, place.itemPosition)
+        } else {
+            return TimecodeSongs.start(hour: context.machine.clocks.timecode.firstHour)
+        }
+        let songs = TimecodeSongs(library: context.library, machine: context.machine)
+        guard let playlist else { return songs.start(of: list, itemStart: nil, hour: songs.hour(after: [])) }
+        guard let item, item >= 1, item <= playlist.items.count else {
             // The item is gone from the playlist and its song finishes first (Spec 7 §4): its hour is the one of its place.
-            return songs.start(of: firing.list, itemStart: nil, before: goneItemsBefore(playlist)).start
+            return songs.start(of: list, itemStart: nil, hour: songs.hour(after: goneItemsBefore(playlist)))
         }
-        guard case .placed(let place) = placer.placement(of: state.pointer) else {
-            return TimecodeSongs.start(hour: songs.hour(after: []))
-        }
-        guard let playlist = place.playlist else { return songs.start(of: place.list, itemStart: nil, before: []).start }
-        guard let item = place.itemPosition else { return songs.start(of: place.list, itemStart: nil, before: goneItemsBefore(playlist)).start }
-        return songs.start(of: place.list, itemStart: playlist.items[item - 1].timecodeStart, before: playlist.items[..<(item - 1)]).start
+        let own = playlist.items[item - 1]
+        return songs.start(of: list, itemStart: own.timecodeStart, hour: context.songHours?[own.uuid] ?? songs.hour(after: playlist.items[..<(item - 1)]))
     }
 
     /// The items before the live item's place, once the item itself is gone.

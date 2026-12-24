@@ -1,5 +1,7 @@
 // OCore — Spec 3 §6, ProjectionContext.
 
+import Foundation
+
 /// Spec 1 §3 — a frame rate as `{num, den}`. Spec 3 §9 fixes the test table
 /// at 60 fps; the context carries the machine's rate so ms become frames.
 public struct FrameRate: Codable, Equatable, Sendable {
@@ -31,8 +33,8 @@ public struct ProjectionContext: Sendable {
     /// The engine frame the group lands on.
     public var frame: Int
     public var rate: FrameRate
-    public var library: Library
-    public var machine: Machine
+    public var library: Library { didSet { songHours = nil } }
+    public var machine: Machine { didSet { songHours = nil } }
     /// Spec 3 §6 — "`missing` (the set of media ids the resolver cannot
     /// find)": as Spec 8 §2 works it out per location, every id the indexes
     /// name whose resolution isn't present (`MediaResolver.missingIds`). The
@@ -50,6 +52,10 @@ public struct ProjectionContext: Sendable {
     /// cues hold takes nothing up there, so taking up a state (§5, "Firing
     /// with `state`"), which folds the cues before, never folds itself again.
     public var firesPlainly = false
+    /// Spec 12 §4 — the hours the live playlist's songs have by their places, by item, as `library` and `machine` give
+    /// them: worked out once by a caller that folds at every frame, since each takes every cue of the songs before it.
+    /// Nil, and after either root changes, the fold works out the one it needs.
+    public var songHours: [UUID: Int]?
 
     public init(frame: Int, rate: FrameRate = .fps60, library: Library, machine: Machine,
                 missing: Set<String> = [], source: CommandSource,

@@ -76,11 +76,15 @@ public final class ControlLoop: @unchecked Sendable {
     public internal(set) var lastLibraryEvents: [LibraryEvent] = []
     /// Whether this build changed the roots: an edit, a reload, or a write
     /// that raised a list's version or renamed a file.
-    public internal(set) var lastRootsChanged = false
+    public internal(set) var lastRootsChanged = false { didSet { if lastRootsChanged { songHoursFor = nil } } }
     /// Spec 7 §4 — the kept copies of the live list and playlist, engine
     /// memory between builds: the runner takes them at fires and after
     /// groups, and a reload refreshes them.
-    public private(set) var kept = KeptCopies()
+    public private(set) var kept = KeptCopies() { didSet { songHoursFor = nil } }
+    /// Spec 12 §4 — the hours of the live playlist's songs, worked out once for the roots as they stand: the next cue is
+    /// folded at every frame, and its file may start by its song's hour.
+    private var songHours: [UUID: Int] = [:]
+    private var songHoursFor: UUID?
     /// Spec 7 §6 — the live reading last sent, and what this build sends:
     /// the `/o/live/…` messages and the `live` event, or nil when nothing
     /// they carry changed.
@@ -920,7 +924,7 @@ public final class ControlLoop: @unchecked Sendable {
         let state = model.state
         let variables = self.variables
         let timers = timerReadings(at: frame)
-        return ProjectionContext(frame: Int(frame), rate: pacing.masterRate, library: library, machine: machine, missing: missing,
+        var context = ProjectionContext(frame: Int(frame), rate: pacing.masterRate, library: library, machine: machine, missing: missing,
                                  source: source, variables: { name in
                                      // Spec 6 §6 — "the v1.5 guard `when [Timer 1] is 0:00` holds": a timer reads as it shows.
                                      let words = name.split(separator: " ")
@@ -929,6 +933,18 @@ public final class ControlLoop: @unchecked Sendable {
                                      }
                                      return variables.value(name, state: state)
                                  }, kept: kept)
+        context.songHours = liveSongHours()
+        return context
+    }
+
+    /// Spec 12 §4 — the live playlist's songs' hours; nil on a Mac with no timecode input, where no file asks.
+    private func liveSongHours() -> [UUID: Int]? {
+        guard machine.timecodeInput != nil, let playlist = model.state.livePlaylist(library: library, machine: machine, kept: kept) else { return nil }
+        if songHoursFor != playlist.uuid {
+            songHours = TimecodeSongs(library: library, machine: machine).hours(of: playlist)
+            songHoursFor = playlist.uuid
+        }
+        return songHours
     }
 
     /// Spec 7 §6 — "The engine sends them on a fire, a load, an arm and a
