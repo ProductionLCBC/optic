@@ -279,6 +279,21 @@ final class EngineSessionTests: XCTestCase {
         XCTAssertEqual(Array(transport.queries.dropFirst(then)), ["catalog", "media", "thumbnails a9f0"])
     }
 
+    /// Spec 13 §8 — a walk that read videos' facts changed what the `media` query says with no edit of the library (G-287).
+    func test_aWalkThatReadVideosFactsAsksForTheMediaAgain() throws {
+        _ = startedSession()
+        try answerOpening()
+        let before = transport.queries.count
+        func walk(_ state: String, _ more: [String: JSONValue] = [:]) {
+            transport.engineSends(["type": .string("event"), "topic": .string("media"), "op": .string("walk"), "state": .string(state)].merging(more) { $1 })
+        }
+        walk("started", ["files": .number(3)])
+        walk("done")
+        XCTAssertEqual(transport.queries.count, before, "nothing was learned")
+        walk("done", ["read": .number(2)])
+        XCTAssertEqual(Array(transport.queries.dropFirst(before)), ["media"])
+    }
+
     func test_aListThatHasGoneFromTheLibraryIsHeldNoLonger() throws {
         let session = startedSession()
         try answerOpening()

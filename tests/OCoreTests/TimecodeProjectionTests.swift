@@ -318,6 +318,18 @@ final class TimecodeProjectionTests: XCTestCase {
             show.run(Self.write(F.mediaA))
             XCTAssertEqual(show.media?.timecode != nil, follows, "\(kind)")
         }
+        // A set in the index that says it follows, written by hand: it plays, and its song uses no timecode.
+        let (library, machine) = AudioSetSample.roots()
+        var sets = Show(items: [], lists: [])
+        sets.library.mediaIndex = library.mediaIndex
+        sets.machine.mediaLocal = machine.mediaLocal
+        if let at = sets.library.mediaIndex.position(of: AudioSetSample.walkIn) { sets.library.mediaIndex.entries[at].defaults.timecode = Self.song }
+        sets.run(Self.write(AudioSetSample.walkIn, nil))
+        XCTAssertEqual(sets.media?.ref, AudioSetSample.walkIn)
+        XCTAssertNil(sets.media?.timecode)
+        XCTAssertEqual(sets.media?.endBehavior, .loop, "its Loop stays a loop")
+        let songs = TimecodeSongs(library: sets.library, machine: sets.machine)
+        XCTAssertFalse(songs.usesTimecode(Self.list(21, [Self.write(AudioSetSample.walkIn)])))
         // A song whose only follower is a still uses no timecode.
         var show = Show.two()
         show.library.mediaIndex.entries = [MediaEntry(id: F.mediaB, path: "b.png", kind: .image, size: 1)]

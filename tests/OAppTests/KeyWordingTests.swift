@@ -170,6 +170,18 @@ final class CommandPlainNameTests: XCTestCase {
         XCTAssertEqual(KeyWording.plain(.channelClear(channel: .number(2), transition: dissolve5)), "Clear channel 2 with transition 2 over 5 seconds")
     }
 
+    /// Spec 13 §9, Plain names — ""Next song on 3 Music", "Previous song on 3 Music"": by the channel's label where it is known.
+    func test_anAudioSetsMovesNameTheirChannel() throws {
+        let channels = try Recorded.catalog().channels
+        let skip = Command.channelTrack(channel: .number(3), direction: .skip), back = Command.channelTrack(channel: .number(3), direction: .back)
+        XCTAssertEqual(KeyWording.plain(skip, channels: channels), "Next song on 3 Clock")
+        XCTAssertEqual(KeyWording.plain(back, channels: channels), "Previous song on 3 Clock")
+        XCTAssertEqual(KeyWording.plain(skip), "Next song on channel 3")
+        XCTAssertEqual(KeyWording.plain(back), "Previous song on channel 3")
+        XCTAssertEqual(KeyWording.plain(.channelTrack(channel: .all, direction: .skip), channels: channels), "Next song on every channel")
+        XCTAssertEqual(KeyWording.plain(.channelTrack(channel: .all, direction: .back)), "Previous song on every channel")
+    }
+
     /// "It names `system clearall` "Clear all channels (popups stay)"".
     func test_clearAllIsNamedAsTheSpecNamesIt() {
         XCTAssertEqual(KeyWording.plain(.systemClearAll), "Clear all channels (popups stay)")

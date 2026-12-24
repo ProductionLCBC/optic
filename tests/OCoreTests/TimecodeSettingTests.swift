@@ -160,6 +160,21 @@ final class TimecodeSettingTests: XCTestCase {
         XCTAssertNil(reason(MediaContent(ref: media, timecode: TimecodeSetting(follow: song, stop: .play))))
     }
 
+    /// The rule Specs 12 and 13 share — "Stills, text, audio sets and missing files don't follow" (Spec 12 §5): a write of a
+    /// set takes no timecode, `badValue` (Spec 13 §9), whatever part of it is said; its own sound follows by itself.
+    func test_aWriteOfAnAudioSetTakesNoTimecode() {
+        let (library, machine) = AudioSetSample.roots()
+        let context = ValidationContext(library: library, machine: machine, state: nil, source: CommandSource(kind: .ui))
+        func reason(_ ref: String, _ timecode: TimecodeSetting?) -> RejectionReason? {
+            CommandValidator.validate(.channelWrite(ChannelWrite(channel: .number(1), content: .media(MediaContent(ref: ref, timecode: timecode)))), context: context)?.reason
+        }
+        for setting in [TimecodeSetting(follow: .song(offsetMs: 0)), TimecodeSetting(follow: .off), TimecodeSetting(stop: .freeze)] {
+            XCTAssertEqual(reason(AudioSetSample.walkIn, setting), .badValue)
+            XCTAssertNil(reason(AudioSetSample.songs[0], setting))
+        }
+        XCTAssertNil(reason(AudioSetSample.walkIn, nil))
+    }
+
     // MARK: - Edits (Spec 12 §6)
 
     private func media(_ edits: Edits, _ kind: MediaKind = .video) throws -> String {

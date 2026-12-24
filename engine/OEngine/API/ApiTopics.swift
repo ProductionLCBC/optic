@@ -97,6 +97,13 @@ enum ApiEvents {
                 if let left = follow.leftMs { timecode["leftMs"] = .number(Double(left)) }
                 fields["timecode"] = .object(timecode)
             }
+            // Spec 13 §9, Feedback — "A `channels` event of a set gains `song`, on every change", and `songStarts`, "for the
+            // scrubber's marks".
+            if let song = timing?.song {
+                fields["song"] = .object(["place": .number(Double(song.place)), "of": .number(Double(song.of)), "label": .string(song.label),
+                                          "ref": .string(song.ref), "startMs": .number(Double(song.startMs)), "endMs": .number(Double(song.endMs))])
+                fields["songStarts"] = .array(song.starts.map { .number(Double($0)) })
+            }
             return .object(fields)
         case .slide(let slide):
             return .object(["kind": .string("slide"), "ref": .string(slide.ref), "label": label, "hasPicture": .bool(true), "hasAudio": .bool(false)])
@@ -235,6 +242,8 @@ final class ApiTopics {
         /// the position, once a second.
         var follow: String?
         var runsOnLimited = false
+        /// Spec 13 §9 — an audio set's song, "on every change".
+        var song: SetTiming?
     }
 
     private var primed = false
@@ -302,7 +311,8 @@ final class ApiTopics {
             let key = ChannelKey(state: state, label: OSCFeedbackDeriver.label(of: content, library: snapshot.library, machine: snapshot.machine),
                                  picture: entry.map { $0.kind == .video || $0.kind == .image } ?? false, sound: entry?.hasAudio ?? false,
                                  durationMs: timing?.durationMs, playing: timing?.playing ?? false, soundFailed: timing?.soundFailed ?? false,
-                                 endStartMs: timing?.endStartMs, follow: timing?.follow?.state, runsOnLimited: timing?.follow?.leftMs != nil)
+                                 endStartMs: timing?.endStartMs, follow: timing?.follow?.state, runsOnLimited: timing?.follow?.leftMs != nil,
+                                 song: timing?.song)
             // "once a second while timed media plays": when the whole second its position is in changes.
             let second = timing.flatMap { $0.playing ? $0.positionMs / 1000 : nil }
             let said = once[number] ?? ApiEvents.ChannelOnce()

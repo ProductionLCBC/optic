@@ -64,6 +64,12 @@ public enum EditWording {
         case .fireTo(let channel): return Strings.text(.menuFireTo, channel, entry.name)
         case .fireToMenu: return Strings.text(.menuFireToAsk)
         case .defaults: return Strings.text(.menuDefaults)
+        case .optimize: return Strings.text(.menuOptimize)
+        case .alreadyOptimized: return Strings.text(.menuAlreadyOptimized)
+        case .addToSetMenu: return Strings.text(.menuAddToSet)
+        case .addToSet: return entry.name
+        case .newSet: return Strings.text(.menuNewSet)
+        case .editSet: return Strings.text(.menuEditSet)
         case .replace: return Strings.text(.menuReplace)
         case .reveal: return Strings.text(.menuReveal)
         }
@@ -87,6 +93,9 @@ public enum EditWording {
         case .noSection: return Strings.text(.cannotNoSection)
         case .startsSection: return Strings.text(.cannotStartsSection)
         case .nothingToJoin: return Strings.text(.cannotNothingToJoin)
+        case .replaced: return Strings.text(.cannotReplaced)
+        case .onlyOnThisMac: return Strings.text(.cannotOnlyOnThisMac)
+        case .notSound: return Strings.text(.setOnlySound)
         }
     }
 
@@ -100,6 +109,8 @@ public enum EditWording {
         "conflict": .rejectedConflict, "notInV1": .rejectedNotInV1, "noTrash": .rejectedNoTrash, "diskFull": .rejectedDiskFull,
         "noPasscode": .rejectedNoPasscode, "keychain": .rejectedKeychain, "unreadable": .rejectedUnreadable, "unsupported": .rejectedUnsupported,
         "changed": .rejectedChanged, "notListed": .rejectedNotListed,
+        // Spec 13 §8 — "The reasons a job is refused for gain `convertFailed` and `canceled`."
+        "convertFailed": .rejectedConvertFailed, "canceled": .rejectedCanceled,
         // Spec 10 §12 — the lock's requests (Area 18).
         "badPasscode": .rejectedBadPasscode, "tooManyAttempts": .rejectedTooManyAttempts, "notAdmin": .rejectedNotAdmin,
     ]
@@ -125,6 +136,8 @@ public enum EditWording {
         case .done(let undo, let kind, let object): return done(undo: undo, kind: kind, object: object)
         case .notSent(let reason): return Strings.text(.noticeNotSent, self.reason(reason))
         case .snapshotTaken: return Strings.text(.noticeSnapshotTaken)
+        case .setKept(let name?): return Strings.text(.setKept, name)
+        case .setKept(nil): return Strings.text(.setKeptNew)
         }
     }
 
@@ -253,6 +266,7 @@ public enum EditWording {
         if use.macros > 0 { parts.append(Strings.counted(.useMacros, use.macros)) }
         if use.presets > 0 { parts.append(Strings.counted(.usePresets, use.presets)) }
         if use.keys > 0 { parts.append(Strings.counted(.useKeys, use.keys)) }
+        if use.sets > 0 { parts.append(Strings.counted(.useSets, use.sets)) }
         return joined(parts, locale: locale)
     }
 

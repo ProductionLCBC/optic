@@ -798,6 +798,8 @@ final class TabsView: Surface {
 final class ProgressBar: NSView {
     var fraction = 0.0 { didSet { needsDisplay = true } }
     var color = Palette.selection { didSet { needsDisplay = true } }
+    /// Under the part done.
+    var track = Palette.strong { didSet { needsDisplay = true } }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -811,7 +813,7 @@ final class ProgressBar: NSView {
     override var isFlipped: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
-        Palette.strong.setFill()
+        track.setFill()
         NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2).fill()
         color.setFill()
         let width = bounds.width * CGFloat(min(1, max(0, fraction)))

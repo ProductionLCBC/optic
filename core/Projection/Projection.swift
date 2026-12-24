@@ -129,9 +129,8 @@ struct Fold {
             forEachChannel(target, command) { fold, n in fold.freeze(n, switchState, command: command) }
         case .channelBuild(let target, let build):
             forEachChannel(target, command) { fold, n in fold.build(n, build, command: command) }
-        case .channelTrack:
-            // Audio sets are v1.5 and not in ShowState; the engine handles it.
-            effects.append(.passthrough(command))
+        case .channelTrack(let target, let direction):
+            forEachChannel(target, command) { fold, n in fold.track(n, direction) }
 
         // Stacks and outputs, popups (§6 effects table)
         case .outputStack(let output, let stack):

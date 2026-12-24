@@ -102,6 +102,33 @@ public struct LiveStatus: Equatable, Sendable {
 /// for timed media its duration, position, loop and end behavior; for text
 /// its fields".
 public struct ChannelContent: Equatable, Sendable {
+    /// Spec 13 §9, Feedback — "A `channels` event of a set gains `song`": "`{"place": 3, "of": 12, "label": "Ocean",
+    /// "ref": "sha256:c902…", "startMs": 412000, "endMs": 655000}`. `of` counts the songs that play, a missing one left
+    /// out, and `place` is the song's place among them."
+    public struct Song: Equatable, Sendable {
+        public var place: Int
+        public var of: Int
+        public var label: String
+        public var ref: String
+        public var startMs: Int
+        public var endMs: Int
+
+        public init(place: Int, of: Int, label: String, ref: String = "", startMs: Int = 0, endMs: Int = 0) {
+            self.place = place
+            self.of = of
+            self.label = label
+            self.ref = ref
+            self.startMs = startMs
+            self.endMs = endMs
+        }
+
+        init?(_ members: [String: JSONValue]?) {
+            guard let members, let place = members.integer("place"), let of = members.integer("of") else { return nil }
+            self.init(place: place, of: of, label: members.text("label") ?? "", ref: members.text("ref") ?? "", startMs: members.integer("startMs") ?? 0,
+                      endMs: members.integer("endMs") ?? 0)
+        }
+    }
+
     public enum Kind: Equatable, Sendable {
         case text(fields: [String: String])
         case media(ref: String, missing: Bool, loop: Bool, endBehavior: String)
@@ -129,10 +156,16 @@ public struct ChannelContent: Equatable, Sendable {
     public var endStartMs: Int?
     /// Spec 12 §6 — what a file that follows timecode is doing; nil for one that doesn't.
     public var timecode: FileTimecode?
+    /// Spec 13 §9 — the song of an audio set that plays; nil for anything else.
+    public var song: Song?
+    /// Spec 13 §9 — "`songStarts`, where each of them starts in the set, in milliseconds, for the scrubber's marks".
+    public var songStarts: [Int]
 
     public init(kind: Kind, label: String, hasPicture: Bool = false, hasAudio: Bool = false, durationMs: Int? = nil, positionMs: Int? = nil,
                 soundFailed: Bool = false, endTransition: TransitionSetting? = nil, endOffsetMs: Int? = nil, endStartMs: Int? = nil,
-                timecode: FileTimecode? = nil) {
+                timecode: FileTimecode? = nil, song: Song? = nil, songStarts: [Int] = []) {
+        self.song = song
+        self.songStarts = songStarts
         self.kind = kind
         self.label = label
         self.hasPicture = hasPicture
@@ -175,6 +208,17 @@ public struct ChannelContent: Equatable, Sendable {
         endOffsetMs = content.integer("endOffsetMs")
         endStartMs = content.integer("endStartMs")
         timecode = content.members("timecode").flatMap(FileTimecode.init)
+        song = Song(content.members("song"))
+        songStarts = (content.items("songStarts") ?? []).compactMap(\.intValue)
+    }
+
+    /// Spec 13 §9 — "the last the time left in the song": to its end in the set, from a position. Once the set has come
+    /// round, its last song still plays out over the first, past the position's start again.
+    public func songLeftMs(at positionMs: Int) -> Int? {
+        guard let song else { return nil }
+        let position = positionMs < song.startMs ? positionMs + (durationMs ?? 0) : positionMs
+        // Before the engine has said which song a seek landed in, no more than the song's own length.
+        return min(max(0, song.endMs - song.startMs), max(0, song.endMs - position))
     }
 
     /// Whether this is media with a length: what the Transport tab and a cell's remaining time are about.
@@ -652,7 +696,7 @@ public struct LibraryChangeEvent: Equatable, Sendable {
 /// missing state".
 public struct MediaEvent: Equatable, Sendable {
     public var job: String?
-    /// `import`, `missing`, or the walk's own word.
+    /// `import`, `optimize` (Spec 13 §7), `missing`, or the walk's own word.
     public var op: String
     public var file: String?
     public var state: String?
@@ -660,12 +704,31 @@ public struct MediaEvent: Equatable, Sendable {
     /// `imported`, `known` or `refused`, on a job's `done`.
     public var outcome: String?
     public var id: String?
-    /// A refusal's reason: `unsupported`, `changed`, `diskFull`, `notListed` or `readOnlyLibrary`.
+    /// A refusal's reason: `unsupported`, `changed`, `diskFull`, `notListed`, `readOnlyLibrary`, and Spec 13 §8's
+    /// `convertFailed` and `canceled`.
     public var reason: String?
     public var missing: Bool?
+    /// Spec 13 §8 — `for`: why a file waits, converts or was converted. One this build doesn't know is left out.
+    public var reasons: [OptimizeReason]
+    /// Spec 13 §8 — "`secondsLeft` once it is known, and `paused`", of the state `converting`.
+    public var secondsLeft: Int?
+    public var paused: Bool
+    /// Spec 13 §8 — "`note` is `notConverted` on an import that fell back to its original."
+    public var note: String?
+    /// The format the engine can't play, as it names it ("av01 video"): of a file that waits or converts (G-279), and of a refusal.
+    public var format: String?
+    /// Spec 13 §8 — on the walk's `done`, how many videos' facts it read: the pool's tags may have changed with no edit of
+    /// the library (G-287).
+    public var read: Int
 
     public init?(event: [String: JSONValue]) {
         guard event.text("topic") == "media", let op = event.text("op") else { return nil }
+        reasons = (event.items("for") ?? []).compactMap { $0.stringValue.flatMap(OptimizeReason.init(rawValue:)) }
+        secondsLeft = event.integer("secondsLeft")
+        paused = event.flag("paused") ?? false
+        note = event.text("note")
+        format = event.text("format")
+        read = event.integer("read") ?? 0
         self.op = op
         job = event.text("job")
         file = event.text("file")

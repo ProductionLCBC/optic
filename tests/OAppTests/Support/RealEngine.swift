@@ -32,11 +32,13 @@ final class RealEngine: @unchecked Sendable {
     var socketURL: URL { socketFolder.appendingPathComponent(EngineSocketPath.fileName) }
     var machineRoot: URL { folder.appendingPathComponent("machine") }
     var hub: ApiHub { headless.engine.api }
+    var staging: URL { folder.appendingPathComponent("Staging") }
 
     /// `configure` changes the machine before the engine is built; it is `writable` with no startup macro, as the
     /// engine's own tests have it, and keeps its display outputs alone (the fixture pairs a 60p display with a 29.97
     /// SDI output, two rate families no engine runs together).
-    init(configure: (inout Machine) -> Void = { _ in }) throws {
+    /// `importing` attaches the media worker too, with those seams and a staging folder of its own (Spec 13 §12).
+    init(configure: (inout Machine) -> Void = { _ in }, importing seams: MediaWorker.Seams? = nil) throws {
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("oapp-real-\(UUID().uuidString)")
         try FileManager.default.copyItem(at: Self.fixtureRoot, to: folder)
         socketFolder = try ShortSocketFolder.make()
@@ -50,6 +52,11 @@ final class RealEngine: @unchecked Sendable {
         headless.attachDocuments(roots)
         headless.launch(machineRoot: folder.appendingPathComponent("machine"))
         headless.waitForSnapshots()
+        if let seams {
+            let staging = folder.appendingPathComponent("Staging")
+            try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+            _ = try headless.attachMediaWorker(machineRoot: folder.appendingPathComponent("machine"), staging: staging, seams: seams)
+        }
         let hub = headless.engine.api
         hub.identify(ApiHub.Identity(machine: machineUUID, run: run, mach: MachServiceNameForTests.name(run: run)))
         socket = LocalSocket(url: socketFolder.appendingPathComponent(EngineSocketPath.fileName), log: EngineLog(category: "oapp-tests")) { transport in

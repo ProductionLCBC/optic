@@ -157,13 +157,13 @@ enum ApiQueries {
     /// presence (`ok`, `missing` or `deleted`), what replaced it, its uses as
     /// `mediaUse` counts them in all, and its tile's file". The tile's file
     /// is given "relative to the machine root" (Spec 10 §3, "Thumbnails and
-    /// tiles are files").
+    /// tiles are files"). Spec 13 §8 — for each video its `needs`, and "its answer gains `jobs`".
     static func media(in snapshot: ApiSnapshot, machineRoot: URL?) -> [String: JSONValue] {
         let entries = MediaCatalog.entries(library: snapshot.library, machine: snapshot.machine, files: { snapshot.mediaFiles[$0] ?? .absent }, tile: { entry in
             guard let name = MediaPosters.tileName(of: entry), snapshot.mediaTiles.contains(name), let folder = snapshot.tilesFolder else { return nil }
             return relative(folder.appendingPathComponent(name), to: machineRoot)
-        })
-        return ["media": .array(entries)]
+        }, facts: { snapshot.mediaFacts[$0.id] })
+        return ["media": .array(entries), "jobs": .array(snapshot.mediaJobs)]
     }
 
     /// Spec 8 §7 — "The use query answers the delete confirmation".

@@ -17,8 +17,12 @@ public struct MediaTiming: Equatable, Sendable {
     public var endStartMs: Int?
     /// Spec 12 §6 — the state of a file that follows timecode.
     public var follow: FollowReport?
+    /// Spec 13 §9 — an audio set's song.
+    public var song: SetTiming?
 
-    public init(durationMs: Int, positionMs: Int, playing: Bool, soundFailed: Bool = false, endStartMs: Int? = nil, follow: FollowReport? = nil) {
+    public init(durationMs: Int, positionMs: Int, playing: Bool, soundFailed: Bool = false, endStartMs: Int? = nil, follow: FollowReport? = nil,
+                song: SetTiming? = nil) {
+        self.song = song
         self.durationMs = durationMs
         self.positionMs = positionMs
         self.playing = playing
@@ -60,6 +64,9 @@ struct ApiSnapshot: Sendable {
     var mutedAudio: Set<Int>
     var mediaFiles: [MediaLocation: MediaFileState]
     var mediaTiles: Set<String>
+    /// Spec 13 §8 — what the check read of each video, by its id, and the events of the jobs under way.
+    var mediaFacts: [String: MediaFacts]
+    var mediaJobs: [JSONValue]
     var tilesFolder: URL?
     /// Spec 12 §6 — timecode as the build left it.
     var timecode: TimecodeStatus
@@ -107,6 +114,8 @@ struct ApiSnapshot: Sendable {
         mutedAudio = control.mutedAudioOutputs
         mediaFiles = control.mediaFiles
         mediaTiles = control.mediaTiles
+        mediaFacts = control.mediaFacts
+        mediaJobs = control.mediaJobs.map(\.event)
         tilesFolder = control.mediaWorker?.tilesFolder
         timecode = control.timecode.status
     }

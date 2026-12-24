@@ -285,7 +285,8 @@ final class PromptView: Surface {
         addSubview(name)
         addSubview(control)
         if let none { addSubview(none) }
-        control.setAccessibilityLabel(label)
+        // A row with no words of its own keeps the name its control came with.
+        if !label.trimmingCharacters(in: .whitespaces).isEmpty { control.setAccessibilityLabel(label) }
     }
 
     /// A one-line field. Return in it saves.
@@ -486,11 +487,20 @@ final class PromptView: Surface {
         }
     }
 
-    private func show(problem text: String) {
+    /// Says at the panel's foot why something wasn't taken.
+    func show(problem text: String) {
         problem.stringValue = text
         problem.textColor = Palette.live
         problem.isHidden = false
         saysLine = false
+        finish()
+        needsDisplay = true
+    }
+
+    /// What was wrong has been changed since: its words go.
+    func clearProblem() {
+        guard !problem.isHidden else { return }
+        problem.isHidden = true
         finish()
         needsDisplay = true
     }

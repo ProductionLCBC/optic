@@ -20,7 +20,7 @@ final class BrowserQueryTests: XCTestCase {
         XCTAssertEqual(Set(context.cues.keys), [7, 42], "list 42's local copy is held too, and left out")
         XCTAssertEqual(context.cues[42], recorded.cues[42])
         XCTAssertEqual(context.items, recorded.items)
-        XCTAssertEqual(context.poolItems.map(\.id), recorded.poolItems.map(\.id))
+        XCTAssertEqual(context.poolItems.map(\.id), recorded.poolItems.map(\.id).filter { id in !BrowserFixture.sounds.contains { $0.id == id } })
         XCTAssertTrue(rig.sent.isEmpty, "reading the context asks nothing")
     }
 

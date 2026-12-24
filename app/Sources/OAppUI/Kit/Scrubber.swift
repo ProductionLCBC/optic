@@ -198,6 +198,20 @@ final class ScrubberView: NSView {
         return NSPoint(x: bar.minX + share * bar.width, y: bounds.midY)
     }
 
+    /// Spec 13 §9 — "a mark on the scrubber where each song starts": an audio set's songs, in milliseconds. The first starts
+    /// where the track does, and has none.
+    var songStarts: [Int] = [] { didSet { if songStarts != oldValue { needsDisplay = true } } }
+
+    /// Where the marks stand, for the drawing and its test.
+    var marks: [NSRect] {
+        guard durationMs > 0 else { return [] }
+        let bar = track
+        return songStarts.filter { $0 > 0 && $0 < durationMs }.map { start in
+            let x = bar.minX + CGFloat(TransportPanel.fraction(positionMs: start, durationMs: durationMs)) * bar.width
+            return NSRect(x: x - 0.75, y: bar.maxY, width: 1.5, height: 6)
+        }
+    }
+
     /// Spec 10 §7 as corrected 2026-12-08 (Area 27) — "With Clear in force the scrubber draws the clear's ramp from its
     /// start to the end (§4)": the position the clear starts at, or nil for none.
     var rampStartMs: Int? { didSet { if rampStartMs != oldValue { needsDisplay = true } } }
@@ -220,6 +234,9 @@ final class ScrubberView: NSView {
         Palette.strongPressed.setFill()
         NSBezierPath(roundedRect: bar, xRadius: 2, yRadius: 2).fill()
         guard durationMs > 0 else { return }
+        // The songs' marks, under the track, as drawn: the head passes over them.
+        Palette.faintText.setFill()
+        for mark in marks { mark.fill() }
         let center = headCenter
         // The part played, in the text color: blue keeps its meaning (Spec 10 §4).
         let played = NSRect(x: bar.minX, y: bar.minY, width: max(0, center.x - bar.minX), height: bar.height)

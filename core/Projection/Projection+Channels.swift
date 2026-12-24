@@ -111,14 +111,17 @@ extension Fold {
             let found = context.media(m.ref)
             let pool = found.entry?.defaults
             let end = Self.endAction(write: m, item: pool)
-            // Spec 3 §4 as corrected 2026-12-23 — how it follows timecode; "An instance set to follow never has
-            // `endBehavior` `loop`: a Loop is Hold."
+            // As corrected 2026-12-23 — how it follows timecode; "An instance set to follow never has `endBehavior` `loop`: a Loop
+            // is Hold." An audio set follows none (Spec 12 §5).
             let timecode = mediaTimecode(m, item: found.entry)
             let behavior = timecode != nil && end.behavior == .loop ? .hold : end.behavior
+            // As corrected 2026-12-23 — "An audio set's instance has its end action and gain in the same way, and no trims
+            // (Spec 13 §9)": its songs have their own, and it has no picture for its sound to be offset from.
+            let trims = found.entry?.kind == .audioSet ? nil : pool
             restart = current.media?.ref == m.ref
             newContent = .media(MediaInstance(
-                ref: m.ref, inMs: m.inMs ?? pool?.trimInMs, outMs: m.outMs ?? pool?.trimOutMs, loop: behavior == .loop,
-                gainOverride: m.gain ?? pool?.gain, syncOffsetMs: m.syncOffsetMs ?? pool?.syncOffsetMs,
+                ref: m.ref, inMs: m.inMs ?? trims?.trimInMs, outMs: m.outMs ?? trims?.trimOutMs, loop: behavior == .loop,
+                gainOverride: m.gain ?? pool?.gain, syncOffsetMs: m.syncOffsetMs ?? trims?.syncOffsetMs,
                 startedAtFrame: frame, transport: .playing,
                 endBehavior: behavior, endTransition: end.transition, endOffsetMs: end.offsetMs, timecode: timecode,
                 missing: found.missing))
@@ -377,6 +380,23 @@ extension Fold {
             state.channels[number] = channel
         }
         effects.append(.seek(channel: number, ms: max(0, ms)))
+        return true
+    }
+
+    /// Spec 3 §4 as corrected 2026-12-23 — "`skip` and `back` emit a `track` effect on an audio set, which the engine turns
+    /// into a move to a song (Spec 13 §9), and leave a `stopped` instance `paused`; they are `noop` on anything else." The
+    /// playhead is the engine's, so whether there is a song to go to is too (a `skip` on the last song of a set that
+    /// doesn't loop does nothing). A set that is missing has nothing to move.
+    mutating func track(_ number: Int, _ direction: TrackDirection) -> Bool {
+        guard var channel = state.channels[number], var media = channel.content.media, !media.missing,
+              MediaResolver.resolve(media.ref, library: context.library, machine: context.machine)?.entry.kind == .audioSet else { return false }
+        let stopped = media.transport == .stopped
+        if stopped {
+            media.transport = .paused
+            channel.content = .media(media)
+            state.channels[number] = channel
+        }
+        effects.append(.track(channel: number, direction: direction, fromStart: stopped))
         return true
     }
 

@@ -45,6 +45,13 @@ public enum OEngineCommandLine {
                 return try machWatch(rest)
             case "capture":
                 return try capture(rest)
+            case "convert":
+                // Spec 13 §6 — the engine's helper, with the two paths it was given and nothing else.
+                guard arguments.count == 3 else {
+                    fail("convert takes the file to convert and where the new one goes")
+                    return 2
+                }
+                return ConvertCommand.run(URL(fileURLWithPath: arguments[1]), to: URL(fileURLWithPath: arguments[2]))
             default:
                 fail("unknown command \(first)\n" + usage)
                 return 2
@@ -95,6 +102,9 @@ public enum OEngineCommandLine {
       devices
            print this Mac's screens (display:<uuid>), DeckLink output ports and audio output devices as JSON,
            as the devices query answers them (Spec 10 §3); the ids are what an output's device holds
+      convert <file> <new.mov>
+           make a video into one that plays right (Spec 13 §4): the engine starts it for an import, says pause, resume or end
+           on its input and reads its progress as lines of JSON; it ends when its input closes
       mach-proof serve <name> [--register]
            register <name> as a Mach service (bootstrap_check_in, or the deprecated bootstrap_register with
            --register) and answer each lookup with one surface until killed; opens no screen (Spec 10 §2)

@@ -29,7 +29,7 @@ enum BrowserFixture {
     /// kept versions, the snapshots, the live playlist's items, and the devices.
     static func context() throws -> BrowserContext {
         let catalog = try Recorded.catalog()
-        var context = BrowserContext(catalog: catalog, media: try Recorded.media(), devices: devices(catalog))
+        var context = BrowserContext(catalog: catalog, media: try Recorded.media() + sounds, devices: devices(catalog))
         for name in ["list-42", "list-7"] {
             let document = try Recorded.list(name)
             context.cues[document.list.number] = CueChoice.all(document.list)
@@ -41,6 +41,13 @@ enum BrowserFixture {
         return context
     }
 
+    /// Three songs and a set of two of them, which the fixture library has none of (Spec 13 §9).
+    static let sounds: [MediaItem] = (1...3).map { number in
+        MediaItem(entry: MediaEntry(id: "sha256:" + String(format: "%064x", 9000 + number), path: "imports/Song \(number).m4a", kind: .audio, size: 1, durationMs: 200_000,
+                                    hasAudio: true, codec: "aac"))
+    } + [MediaItem(entry: MediaEntry(id: "set:5c1e0000-0000-4000-8000-000000000009", path: "", kind: .audioSet, size: 0, hasAudio: true, defaults: MediaDefaults(loop: true),
+                                     folder: "imports", name: "Walk-in", tracks: [9001, 9002].map { "sha256:" + String(format: "%064x", $0) }, crossfadeMs: 4000))]
+
     /// The fixture's two roots, as the recording's engine held them: read once, as values every edit starts from.
     static func roots() throws -> (library: Library, machine: Machine) {
         if let loaded { return loaded }
@@ -50,8 +57,10 @@ enum BrowserFixture {
         machine.outputs = machine.outputs.filter { $0.kind == .display }
         machine.settings.libraryMode = .writable
         machine.settings.startupMacro = nil
-        loaded = (roots.library, machine)
-        return (roots.library, machine)
+        var library = roots.library
+        for item in sounds { library.mediaIndex.add(item.entry) }
+        loaded = (library, machine)
+        return (library, machine)
     }
 
     private static var loaded: (library: Library, machine: Machine)?

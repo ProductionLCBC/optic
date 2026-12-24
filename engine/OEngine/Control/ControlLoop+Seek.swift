@@ -24,9 +24,10 @@ extension ControlLoop {
     /// Opens the reader at `targetMs` (media time) beside the one playing; a seek already waiting is replaced, its
     /// reader released. False when no reader could be opened.
     @discardableResult
-    func beginSeek(channel: Int, targetMs: Double, holdsPoster: Bool, frame: Int64) -> Bool {
+    func beginSeek(channel: Int, targetMs: Double, holdsPoster: Bool, frame: Int64, cursor: AudioSetTimeline.Cursor? = nil) -> Bool {
         guard var rt = model.channels[channel], case .media(var m) = rt.live, let entry = m.entry,
-              let url = mediaURL(for: m.ref) else { return false }
+              // An audio set has no file of its own (Spec 13 §9): its sound finds its songs' files.
+              let url = m.set == nil ? mediaURL(for: m.ref) : URL(fileURLWithPath: "/") else { return false }
         let heldMs = m.pendingSeek?.heldMs ?? sourceTime(m, at: frame)
         let poster = holdsPoster || (m.pendingSeek?.holdsPoster ?? false)
         dropPendingSeek(of: &m, frame: frame)
@@ -40,7 +41,7 @@ extension ControlLoop {
                                     loop: m.endBehavior == .loop, handle: handle, startMs: targetMs)
         let source = sourceFactory.open(request)
         sources.install(source, at: handle)
-        m.pendingSeek = PendingSeek(source: source, handle: handle, targetMs: targetMs, holdsPoster: poster, heldMs: heldMs)
+        m.pendingSeek = PendingSeek(source: source, handle: handle, targetMs: targetMs, holdsPoster: poster, heldMs: heldMs, cursor: cursor)
         // The sound stops with the picture while the reader pre-rolls, and comes back from the position.
         if let attachment = m.audio { audio?.setPlaying(false, for: attachment) }
         rt.live = .media(m)
@@ -61,6 +62,8 @@ extension ControlLoop {
     /// reader as its own and starts as a cold write does, from the position.
     func completeSeek(_ m: inout MediaRuntime, channel: Int, frame: Int64) {
         guard let pending = m.pendingSeek, pending.source.isReady else { return }
+        // Spec 13 §9 — the place in a set the seek lands, or `skip` and `back` go to.
+        let place = m.set.map { setCursor(m, $0, at: frame) }
         if let old = m.source {
             old.release()
             pendingSourceRemovals.append((m.handle, frame))
@@ -70,6 +73,7 @@ extension ControlLoop {
         if m.ready {
             m.clock = MediaClock(anchorFrame: frame, anchorMs: pending.targetMs, playing: m.plays)
         }
+        if let place { anchor(&m, at: place, frame: frame) }
         if m.audio != nil || m.audioDecoder != nil || m.entry?.hasAudio == true {
             attachAudio(to: &m, channel: channel, atMs: pending.targetMs)
         }
@@ -107,7 +111,8 @@ extension ControlLoop {
     /// plays, unclamped: the audio clock when the clip has sound (Spec 4 §2), the tick's media clock otherwise, less
     /// the passes a loop played before it became Hold or Clear.
     func passTime(_ m: MediaRuntime, at frame: Int64) -> Double {
-        rawMediaTime(m, at: frame) - m.passOffsetMs
+        if let playing = m.set { return Self.milliseconds(setCursor(m, playing, at: frame)) }
+        return rawMediaTime(m, at: frame) - m.passOffsetMs
     }
 
     /// Spec 4 §2 — the instance's clock, or its sound's when it has one: unwrapped.

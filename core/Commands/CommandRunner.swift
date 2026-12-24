@@ -568,7 +568,7 @@ struct Runner {
             guard let rejection = runMove(media, group: group, source: source, fire: fire) else { return }
             outcome = .failure(rejection)
         } else if media.isEdit {
-            switch applyMediaEdit(media) {
+            switch applyMediaEdit(media, source: source) {
             case .success(let applied):
                 // Spec 8 §2 — "ordinary edits": the roots the group's later commands read, a line with its inverse.
                 let before = (library: context.library, machine: context.machine)
@@ -582,6 +582,11 @@ struct Runner {
             case .failure(let rejection):
                 outcome = .failure(rejection)
             }
+        } else if case .optimize(let id) = media, case .failure(let rejection) = MediaOptimizing.check(
+            id, library: context.library, machine: context.machine, isPresent: { !context.missing.contains($0) }) {
+            // Spec 13 §7 — "answered `ok` with a `job` once the item is a present video that was neither converted nor
+            // replaced already".
+            outcome = .failure(rejection)
         } else if let check = self.media {
             outcome = check(media, source)
         }
@@ -659,9 +664,17 @@ struct Runner {
 
     /// Spec 8 §6 — a media edit against the roots the group's earlier
     /// commands left. `media delete` and `undelete` move files, so the engine
-    /// applies them once its worker has; until then they are refused here.
-    func applyMediaEdit(_ media: MediaCommand) -> Result<MediaEdits.Outcome, Rejection> {
+    /// applies them once its worker has; until then they are refused here. Spec
+    /// 13 §9 — "Deleting one, `media delete set:…`, moves no file", so a set's
+    /// apply here, once the engine has said it isn't on air.
+    func applyMediaEdit(_ media: MediaCommand, source: CommandSource) -> Result<MediaEdits.Outcome, Rejection> {
         switch media {
+        case .delete(let id, _) where MediaID.isSet(id):
+            if case .success(true) = MediaEdits.check(media, library: context.library, machine: context.machine),
+               let check = self.media, case .failure(let rejection) = check(media, source) { return .failure(rejection) }
+            return MediaEdits.delete(id: id, files: [], at: editing.timestamp, library: context.library, machine: context.machine)
+        case .undelete(let id, _) where MediaID.isSet(id):
+            return MediaEdits.undelete(id: id, files: [], restored: [], library: context.library, machine: context.machine)
         case .replace(let old, let new, _):
             return MediaEdits.replace(old: old, new: new, library: context.library, machine: context.machine)
         case .unreplace(let old, let new, let record):

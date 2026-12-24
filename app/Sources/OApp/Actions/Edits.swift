@@ -312,6 +312,17 @@ public enum Edits {
         edit(.media(id), .set(path: "defaults." + field, value: value))
     }
 
+    /// Spec 13 §9 — a set's `name`, `tracks` or `crossfadeMs`, or one of its defaults: `edit media set:… name "Walk-in"`.
+    public static func media(_ id: String, path: String, value: JSONValue) -> Sending {
+        edit(.media(id), .set(path: path, value: value))
+    }
+
+    /// Spec 13 §9 — `edit media create {"name": "Walk-in", "tracks": […]}`: "the engine picks the UUID".
+    public static func newSet(name: String, songs: [String], crossfadeMs: Int, defaults: [String: JSONValue]) -> Sending {
+        edit(.media(nil), .create(body: .object(["name": .string(name), "tracks": .array(songs.map(JSONValue.string)), "crossfadeMs": .number(Double(crossfadeMs)),
+                                                 "defaults": .object(defaults)]), folder: nil, title: nil))
+    }
+
     /// "Then `media delete HASH` (Spec 8 §6)."
     public static func deleteMedia(_ id: String) -> Sending {
         Sending([.media(.delete(id: id, files: nil))])

@@ -87,6 +87,7 @@ final class AppController {
         // Spec 10 §4 — "every confirmation and file dialog is a sheet on the main window".
         model.confirm = { [weak self] confirmation, answer in self?.ask(confirmation, answer) }
         model.askBreaks = { [weak self] lines, answer in self?.askBreaks(lines: lines, answer) }
+        model.imports.askFolder = { [weak self] name, songs, answer in self?.askFolder(name: name, songs: songs, answer) }
         windowController.regions.chooseFiles = { [weak self] choice, answer in self?.chooseFiles(choice, answer) }
         windowController.regions.reveal = { url in NSWorkspace.shared.activateFileViewerSelecting([url]) }
         // Spec 10 §8, §9 — an output's menu releases its screen as ⌃⌥⌘⎋ does, and puts it back.
@@ -230,6 +231,25 @@ final class AppController {
             case .alertSecondButtonReturn: answer(.everyLine)
             case .alertThirdButtonReturn: answer(.twoLines)
             case NSApplication.ModalResponse(rawValue: NSApplication.ModalResponse.alertThirdButtonReturn.rawValue + 1): answer(.keep)
+            default: answer(nil)
+            }
+        }
+    }
+
+    /// Spec 13 §9 — "asks first: "Walk-in: 12 songs", with One Set, the default, and Separate Files (choice OP-8)", and
+    /// Cancel, which Escape presses. Nothing here is lost by a Return: either way the songs come in.
+    func askFolder(name: String, songs: Int, _ answer: @escaping @MainActor (FolderAnswer?) -> Void) {
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = Strings.counted(.folderTitle, songs, name)
+        alert.informativeText = Strings.text(.folderBody)
+        alert.addButton(withTitle: Strings.text(.folderOneSet))
+        alert.addButton(withTitle: Strings.text(.folderSeparateFiles))
+        alert.addButton(withTitle: Strings.text(.cancel)).keyEquivalent = "\u{1b}"
+        presentAlert(alert, sheetParent) { response in
+            switch response {
+            case .alertFirstButtonReturn: answer(.oneSet)
+            case .alertSecondButtonReturn: answer(.separateFiles)
             default: answer(nil)
             }
         }

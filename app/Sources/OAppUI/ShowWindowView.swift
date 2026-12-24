@@ -312,7 +312,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
 
     private var overlayModel: KeysOverlay {
         let given = layoutLabel
-        return KeysOverlay.make(table: keys.table, releaseKeyRegistered: releaseKeyRegistered) { code in
+        return KeysOverlay.make(table: keys.table, releaseKeyRegistered: releaseKeyRegistered, channels: model.store.catalog?.channels ?? []) { code in
             given.map { $0(code) } ?? KeyboardLayout.label(code: code)
         }
     }
@@ -320,7 +320,18 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
     var isShowingKeys: Bool { keysOverlay != nil }
 
     /// Whether a popover of the window's is open (Spec 10 §9, "When bindings fire", 6).
-    var hasPopover: Bool { (outputPopover?.isShown ?? false) || prompt != nil || picker != nil }
+    /// Edit Set… isn't one of them while the window has the keys: it stands beside it (`stayingPanel`).
+    var hasPopover: Bool { (outputPopover?.isShown ?? false) || (prompt != nil && !promptStays) || picker != nil }
+
+    /// The panel that stays open through a click elsewhere, while it is: Edit Set… or its chooser.
+    var stayingPanel: PromptView? { promptStays ? prompt : nil }
+    private var promptStays = false
+
+    /// Escape in the main window: the chooser gives way to its set, and the set is put away, with what was in it kept.
+    func closeStayingPanel() {
+        guard let stayingPanel else { return }
+        if stayingPanel === setEditor?.panel { closePrompt() } else { stayingPanel.onClose?() }
+    }
 
     // MARK: - Fields in place and small panels (Spec 10 §10)
 
@@ -350,12 +361,13 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         inlineEditor?.commitNow() ?? true
     }
 
-    /// Shows a small panel in a popover beside `anchor`.
     /// Spec 11 §4 as corrected 2026-12-24 — how tall a panel may be on the window's screen: what is under the menu bar and over
     /// the Dock, less the popover's arrow and a little air above and below. A test says its own, or none.
     var panelRoom: (NSWindow?) -> CGFloat? = { window in (window?.screen ?? NSScreen.main).map { $0.visibleFrame.height - 32 } }
 
-    func present(_ panel: PromptView, at anchor: NSView?, rect: NSRect? = nil) {
+    /// Shows a small panel in a popover beside `anchor`.
+    /// `stays` keeps it open through a click elsewhere in the window: Edit Set…, which songs are dragged to (Spec 13 §9).
+    func present(_ panel: PromptView, at anchor: NSView?, rect: NSRect? = nil, stays: Bool = false) {
         closePrompt()
         panel.room = panelRoom(window)
         panel.finish()
@@ -365,8 +377,102 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             self.promptPopover?.contentSize = size
         }
         prompt = panel
+        promptStays = stays
         promptAnchor = anchor
-        popUp(panel, at: anchor, rect: rect, focus: panel.firstField)
+        popUp(panel, at: anchor, rect: rect, focus: panel.firstField, stays: stays)
+    }
+
+    // MARK: - Audio sets (Spec 13 §9)
+
+    /// The open set's editor.
+    private(set) var setEditor: SetEditor?
+    /// Editors that made way for something else with changes that weren't saved, by their set, a new one's by "": each comes
+    /// back as it was the next time it is opened, so nothing that opens over it has to ask first (G-282).
+    private var keptEditors: [String: SetEditor] = [:]
+
+    /// Edit Set…, from a set's menu.
+    func editSet(_ id: String, at anchor: NSView?) {
+        guard let draft = model.draft(ofSet: id) else { return }
+        if let cannot = model.cannotSave(draft) { return model.say(.notSent(cannot), at: .pool) }
+        openSetEditor(draft, at: anchor)
+    }
+
+    /// New Set… from a song's menu, and File ▸ New Audio Set…, "which opens the editor on an empty one, and nothing is made
+    /// until it is saved".
+    func newSet(with songs: [String] = [], at anchor: NSView? = nil) {
+        let draft = SetDraft(songs: songs)
+        if let cannot = model.cannotSave(draft) { return model.say(.notSent(cannot), at: .pool) }
+        openSetEditor(draft, at: anchor)
+    }
+
+    private func openSetEditor(_ draft: SetDraft, at anchor: NSView?) {
+        closePrompt()
+        guard let kept = keptEditors.removeValue(forKey: draft.id ?? "") else { return presentSetEditor(SetEditor(draft, model: model), at: anchor) }
+        model.dismissNotice(at: .pool)
+        if draft.id == nil, !draft.songs.isEmpty { kept.add(draft.songs) }
+        presentSetEditor(kept, at: anchor)
+    }
+
+    /// Hangs the editor where it was asked for, or, once that has gone, from the pool.
+    private func presentSetEditor(_ editor: SetEditor, at anchor: NSView?) {
+        present(editor.panel, at: editorAnchor(anchor), stays: true)
+        setEditor = editor
+        editor.isDone = false
+        // Saved, or canceled: the panel's own ways to close.
+        editor.panel.onClose = { [weak self, weak editor] in
+            editor?.isDone = true
+            self?.closePrompt()
+        }
+        editor.onChoose = { [weak self, weak editor, weak anchor] in
+            guard let self, let editor else { return }
+            self.chooseSongs(for: editor, at: anchor)
+        }
+        editor.onRefused = { [weak self, weak anchor] editor, rejection in
+            guard let self else { return }
+            // Something else has been opened since: said beside the pool, as any refusal is, and kept for the next time.
+            guard self.prompt == nil else {
+                self.keptEditors[editor.draft.id ?? ""] = editor
+                return self.model.say(.rejected(rejection), at: .pool)
+            }
+            self.presentSetEditor(editor, at: anchor)
+            editor.panel.show(problem: EditWording.rejection(rejection))
+        }
+        editor.listen()
+        editor.show()
+    }
+
+    /// "the + row, which opens the media chooser on audio": the chooser takes the panel's place, and gives it back with the
+    /// songs picked, or as it was.
+    private func chooseSongs(for editor: SetEditor, at anchor: NSView?) {
+        let (chooser, _) = MediaChooser.songs(model: model, machineRoot: machineRoot) { editor.add($0) }
+        keepsSetEditor = true
+        present(chooser, at: editorAnchor(anchor), stays: true)
+        keepsSetEditor = false
+        setEditor = editor
+        chooser.onClose = { [weak self] in
+            guard let self else { return }
+            // Only out of sight all along: the songs dropped on it are still on their way to it.
+            self.keepsSetEditor = true
+            self.presentSetEditor(editor, at: anchor)
+            self.keepsSetEditor = false
+        }
+    }
+
+    private func editorAnchor(_ anchor: NSView?) -> NSView {
+        if let anchor, let window, anchor.window === window { return anchor }
+        return model.mode == .edit ? browser : pool.importMedia
+    }
+
+    /// While the editor's chooser opens or closes, the editor is only out of sight.
+    private var keepsSetEditor = false
+
+    private func dropSetEditor() {
+        guard !keepsSetEditor, let editor = setEditor else { return }
+        setEditor = nil
+        guard !editor.isDone, editor.hasChanges else { return editor.closed() }
+        // Songs still on their way in go on joining it.
+        keptEditors[editor.draft.id ?? ""] = editor
+        model.say(.setKept(name: editor.draft.id == nil ? nil : editor.draft.name), at: .pool)
     }
 
     /// The view the open panel hangs from, for the tests: a popover can't be seen offscreen.
@@ -390,14 +496,14 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
     /// from the window's own view: a cell or a tile is made again whenever
     /// the engine says something changed, and a panel hung from one would
     /// close under the operator's hands.
-    private func popUp(_ panel: NSView, at anchor: NSView?, rect: NSRect? = nil, focus: NSView?) {
+    private func popUp(_ panel: NSView, at anchor: NSView?, rect: NSRect? = nil, focus: NSView?, stays: Bool = false) {
         guard let anchor, anchor.window === window, window?.isVisible == true else { return }
         let controller = NSViewController()
         controller.view = panel
         let popover = NSPopover()
         popover.contentViewController = controller
         popover.contentSize = panel.frame.size
-        popover.behavior = .semitransient
+        popover.behavior = stays ? .applicationDefined : .semitransient
         popover.appearance = NSAppearance(named: .darkAqua)
         popover.delegate = self
         popover.show(relativeTo: convert(rect ?? anchor.bounds, from: anchor), of: self, preferredEdge: .maxX)
@@ -411,8 +517,10 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         let open = promptPopover
         promptPopover = nil
         prompt = nil
+        promptStays = false
         picker = nil
         defaultsPanel = nil
+        dropSetEditor()
         workspace.grid.promptClosed()
         open?.close()
     }
@@ -428,8 +536,10 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
     func promptPopoverClosed() {
         promptPopover = nil
         prompt = nil
+        promptStays = false
         picker = nil
         defaultsPanel = nil
+        dropSetEditor()
         workspace.grid.promptClosed()
     }
 
@@ -829,7 +939,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             } else {
                 if changes.contains(.gridZoom) { workspace.zoomChanged() }
                 // Show mode's changes that edit mode's regions show too: the pool's items, what is live, the outputs.
-                if changes.contains(.pool) { browser.refresh() }
+                if changes.contains(.pool) { browser.refresh() } else if changes.contains(.jobs) { browser.refreshJobs() }
                 if !changes.isDisjoint(with: [.right, .top, .grid]) { programPanel.refresh() }
             }
         }
@@ -845,7 +955,9 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             gridIsStale = false
             grid.refresh()
         }
-        if changes.contains(.pool) { pool.refresh() }
+        if changes.contains(.pool) { pool.refresh() } else if changes.contains(.jobs) { pool.refreshJobs() }
+        // Edit Set… shows what the pool has learned of its songs, and those on their way in (Spec 13 §9).
+        if !changes.isDisjoint(with: [.pool, .jobs]) { setEditor?.show() }
         if changes.contains(.right) {
             preview.refresh()
             nextRow.refresh()
@@ -1278,6 +1390,11 @@ final class MenuBar: NSObject, NSMenuDelegate {
                                reason: { [weak self] () -> String? in self?.model?.cannotImport.map { EditWording.reason($0) } }) { [weak self] in
             self?.view?.importMedia()
         }
+        // Spec 13 §9 — "File ▸ New Audio Set… opens the editor on an empty one, and nothing is made until it is saved."
+        let newSet = item(.menuNewAudioSet, enabled: { [weak self] in self?.model?.cannotEditMachine == nil },
+                          reason: { [weak self] () -> String? in self?.why(self?.model?.cannotEditMachine) }) { [weak self] in
+            self?.view?.newSet()
+        }
         // Spec 10 §12 — Take Snapshot works under the lock; the restore pickers don't.
         let takeSnapshot = item(.menuTakeSnapshot, enabled: { [weak self] in self?.model?.store.cannotSend == nil }) { [weak self] in
             self?.model?.takeSnapshot()
@@ -1286,7 +1403,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
                                    reason: { [weak self] () -> String? in self?.why(self?.model?.cannotEditMachine) }) { [weak self] in
             self?.view?.restoreSnapshot()
         }
-        add(.menuFile, to: [newPlaylist, newList, importMedia, .separator(), takeSnapshot, restoreSnapshot])
+        add(.menuFile, to: [newPlaylist, newList, importMedia, newSet, .separator(), takeSnapshot, restoreSnapshot])
         let edit: [NSMenuItem] = [
             history(undo: true), history(undo: false), .separator(),
             standard(.menuCut, #selector(NSText.cut(_:)), key: "x"), standard(.menuCopy, #selector(NSText.copy(_:)), key: "c"),

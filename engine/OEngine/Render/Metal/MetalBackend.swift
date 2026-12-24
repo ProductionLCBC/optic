@@ -65,15 +65,7 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
         self.queue = queue
         self.auxQueue = auxQueue
         self.log = log
-        // Spec 4 §14 — the shaders compiled by the MetalCompiler plugin into the module's bundle.
-        guard let url = Bundle.module.url(forResource: "default", withExtension: "metallib") else {
-            throw MetalBackendError.noShaderLibrary("default.metallib is not in the resource bundle")
-        }
-        do {
-            library = try device.makeLibrary(URL: url)
-        } catch {
-            throw MetalBackendError.noShaderLibrary("\(error)")
-        }
+        library = try Self.shaderLibrary(device: device)
         pipelines = PipelineCache(device: device, library: library)
         receipts = ReceiptRing()
         let maskDescriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: 1, height: 1, mipmapped: false)
@@ -96,6 +88,19 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
         try pipelines.ensurePicture()
         queue.label = "o.engine.render"
         auxQueue.label = "o.engine.aux"
+    }
+
+    /// Spec 4 §14 — the shaders compiled by the MetalCompiler plugin into the module's bundle. `oengine convert`, the same
+    /// program, reads its own passes from it (Spec 13 §6).
+    static func shaderLibrary(device: MTLDevice) throws -> MTLLibrary {
+        guard let url = Bundle.module.url(forResource: "default", withExtension: "metallib") else {
+            throw MetalBackendError.noShaderLibrary("default.metallib is not in the resource bundle")
+        }
+        do {
+            return try device.makeLibrary(URL: url)
+        } catch {
+            throw MetalBackendError.noShaderLibrary("\(error)")
+        }
     }
 
     // MARK: - Resources (Spec 4 §5)

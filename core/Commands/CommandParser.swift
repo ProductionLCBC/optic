@@ -326,6 +326,20 @@ struct CommandParser {
             default:
                 break
             }
+        case .optionalQuoted:
+            guard case .string(let s)? = peek() else { return }
+            advance()
+            object[arg.key] = .string(s)
+        case .optionalKeyword(let values):
+            guard let word = peekWordLower(), values.contains(word) else { return }
+            advance()
+            object[arg.key] = .string(word)
+        case .job:
+            guard let t = next() else { throw reject(.missingArgument, "\(arg.key) needs a job's id, j- and eight hex digits") }
+            guard case .word(let w) = t, let id = MediaJobID.normalized(w) else {
+                throw reject(.badArgument, "\(arg.key) must be a job's id, j- and eight hex digits, not \(t.described)")
+            }
+            object[arg.key] = .string(id)
         case .keyword(let values):
             let choices = values.joined(separator: ", ")
             guard let t = next() else { throw reject(.missingArgument, "expected one of \(choices)") }
@@ -609,11 +623,17 @@ struct CommandParser {
     }
 
     /// Spec 1 §4 — a media id is `sha256:` and 64 lowercase hex characters;
-    /// Spec 2 §2 — "Hashes may be abbreviated to their first 12 hex characters".
+    /// Spec 2 §2 — "Hashes may be abbreviated to their first 12 hex characters";
+    /// as corrected 2026-12-23, "or `set:` and an audio set's UUID, never
+    /// abbreviated".
     func mediaRef(_ word: String) throws -> String {
         let lower = word.lowercased()
+        if lower.hasPrefix(MediaID.setPrefix) {
+            guard MediaID.isValid(lower) else { throw reject(.badArgument, "\(word) is not an audio set's id (set:<uuid>, in full)") }
+            return lower
+        }
         guard lower.hasPrefix(MediaID.hashPrefix) else {
-            throw reject(.badArgument, "\(word) is not a media id (sha256:<hex>)")
+            throw reject(.badArgument, "\(word) is not a media id (sha256:<hex> or set:<uuid>)")
         }
         let hex = String(lower.dropFirst(MediaID.hashPrefix.count))
         guard !hex.isEmpty, hex.allSatisfy({ ($0 >= "0" && $0 <= "9") || ($0 >= "a" && $0 <= "f") }) else {

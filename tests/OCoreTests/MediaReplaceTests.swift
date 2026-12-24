@@ -85,7 +85,7 @@ final class MediaReplaceTests: XCTestCase {
         XCTAssertEqual(MediaResolver.resolve(F.mountains, library: library, machine: machine)?.id, Self.fresh)
         // "a re-import of the old file resolves to the new one".
         XCTAssertEqual(MediaImport.decide(id: F.mountains, libraryWritable: true, library: library.mediaIndex, machine: machine.mediaLocal,
-                                          presence: { _ in .ok }), .known(Self.fresh))
+                                          state: { _ in .unhashed }), .known(Self.fresh))
         // The logged command records what it did; its inverse is unreplace with the same record.
         guard case .replace(_, _, let record?) = outcome.logged else { return XCTFail("the logged replace records what it did") }
         XCTAssertEqual(record.refs.count, 4)

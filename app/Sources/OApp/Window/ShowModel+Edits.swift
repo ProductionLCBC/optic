@@ -31,6 +31,9 @@ public enum Notice: Equatable, Sendable {
     case notSent(CannotEdit)
     /// File ▸ Take Snapshot was done (Spec 10 §14).
     case snapshotTaken
+    /// Spec 13 §9 — Edit Set… made way for something else with changes that weren't saved: they are kept, for the next time
+    /// it is opened (G-282). The set's name, or nil for a new one.
+    case setKept(name: String?)
 
     /// How long it stands: three seconds for what an undo changed, as the
     /// spec says, and for a snapshot taken; five for a refusal, which is

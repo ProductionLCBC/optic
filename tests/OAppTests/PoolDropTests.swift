@@ -195,7 +195,7 @@ final class PoolDropTests: XCTestCase {
         let rig = try Rig()
         let media = try media()
         let kinds = rig.model.tileMenu(for: media.dawn.id).filter { $0 != .separator }.map(\.kind)
-        XCTAssertEqual(kinds, [.fireTo(channel: 1), .fireToMenu, .defaults, .replace, .reveal, .deleteMedia])
+        XCTAssertEqual(kinds, [.fireTo(channel: 1), .fireToMenu, .defaults, .optimize, .replace, .reveal, .deleteMedia])
         // "each an `edit media sha256:… defaults.FIELD` edit": the fields that changed, and no other.
         var defaults = media.dawn.entry.defaults
         XCTAssertNil(rig.model.setDefaults(defaults, of: media.dawn.id))

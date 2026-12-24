@@ -8,12 +8,12 @@ import OCore
 /// Spec 11 §4 — the objects an edit names, a row each under Library Edits and Machine Edits, "grouped by the root that
 /// holds them (Spec 1 §5)".
 public enum EditObject: String, CaseIterable, Sendable {
-    case lists, cues, folders, channels, presets, textStyles, grades, transitions, audioTransitions, macros, mediaDefaults, sectionColors
+    case lists, cues, folders, channels, presets, textStyles, grades, transitions, audioTransitions, macros, mediaDefaults, audioSets, sectionColors
     case settings, timecode, playlists, items, stacks, slots, outputs, audioOutputs, keys, inputs
 
     /// Library Edits' rows, in the spec's order; Macros lists the machine's macros too (G-192).
     public static let library: [EditObject] = [.lists, .cues, .folders, .channels, .presets, .textStyles, .grades, .transitions,
-                                               .audioTransitions, .macros, .mediaDefaults, .sectionColors]
+                                               .audioTransitions, .macros, .mediaDefaults, .audioSets, .sectionColors]
     /// Machine Edits' rows: the machine root's documents, its playlists among them (Spec 1 §5).
     public static let machine: [EditObject] = [.settings, .timecode, .playlists, .items, .stacks, .slots, .outputs, .audioOutputs, .keys, .inputs]
 
@@ -33,6 +33,7 @@ public enum EditObject: String, CaseIterable, Sendable {
         case .audioTransitions: return Strings.text(.editBrowserObjectAudioTransitions)
         case .macros: return Strings.text(.editBrowserObjectMacros)
         case .mediaDefaults: return Strings.text(.editBrowserObjectMediaDefaults)
+        case .audioSets: return Strings.text(.editBrowserObjectAudioSets)
         case .sectionColors: return Strings.text(.editBrowserObjectSectionColors)
         case .settings: return Strings.text(.editBrowserObjectSettings)
         case .timecode: return Strings.text(.editBrowserObjectTimecode)
@@ -60,7 +61,7 @@ public struct CommandLeaf: Equatable, Sendable {
         case macro(Int)
         case timerSet, timerStart, timerPause, timerReset
         case popupSet, popupClear
-        case mediaImport, mediaRebuild, mediaReplace, mediaDelete
+        case mediaImport, mediaOriginal, mediaCancel, mediaOptimize, mediaRebuild, mediaReplace, mediaDelete
         case clearAll, preflight, snapshot, undo, redo, restoreList, restoreSnapshot, crashEngine, crashApp, hangEngine
         case object(EditObject)
     }
@@ -185,7 +186,7 @@ public enum CommandCatalog {
                 catalog.transitions.isEmpty ? nil : leaf(.transition, .editPaletteTransition),
                 catalog.audioTransitions.isEmpty ? nil : leaf(.audioTransition, .editPaletteAudioTransition),
                 leaf(.gain, .editPaletteGain),
-                leaf(.freeze, .editBrowserFreeze, mark: .later("1.5")), leaf(.track, .editBrowserTrack, mark: .later("1.5")),
+                leaf(.track, .editBrowserTrack), leaf(.freeze, .editBrowserFreeze, mark: .later("1.5")),
                 leaf(.build, .editBrowserBuild, mark: .later("2")),
             ])
         }
@@ -207,12 +208,15 @@ public enum CommandCatalog {
             leaf(.timerReset, .editBrowserTimerReset),
         ] : [])
         add(.editPalettePopups, settings.popups > 0 ? [leaf(.popupSet, .editPalettePopupSet), leaf(.popupClear, .editBrowserPopupClear)] : [])
-        // G-205 — a cue's palette has no media replace or delete, which change the library as an edit does.
+        // G-205 — a cue's palette has no media replace or delete, which change the library as an edit does; nor Optimize,
+        // which ends in a replace (Spec 13 §7).
         let pool = context.poolItems.count
         add(.editBrowserMedia, [
-            leaf(.mediaImport, .editBrowserMediaImport), leaf(.mediaRebuild, .editBrowserMediaRebuild),
+            leaf(.mediaImport, .editBrowserMediaImport), leaf(.mediaOriginal, .editBrowserMediaOriginal), leaf(.mediaCancel, .editBrowserMediaCancel),
+            leaf(.mediaRebuild, .editBrowserMediaRebuild),
+            cue || CommandForms.videos(context).isEmpty ? nil : leaf(.mediaOptimize, .editBrowserMediaOptimize),
             cue || pool < 2 ? nil : leaf(.mediaReplace, .editBrowserMediaReplace),
-            cue || pool < 1 ? nil : leaf(.mediaDelete, .editBrowserMediaDelete),
+            cue || pool + context.sets.count < 1 ? nil : leaf(.mediaDelete, .editBrowserMediaDelete),
         ])
         // G-189 and G-205 — "and last, each with a quiet Test tag", none of them nor a restore in a cue's palette.
         add(.editPaletteSystem, [
@@ -315,6 +319,8 @@ public enum MacroCheck {
     public static func changesLibrary(_ command: Command) -> Bool {
         switch command {
         case .edit, .systemRestoreList, .systemRestoreSnapshot: return true
+        // Spec 13 §7 — an Optimize ends in a replace.
+        case .media(.optimize): return true
         case .media(let media): return media.isEdit
         default: return false
         }

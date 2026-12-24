@@ -28,6 +28,10 @@ final class MediaPickerView: Surface {
     private var kind = ViewSettings.PoolKind.all
     /// The chosen item's id; nil is the first tile's nothing, when there is one.
     var selected: String? { didSet { rebuild() } }
+    /// Several at once, for an audio set's songs (Spec 13 §9): a click picks a song or lets it go, in the order picked. Sets
+    /// aren't songs, so none is offered.
+    let picksSeveral: Bool
+    private(set) var picked: [String] = []
     /// A click selects: the item's id, or nil for the first tile.
     var onPick: ((String?) -> Void)?
     /// A double-click takes.
@@ -35,7 +39,9 @@ final class MediaPickerView: Surface {
 
     static let railWidth: CGFloat = 170
 
-    init(model: ShowModel, machineRoot: URL?, selected: String?, kinds: [ViewSettings.PoolKind] = [.video, .image, .audio], extra: String? = nil) {
+    init(model: ShowModel, machineRoot: URL?, selected: String?, kinds: [ViewSettings.PoolKind] = [.video, .image, .audio], extra: String? = nil,
+         picksSeveral: Bool = false) {
+        self.picksSeveral = picksSeveral
         self.model = model
         self.machineRoot = machineRoot
         self.selected = selected
@@ -105,7 +111,8 @@ final class MediaPickerView: Surface {
             switch tile.kind {
             case .video: fits.contains(.video)
             case .image: fits.contains(.image)
-            case .audio, .audioSet: fits.contains(.audio)
+            case .audio: fits.contains(.audio)
+            case .audioSet: fits.contains(.audio) && !picksSeveral
             default: false
             }
         }
@@ -119,7 +126,7 @@ final class MediaPickerView: Surface {
             views.append(view)
         }
         for tile in shown {
-            let view = PoolTileView(tile, isSelected: tile.id == selected, machineRoot: machineRoot)
+            let view = PoolTileView(tile, isSelected: picksSeveral ? picked.contains(tile.id) : tile.id == selected, machineRoot: machineRoot)
             view.onClick = { [weak self] clicks, _ in self?.click(tile.id, clicks) }
             views.append(view)
         }
@@ -131,7 +138,25 @@ final class MediaPickerView: Surface {
         needsLayout = true
     }
 
+    /// The song the last click took out, and its place: a double-click on one already picked leaves it where it was.
+    private var takenOut: (id: String, place: Int)?
+
     private func click(_ id: String?, _ clicks: Int) {
+        if picksSeveral, let id {
+            // A double-click takes its song, whatever its first click did to it.
+            if clicks >= 2 {
+                if !picked.contains(id) { picked.insert(id, at: takenOut.map { $0.id == id ? min($0.place, picked.count) : picked.count } ?? picked.count) }
+            } else if let place = picked.firstIndex(of: id) {
+                picked.remove(at: place)
+                takenOut = (id, place)
+            } else {
+                picked.append(id)
+            }
+            rebuild()
+            onPick?(id)
+            if clicks >= 2 { onChoose?(id) }
+            return
+        }
         if id != selected { selected = id }
         onPick?(id)
         if clicks >= 2 { onChoose?(id) }
@@ -188,6 +213,29 @@ enum MediaChooser {
             choose(id)
             panel?.onClose?()
         }
+        return (panel, picker)
+    }
+
+    /// Spec 13 §9 — the chooser on audio, for a set's + row: as many songs as are clicked, in that order, and Add, or a
+    /// double-click, takes them.
+    static func songs(model: ShowModel, machineRoot: URL?, add: @escaping @MainActor ([String]) -> Void) -> (PromptView, MediaPickerView) {
+        let panel = PromptView(heading: Strings.text(.setChooseHeading), width: 680)
+        let picker = MediaPickerView(model: model, machineRoot: machineRoot, selected: nil, kinds: [.audio], picksSeveral: true)
+        let count = { [weak panel, weak picker] in
+            let picked = picker?.picked.count ?? 0
+            panel?.save.title = picked == 0 ? Strings.text(.setChooseNone) : Strings.counted(.setChooseAdd, picked)
+            panel?.save.isEnabled = picked > 0
+            // The button's words changed: it and Cancel take their places again.
+            panel?.finish()
+        }
+        panel.addRow("", picker, height: 400)
+        panel.onSave = { [weak picker] in
+            add(picker?.picked ?? [])
+            return nil
+        }
+        picker.onPick = { _ in count() }
+        picker.onChoose = { [weak panel] _ in panel?.commit() }
+        count()
         return (panel, picker)
     }
 }
@@ -355,6 +403,56 @@ enum EditPopovers {
         return parts.joined(separator: " · ")
     }
 
+    /// Spec 13 §9 — "A cue takes a set as it takes a song ... The popover shows At the end and gain, and no trims": the item,
+    /// its end action with the set's own first, and a gain whose placeholder is the set's.
+    private static func fill(_ panel: PromptView, set item: MediaItem, media: MediaContent, draft: ContentDraft, model: ShowModel,
+                             choose: @escaping (() -> Void) -> Void) -> () -> Void {
+        var ending = InOutInspector(write: media, entry: item.entry, transitions: model.store.catalog?.transitions ?? [])
+        let pick = FlatButton(itemWords(item))
+        pick.leading = true
+        pick.drawsChevron = true
+        pick.setAccessibilityLabel(Strings.text(.editContentFormItem))
+        panel.addRow("", pick)
+        let choices: [InOutInspector.EndChoice?] = [nil, .loop, .hold, .clear]
+        let atEnd = panel.popup(Strings.text(.transportAtEnd), choices.map { choice in
+            choice.map(MediaInspectorView.words) ?? Strings.text(.inspectorAtEndItemsDefault, MediaInspectorView.words(ending.itemEnd))
+        }, selected: choices.firstIndex(of: ending.endChoice) ?? 0)
+        let gain = UnitFieldRow(unit: Strings.text(.defaultsUnitDb))
+        gain.field.stringValue = media.gain.map { FormNumber.text($0) } ?? ""
+        gain.field.placeholderString = FormNumber.text(item.entry.defaults.gain ?? 0)
+        gain.field.setAccessibilityLabel(Strings.text(.defaultsGain))
+        gain.onReturn = { [weak panel] in panel?.commit() }
+        gain.field.onEscape = { [weak panel] in panel?.onClose?() }
+        panel.addRow(Strings.text(.defaultsGain), gain)
+        panel.focus = atEnd
+        panel.holdsSpacingRule(labelWidth: MediaInspectorView.column(for: [Strings.text(.transportAtEnd), Strings.text(.defaultsGain)]) - 6)
+        /// The write as the panel holds it, and whether the gain typed is one: where it isn't, the write keeps the gain it had.
+        func made() -> (write: MediaContent, isGood: Bool) {
+            ending.choose(end: choices[max(0, min(choices.count - 1, atEnd.indexOfSelectedItem))])
+            var write = ending.media
+            // A set has no trims, whatever the write held for another item.
+            (write.inMs, write.outMs, write.syncOffsetMs) = (nil, nil, nil)
+            let typed = gain.field.stringValue.trimmingCharacters(in: .whitespaces)
+            guard !typed.isEmpty else {
+                write.gain = nil
+                return (write, true)
+            }
+            guard let level = FormNumber.value(typed), SetDraft.gainRange.contains(level) else { return (write, false) }
+            write.gain = level
+            return (write, true)
+        }
+        // What was chosen here stays while the popover shows something else: the chooser, or the text it could be instead.
+        let keep = { draft.media = made().write }
+        pick.onPress = { choose(keep) }
+        panel.onSave = { [weak model] in
+            let (write, isGood) = made()
+            guard isGood else { return .invalid(Strings.text(.setBadGain)) }
+            model?.editing.pick(write)
+            return nil
+        }
+        return keep
+    }
+
     /// What the popover opens on: the cell's write, or for a held or cleared
     /// cell "the kind the channel's `usualContent` names, with a switch to the other".
     static func draft(model: ShowModel) -> ContentDraft? {
@@ -408,6 +506,7 @@ enum EditPopovers {
         }
         let kinds = SegmentedView([Strings.text(.editContentFormText), Strings.text(.editContentFormMedia)])
         kinds.fills = true
+        kinds.setAccessibilityLabel(Strings.text(.editContentFormKind))
         kinds.selected = draft.kind == .text ? 0 : 1
         panel.addRow("", kinds, height: 28)
 
@@ -487,6 +586,28 @@ enum EditPopovers {
                 panel.finish()
                 return panel
             }
+            func choose(_ keep: () -> Void) {
+                keep()
+                let held = HeldPanel()
+                let (chooser, _) = MediaChooser.panel(model: model, machineRoot: machineRoot, selected: media.ref, kinds: [.video, .image, .audio]) { id in
+                    // "another item picked starting without the last one's trim".
+                    if let id, id != media.ref { draft.media = MediaContent(ref: id) }
+                    held.reopen(again)
+                }
+                held.panel = chooser
+                chooser.finish()
+                represent?(chooser)
+            }
+            if item.entry.kind == .audioSet {
+                let keep = fill(panel, set: item, media: media, draft: draft, model: model, choose: choose)
+                kinds.onSelect = { index in
+                    guard index == 0 else { return }
+                    keep()
+                    draft.kind = .text
+                    again()
+                }
+                break
+            }
             let scale = NSScreen.main?.backingScaleFactor ?? 2
             var start = InOutInspector(write: media, entry: item.entry, transitions: model.store.catalog?.transitions ?? [])
             if let held = draft.thumbnail, held.ref == media.ref { start.keep(thumbnail: held.ms) }
@@ -502,18 +623,7 @@ enum EditPopovers {
             pick.leading = true
             pick.drawsChevron = true
             pick.setAccessibilityLabel(Strings.text(.editContentFormItem))
-            pick.onPress = {
-                keep()
-                let held = HeldPanel()
-                let (chooser, _) = MediaChooser.panel(model: model, machineRoot: machineRoot, selected: media.ref, kinds: [.video, .image, .audio]) { id in
-                    // "another item picked starting without the last one's trim".
-                    if let id, id != media.ref { draft.media = MediaContent(ref: id) }
-                    held.reopen(again)
-                }
-                held.panel = chooser
-                chooser.finish()
-                represent?(chooser)
-            }
+            pick.onPress = { choose(keep) }
             panel.addRow("", pick)
             panel.addRow("", inspector, height: MediaInspectorView.height)
             panel.lastRowGives(atMost: MediaInspectorView.pictureGives) { [weak inspector] in inspector?.pictureHeight = MediaInspectorView.pictureHeight - $0 }

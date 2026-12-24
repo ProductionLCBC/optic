@@ -85,7 +85,7 @@ final class TimecodeSoundTests: XCTestCase {
         /// The decoders keep up, as they do on a Mac where a tick lasts a sixtieth of a second.
         private func settle() {
             let rt = engine.control.model.channels[1]
-            var decoders: [AudioFileDecoder] = rt?.soundTails.compactMap(\.media.audioDecoder) ?? []
+            var decoders: [any SoundDecoder] = rt?.soundTails.compactMap(\.media.audioDecoder) ?? []
             if let own = rt?.live.media?.audioDecoder { decoders.append(own) }
             if let next = rt?.current?.onItsWay?.decoder { decoders.append(next) }
             for decoder in decoders {

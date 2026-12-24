@@ -37,6 +37,8 @@ public struct BrowserContext: Equatable, Sendable {
     /// The pool's items a media write, replace or delete can name, in the pool's order: Spec 2 §3 names them by hash
     /// (`media sha256:…`, `media replace HASH HASH`, `media delete HASH`); a slide is v2's, its own content.
     var poolItems: [MediaItem] { media.filter { $0.presence == "ok" && $0.id.hasPrefix("sha256:") } }
+    /// Spec 13 §9 — the audio sets, which a write and a delete name too ("It goes wherever a media id goes").
+    var sets: [MediaItem] { media.filter { $0.presence != "deleted" && $0.entry.kind == .audioSet } }
 
     /// What the form at `state` needs asked and hasn't been answered yet: a list's cues once a list is picked (G-201), its
     /// kept versions for a restore, the snapshots (Spec 9 §6).

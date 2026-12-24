@@ -15,7 +15,8 @@ import Foundation
 /// key binding by device and key, a scheduler entry by its position in the
 /// keys document; and the path to the ref inside it, `commands.2.content.ref`
 /// (a held `edit.cueChannel` carries its content at the same place) or
-/// `command.content.ref`.
+/// `command.content.ref`. As corrected 2026-12-23 — "and in the audio sets that
+/// name it" (Spec 13 §9): `media` and the set's id, and `tracks.2`.
 public enum MediaRefSites {
     public struct Site: Equatable, Sendable {
         public var reference: MediaReference
@@ -46,7 +47,21 @@ public enum MediaRefSites {
             guard let id = ref(of: binding.command, inCue: false) else { continue }
             out.append(Site(reference: MediaReference(object: "keys", address: keyAddress(binding, at: i), path: "command.content.ref"), id: id))
         }
+        for set in (libraryWritable ? library.mediaIndex.entries : []) + machine.mediaLocal.entries where set.kind == .audioSet {
+            for (i, track) in (set.tracks ?? []).enumerated() {
+                out.append(Site(reference: MediaReference(object: "media", address: ["media": .string(set.id)], path: "tracks.\(i)"), id: track))
+            }
+        }
         return out
+    }
+
+    /// Spec 13 §9 — the place in a set's songs a reference names, or nil when it isn't one, or the set or the place is gone.
+    static func track(_ reference: MediaReference, library: Library, machine: Machine) -> (entry: MediaEntry, tier: MediaTier, at: Int)? {
+        guard reference.object == "media", let id = reference.address["media"]?.stringValue,
+              let (entry, tier) = MediaResolver.entry(for: id, library: library.mediaIndex, machine: machine.mediaLocal), entry.kind == .audioSet,
+              reference.path.hasPrefix("tracks."), let at = Int(reference.path.dropFirst("tracks.".count)),
+              entry.tracks?.indices.contains(at) == true else { return nil }
+        return (entry, tier, at)
     }
 
     static func cueAddress(_ list: List, _ cue: UUID) -> [String: JSONValue] {
@@ -100,6 +115,9 @@ public enum MediaRefSites {
 
     /// The id at a reference, if its holder and path still hold a write.
     public static func id(at reference: MediaReference, library: Library, machine: Machine) -> String? {
+        if reference.object == "media" {
+            return track(reference, library: library, machine: machine).flatMap { $0.entry.tracks?[$0.at] }
+        }
         var library = library
         var machine = machine
         var found: String?
@@ -112,7 +130,15 @@ public enum MediaRefSites {
 
     /// Sets the id at a reference; false when its holder or path is gone.
     public static func set(_ reference: MediaReference, to id: String, library: inout Library, machine: inout Machine) -> Bool {
-        visit(reference, library: &library, machine: &machine) { command, inCue in setting(command, to: id, inCue: inCue) }
+        if reference.object == "media" {
+            guard let (entry, tier, at) = track(reference, library: library, machine: machine) else { return false }
+            switch tier {
+            case .library: if let i = library.mediaIndex.position(of: entry.id) { library.mediaIndex.entries[i].tracks?[at] = id }
+            case .machine: if let i = machine.mediaLocal.position(of: entry.id) { machine.mediaLocal.entries[i].tracks?[at] = id }
+            }
+            return true
+        }
+        return visit(reference, library: &library, machine: &machine) { command, inCue in setting(command, to: id, inCue: inCue) }
     }
 
     /// Finds the command a reference names and lets `change` replace it.
@@ -171,6 +197,8 @@ public enum MediaRefSites {
             return LibraryChange(object: "cue", address: address, paths: ["commands"])
         case "macro":
             return LibraryChange(object: "macro", address: reference.address, paths: ["commands"])
+        case "media":
+            return LibraryChange(object: "media", address: reference.address, paths: ["tracks"])
         default:
             return LibraryChange(object: "keys", address: [:])
         }
@@ -223,6 +251,9 @@ public enum MediaEdits {
     /// - "On a `readOnlyMasters` machine, replacing library media is refused
     ///   with `readOnlyLibrary`, and replacing local-only media rewrites
     ///   machine documents only (§2)."
+    /// - As corrected 2026-12-23 (Spec 13 §9) — it rewrites the sets that name
+    ///   OLD, but a library set never comes to name an item only this machine
+    ///   has, and follows the mapping instead; and a set is neither OLD nor NEW.
     public static func replace(old: String, new: String, library: Library, machine: Machine) -> Result<Outcome, Rejection> {
         let writable = machine.settings.libraryMode == .writable
         guard let (oldEntry, oldTier) = MediaResolver.entry(for: old, library: library.mediaIndex, machine: machine.mediaLocal) else {
@@ -233,6 +264,7 @@ public enum MediaEdits {
         }
         guard old != new else { return reject(.badValue, "an item can't replace itself") }
         guard !newEntry.isDeleted else { return reject(.badValue, "\(new) is deleted, so it can't replace \(old)") }
+        guard oldEntry.kind != .audioSet, newEntry.kind != .audioSet else { return reject(.badValue, "an audio set has no file to replace") }
         if oldTier == .library, !writable {
             return reject(.readOnlyLibrary, "\(old) is library media, which a readOnlyMasters machine doesn't change")
         }
@@ -272,6 +304,7 @@ public enum MediaEdits {
         // Every write that names OLD now names NEW.
         var refs: [MediaReference] = []
         for site in MediaRefSites.sites(library: library, machine: machine, libraryWritable: writable) where site.id == old {
+            if newTier == .machine, MediaRefSites.track(site.reference, library: library, machine: machine)?.tier == .library { continue }
             if MediaRefSites.set(site.reference, to: new, library: &library, machine: &machine) {
                 refs.append(site.reference)
                 let change = MediaRefSites.change(for: site.reference, library: library)

@@ -69,6 +69,11 @@ extension CommandParser {
         case "media":
             guard let t = next() else { throw reject(.missingArgument, "media needs an id (sha256:...)") }
             guard case .word(let w) = t else { throw reject(.badArgument, "media needs an id (sha256:...), not \(t.described)") }
+            // Spec 13 §9 — `edit media create {"name": "Walk-in", "tracks": […]}`: a set the engine picks the id of.
+            if w.lowercased() == "create" {
+                index -= 1
+                return .media(nil)
+            }
             return .media(try mediaRef(w))
         default:
             guard let type = NumberedType(editWord: word), type != .list else {
@@ -482,7 +487,7 @@ extension CommandPrinter {
         case .machine: return ["machine"]
         case .library: return ["library"]
         case .clocks: return ["clocks"]
-        case .media(let id): return ["media", id]
+        case .media(let id): return ["media"] + (id.map { [$0] } ?? [])
         }
     }
 

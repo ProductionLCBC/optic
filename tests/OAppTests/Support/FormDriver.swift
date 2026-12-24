@@ -99,6 +99,7 @@ enum FormDriver {
         case "fieldText.0": return "Morning Worship"
         case "followAt": return "1:2:10:0"
         case "path": return state.leaf == .mediaImport ? "/Users/Shared/Welcome.mov" : nil
+        case "job": return "j-0a1b2c3d"
         default: break
         }
         guard optional else { return nil }
@@ -111,6 +112,7 @@ enum FormDriver {
         case "followOffset": return "0:12"
         case "runOn": return "0:20"
         case "contentGain": return "-6"
+        case "file": return "Welcome.mov"
         default: return nil
         }
     }

@@ -12,7 +12,7 @@ struct FollowReader: Sendable {
     var targetMs: Double
     var pictureMs: Double
     var sound: AudioAttachment?
-    var decoder: AudioFileDecoder?
+    var decoder: (any SoundDecoder)?
 }
 
 /// Spec 12 §5 — a write whose cue fired when timecode was already inside its file: "Until then the channel keeps what it
@@ -87,7 +87,7 @@ extension ControlLoop {
     }
 
     /// A sound that would be heard at once, or a file with none.
-    private func soundIsReady(_ sound: AudioAttachment?, _ decoder: AudioFileDecoder?) -> Bool {
+    private func soundIsReady(_ sound: AudioAttachment?, _ decoder: (any SoundDecoder)?) -> Bool {
         guard let sound, decoder?.isFailed != true else { return true }
         return audio?.isReady(sound) ?? true
     }
@@ -288,7 +288,7 @@ extension ControlLoop {
         m.onItsWay = nil
     }
 
-    private func silence(_ sound: AudioAttachment?, _ decoder: AudioFileDecoder?) {
+    private func silence(_ sound: AudioAttachment?, _ decoder: (any SoundDecoder)?) {
         forgetFrameLock(of: sound)
         if let sound { audio?.detach(sound) }
         decoder?.stop()

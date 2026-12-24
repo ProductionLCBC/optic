@@ -33,8 +33,9 @@ public enum EditAddress: Hashable, Sendable {
     case library
     /// Spec 5 §3 — "`clocks` for this Mac's timecode input, offset and first hour (Spec 12 §4)".
     case clocks
-    /// `media sha256:…`: "Media index entries are named by id".
-    case media(String)
+    /// `media sha256:…`, `media set:…`: "Media index entries are named by id"; none in `edit media create {…}` until the
+    /// engine picks a set's UUID (Spec 5 §4 as corrected 2026-12-23).
+    case media(String?)
 
     /// The `object` word of the object form.
     public var object: String {
@@ -294,7 +295,7 @@ extension EditCommand {
         case "machine": return .machine
         case "library": return .library
         case "clocks": return .clocks
-        case "media": return .media(try string(fields, "media"))
+        case "media": return .media(try stringIfPresent(fields, "media"))
         default:
             guard let type = NumberedType(editWord: object), type != .list else { throw corrupt("\(object) is not something an edit names") }
             return .numbered(type, try intIfPresent(fields, object))
@@ -368,6 +369,10 @@ extension EditCommand {
             action = .cueChannel(try EditCommand.cueChannel(f))
         default:
             throw EditCommand.corrupt("\(cmd) is not an edit")
+        }
+        // Spec 5 §4 as corrected 2026-12-23 — only making a set names no media item, since the engine picks its id.
+        if case .media(nil) = address {
+            guard case .create = action else { throw EditCommand.corrupt("media must be an item's id") }
         }
         self.init(address, action)
     }

@@ -16,7 +16,7 @@ final class MediaImportTests: XCTestCase {
     func decide(_ id: String, writable: Bool, library: MediaIndex, machine: MediaLocalIndex = MediaLocalIndex(),
                 missing: Set<String> = []) -> MediaImport.Decision {
         MediaImport.decide(id: id, libraryWritable: writable, library: library, machine: machine,
-                           presence: { missing.contains($0) ? .missing : .ok })
+                           state: W.files(library, machine, missing: missing))
     }
 
     // MARK: - Where an import goes (§3's table), from outside both folders
@@ -91,7 +91,7 @@ final class MediaImportTests: XCTestCase {
         let location = MediaLocation(.mediaRoot, "imports/Welcome.mov")!
         let copied = MediaImport.Copied(location: location, file: MediaFoundFile(id: n, size: 10, modified: "m"), metadata: W.video,
                                         tier: .library, bringsBack: nil)
-        let (outcome, changes) = MediaImport.apply(copied, library: &library, machine: &machine, libraryWritable: true, presence: { _ in .ok }, now: W.now)
+        let (outcome, changes) = MediaImport.apply(copied, library: &library, machine: &machine, libraryWritable: true, state: { _ in .unhashed }, now: W.now)
         XCTAssertEqual(outcome, .imported(n))
         XCTAssertEqual(changes, [.added(id: n, tier: .library, location: location)])
         let entry = try XCTUnwrap(library.entry(n))
@@ -100,12 +100,12 @@ final class MediaImportTests: XCTestCase {
         XCTAssertEqual(entry.folder, "imports")
         XCTAssertEqual(entry.size, 10)
         // Indexed meanwhile by another change: it resolves to that item, and nothing is added.
-        let again = MediaImport.apply(copied, library: &library, machine: &machine, libraryWritable: true, presence: { _ in .ok }, now: W.now)
+        let again = MediaImport.apply(copied, library: &library, machine: &machine, libraryWritable: true, state: { _ in .unhashed }, now: W.now)
         XCTAssertEqual(again.0, .known(n))
         XCTAssertEqual(again.1, [])
         // A library entry is never written on a readOnlyMasters machine.
         var empty = MediaIndex()
-        XCTAssertEqual(MediaImport.apply(copied, library: &empty, machine: &machine, libraryWritable: false, presence: { _ in .ok }, now: W.now).0,
+        XCTAssertEqual(MediaImport.apply(copied, library: &empty, machine: &machine, libraryWritable: false, state: { _ in .unhashed }, now: W.now).0,
                        .refused(.readOnlyLibrary, nil))
     }
 
@@ -115,7 +115,7 @@ final class MediaImportTests: XCTestCase {
         let location = MediaLocation(.mediaRoot, "imports/Welcome.mov")!
         let copied = MediaImport.Copied(location: location, file: MediaFoundFile(id: a, size: 10, modified: "m"), metadata: nil,
                                         tier: .library, bringsBack: a)
-        let (outcome, changes) = MediaImport.apply(copied, library: &library, machine: &machine, libraryWritable: true, presence: { _ in .missing }, now: W.now)
+        let (outcome, changes) = MediaImport.apply(copied, library: &library, machine: &machine, libraryWritable: true, state: { _ in .absent }, now: W.now)
         XCTAssertEqual(outcome, .imported(a))
         XCTAssertEqual(changes, [.broughtBack(id: a, tier: .library, location: location)])
         let back = try XCTUnwrap(library.entry(a))

@@ -513,7 +513,8 @@ struct Checks {
     /// - an entry whose path would leave its folder;
     /// - a missing entry, once per id; an entry a `replaced` map leads from is
     ///   left out, since what names it resolves elsewhere;
-    /// - "a deleted item only while something references it";
+    /// - "a deleted item only while something references it", an audio set's
+    ///   list of songs among what does (Spec 13 §9), and a song no index holds;
     /// - a media root or absolute override where media may not live ("the
     ///   reference report lists an override that points elsewhere").
     mutating func media() {
@@ -546,6 +547,16 @@ struct Checks {
             guard let state = environment.mediaState, !mapped.contains(entry.id), let location else { continue }
             if MediaResolver.presence(of: entry, at: location, state: state(location)) == .missing {
                 warn(.missingMedia, entry.id, "\(location.path) doesn't hold this item's file")
+            }
+        }
+        for (set, _) in entries where set.kind == .audioSet && !set.isDeleted {
+            let subject = "audio set \"\(set.name ?? set.id)\""
+            for track in set.tracks ?? [] {
+                if MediaResolver.resolve(track, library: library, machine: machine) == nil {
+                    warn(.unknownMedia, subject, "\(track) is in neither media index")
+                } else if referencedMedia[track] == nil {
+                    referencedMedia[track] = subject
+                }
             }
         }
         for (ref, subject) in referencedMedia.sorted(by: { $0.key < $1.key }) {

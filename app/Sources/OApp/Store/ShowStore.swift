@@ -458,6 +458,9 @@ public final class ShowStore {
         media = read.items
         hasMedia = true
         changed([.media])
+        // Spec 13 §8 — the jobs under way, each as its last event said: the answer "reflects every event sent before it",
+        // so one the app follows already is told nothing new.
+        for job in MediaItem.jobs(answer: answer) { happened(.media(job)) }
     }
 
     /// Spec 10 §3, `thumbnails` — a list's cue thumbnails as they stand; a

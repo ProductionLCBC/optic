@@ -212,6 +212,12 @@ public struct MediaItem: Equatable, Sendable {
     public var uses: Int
     /// The pool tile's file, relative to the machine root; nil until one is written, and for audio.
     public var tile: String?
+    /// Spec 13 §8 — "`needs`: the reasons in §2 this Mac finds for it, but for `heavy` and `codec`, which is what the pool
+    /// marks"; empty until the walk has read the file.
+    public var needs: [OptimizeReason] = []
+    /// Spec 13 §8 — where a video's sound and picture end, once the walk has read them.
+    public var soundEndMs: Int?
+    public var pictureEndMs: Int?
 
     public init(entry: MediaEntry, index: String = "library", presence: String = "ok", replacedBy: String? = nil, uses: Int = 0, tile: String? = nil) {
         self.entry = entry
@@ -226,6 +232,9 @@ public struct MediaItem: Equatable, Sendable {
         guard let members = value.objectValue, let entry = try? JSONCoding.decode(MediaEntry.self, from: value) else { return nil }
         self.init(entry: entry, index: members.text("index") ?? "library", presence: members.text("presence") ?? "ok",
                   replacedBy: members.text("replacedBy"), uses: members.integer("uses") ?? 0, tile: members.text("tile"))
+        needs = (members.items("needs") ?? []).compactMap { $0.stringValue.flatMap(OptimizeReason.init(rawValue:)) }
+        soundEndMs = members.integer("soundEndMs")
+        pictureEndMs = members.integer("pictureEndMs")
     }
 
     public var id: String { entry.id }
@@ -245,18 +254,26 @@ public struct MediaItem: Equatable, Sendable {
         }
         return (items, issues)
     }
+
+    /// Spec 13 §8 — "Its answer gains `jobs`, the events of the jobs under way, so an app that connects in the middle
+    /// shows them."
+    public static func jobs(answer: [String: JSONValue]) -> [MediaEvent] {
+        (answer.items("jobs") ?? []).compactMap { $0.objectValue.flatMap(MediaEvent.init(event:)) }
+    }
 }
 
 /// Spec 8 §7, the `mediaUse` query — "`{"cues": 12, "macros": 1, "presets":
 /// 0, "keys": 2}`, counted over the library and machine documents on this
-/// machine".
+/// machine"; and "`mediaUse` gains `sets`", the audio sets that name a song (Spec 13 §9).
 public struct MediaUseCount: Equatable, Sendable {
     public var cues: Int
     public var macros: Int
     public var presets: Int
     public var keys: Int
+    public var sets: Int
 
-    public init(cues: Int = 0, macros: Int = 0, presets: Int = 0, keys: Int = 0) {
+    public init(cues: Int = 0, macros: Int = 0, presets: Int = 0, keys: Int = 0, sets: Int = 0) {
+        self.sets = sets
         self.cues = cues
         self.macros = macros
         self.presets = presets
@@ -265,10 +282,10 @@ public struct MediaUseCount: Equatable, Sendable {
 
     public init(answer: [String: JSONValue]) {
         self.init(cues: answer.integer("cues") ?? 0, macros: answer.integer("macros") ?? 0, presets: answer.integer("presets") ?? 0,
-                  keys: answer.integer("keys") ?? 0)
+                  keys: answer.integer("keys") ?? 0, sets: answer.integer("sets") ?? 0)
     }
 
-    public var total: Int { cues + macros + presets + keys }
+    public var total: Int { cues + macros + presets + keys + sets }
 }
 
 /// Spec 10 §3, the `listUse` query — "the playlists that link it, archived ones marked".

@@ -39,6 +39,8 @@ public enum FieldValue: Equatable, Sendable {
     case hue
     /// Spec 12 §4 — where a song starts in timecode, typed as a write's `timecode at` takes it.
     case timecode
+    /// Spec 13 §9 — an audio set's songs, a picker each, in the order they play.
+    case songs
 }
 
 /// G-197 — what a `*` or a `#` in a field's path is picked from: "a position picked from what is there ... for an
@@ -151,6 +153,17 @@ public enum EditFieldList {
                     entry("gain", .number(min: -60, max: 60, unit: .editBrowserDecibels)), entry("grade", .reference(.grade)),
                     entry("thumbnailMs", .time), entry("defaultChannel", .reference(.channel)), entry("timecode", .json),
                     entry("syncOffsetMs", .whole(min: -1000, max: 1000, unit: .editBrowserMs), later: "1.5")]
+        case .audioSets:
+            // Spec 5 §3 as corrected 2026-12-23 — "an audio set's `name`, `tracks` and `crossfadeMs`", and Spec 13 §9's
+            // defaults: "the set's gain, end action and drop channel".
+            func entry(_ name: String, _ value: FieldValue) -> FieldTemplate {
+                var field = plain("defaults." + name, value, unsettable: true)
+                field.title = words(name)
+                field.words = field.title
+                return field
+            }
+            return [plain("name", .text), plain("tracks", .songs), plain("crossfadeMs", .time), entry("end", .json), entry("loop", .flag),
+                    entry("gain", .number(min: -60, max: 60, unit: .editBrowserDecibels)), entry("defaultChannel", .reference(.channel))]
         case .keys:
             // Spec 10 §11 — a keyboard binding's command, and its key; its device names it (`readOnlyField`).
             return [plain("command", .command), plain("key", .text)]
