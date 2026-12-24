@@ -48,7 +48,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 30 | Timecode in, and files that follow it: LTC through a reader app of its own, following per file, song starts, the readout and Settings, then MTC | `specs/12-timecode.md` | in progress | Started on 2026-12-23 on `area/timecode`, its plan approved, beside Area 33. Four stages, stopping for his review after the second and the third. Stage 2, files that follow in the core and the engine, is reviewed (9cd6c5d); stage 3's mockups wait for his look; reading LTC waits for the orange dot, which needs his restart. |
 | 31 | The timecode timeline (edit mode): cues that fire at a time, times typed, grabbed or recorded, the internal clock | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
 | 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
-| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | in progress | Started on 2026-12-23 on `area/optimize`, its plan approved, beside Area 30. Four stages, each stopping for his review. Stage 1, the rules in `core/`, is reviewed (ba02edb), and so is stage 2, the engine converting (70bcae5); stage 3, the engine's audio sets, waits for his review (c5b4803). Still to be tried: a real iPhone clip, which he doesn't have for now. |
+| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | in progress | Started on 2026-12-23 on `area/optimize`, its plan approved, beside Area 30. Four stages, each stopping for his review. Stage 1, the rules in `core/`, is reviewed (ba02edb), and so are stage 2, the engine converting (70bcae5), and stage 3, the engine's audio sets (c5b4803); stage 4, the app, is being built. Still to be tried: a real iPhone clip, which he doesn't have for now. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, matching loudness, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02; Optimize on import became Area 33, and matching loudness a row, on 2026-12-23. |
 | v2 | Slide designer, Art-Net timecode and the playlist timeline, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
@@ -57,8 +57,8 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 **Area 33, optimize on import and audio sets, is live** on `area/optimize`, in the worktree
 `.claude/worktrees/area-optimize`, its plan approved on 2026-12-23. It has four stages, each
 stopping for Adam's review: the rules in `core/`, the engine converting, the engine's audio
-sets, and the app. **Stages 1 and 2 are reviewed (ba02edb, 70bcae5), and it stopped
-after stage 3 on 2026-12-24 (c5b4803), for his review**; none of it is on `main`. His answers to the plan corrected Spec 13 §5, §7, §8, §9 and §12, Spec 10
+sets, and the app. **The first three are reviewed (ba02edb, 70bcae5, c5b4803) and
+stage 4, the app, is being built**; none of it is on `main`. His answers to the plan corrected Spec 13 §5, §7, §8, §9 and §12, Spec 10
 §3 and §7 and Spec 8 §3 on the branch before any code (05bf1b9). Built since, as rules with
 no engine behind them yet: why a video is converted, from what its file says; what an import
 does with an original it has seen before; the one step Optimize ends in; the four new
@@ -100,6 +100,7 @@ silent for good when its last song couldn't be read, and one left at its end use
 every second. They and the smaller ones are fixed, those two and most of the others with a test
 that failed first, and a thousand random runs of presses, loop changes and failing files find nothing more. No set has
 been heard on a real device yet; that is for his try in stage 4, with a folder of walk-in songs.
+He took its readings as built on 2026-12-24 (G-271 to G-278).
 `scripts/ci-local.sh` and the branch's hosted Linux job are green.
 
 **Area 30, timecode in and files that follow it, runs beside it** on Adam's word of the same
@@ -474,9 +475,9 @@ None. Area 30's mockups (2026-12-23) wait for his OK, with five places where dra
 departed from Spec 12 §7, listed at the page's end; its restart into Recovery, for the orange
 dot, is still his to choose a time for.
 
-Area 33's stop after stage 3 (2026-12-24) asks him one thing: its eight readings (G-271 to G-278,
-recommended as built). Its readings at its first two stops (G-247 to G-270) were answered the same day, as built,
-and the run beside the heavier show he gave his word for is done, with no late frame. Still
+Area 33's readings at its first three stops (G-247 to G-278) were each answered the same day, as
+built. His "Approved." of 2026-12-24 was for stage 3; the area's brief comes after stage 4, and
+nothing merges before he approves that. The run beside the heavier show he gave his word for is done, with no late frame. Still
 owed when he has one: a real iPhone clip, portrait and HDR, converted and looked at, read where
 it is and never copied into the repository. The media fixes' brief (the final message of their session, 2026-12-23) was answered
 "Approved.": approved as built, with the recommended answer to each of the six readings,
@@ -875,7 +876,7 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
-Area 33's stage 3 (2026-12-24, `area/optimize`) made eight, which wait for Adam's word: the first
+Area 33's stage 3 (2026-12-24, `area/optimize`) made eight, answered as built the same day: the first
 rows below, numbered G-271 to G-278 here only. Its stage 2 made eleven, answered as built on
 2026-12-23: the rows after them, numbered G-260 to G-270 here only. Its stage 1 made thirteen, answered as built the
 same day: the rows after them, numbered G-247 to G-259 here only.
@@ -946,14 +947,14 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
-| Spec 13 §9, At the end (G-271) | The last song of a set that doesn't loop can't be read | The song before it goes out as it always does, and the set has ended: Hold holds and Clear clears from there (Area 33, stage 3, 2026-12-24) | Silence for as long as that song would have lasted |
-| Spec 13 §9, How it plays (G-272) | How often a song that can't be read is tried, and what is said | Once each time round, given up in time for the song after it to be open, its name in the errors badge once for each write; when none of them can be read, each is tried once and the set goes on in silence with the badge (Area 33, stage 3, 2026-12-24) | Never again until the next write; or the channel cleared |
-| Spec 13 §9, `back` (G-273) | `back` onto a song that can't be read | It goes on to the one before that (Area 33, stage 3, 2026-12-24) | It is skipped forward, back to the song that was playing, so `back` never gets past it |
-| Spec 13 §9, `skip` and `back` (G-274) | The song moved to is slow to open | The strip and the topic show it at once, and what plays goes on until it can be heard (Area 33, stage 3, 2026-12-24) | Silence, or the old song shown, until it opens |
-| Spec 13 §9, `skip` (G-275) | Next pressed in the first half of a crossfade, with the next song already coming in | That song starts again from its beginning over a second, as the table of moves has it (Area 33, stage 3, 2026-12-24) | It goes on coming in from where it was |
-| Spec 13 §9, `skip` and `back` (G-276) | `stop` and then `skip` | It goes on from the beginning, where a stopped set stands: the second song, paused (Area 33, stage 3, 2026-12-24) | From the song that was playing when it was stopped |
-| Spec 13 §9, From a folder (G-277) | The same folder imported as a set again | It finds the set it made (`known`) while that has the same name and the same songs (Area 33, stage 3, 2026-12-24) | A second set of the same name |
-| Spec 13 §9, From a folder (G-278) | What the set waits for, and a folder with no songs | For its songs; not for a video that is being converted, and ten seconds at most for a file in the library that doesn't open. A folder with no songs makes no set and its row is refused with `unsupported` (Area 33, stage 3, 2026-12-24) | For every file in the folder |
+| Spec 13 §9, At the end (G-271) | The last song of a set that doesn't loop can't be read | The song before it goes out as it always does, and the set has ended: Hold holds and Clear clears from there (Area 33, stage 3, as built, 2026-12-24) | Silence for as long as that song would have lasted |
+| Spec 13 §9, How it plays (G-272) | How often a song that can't be read is tried, and what is said | Once each time round, given up in time for the song after it to be open, its name in the errors badge once for each write; when none of them can be read, each is tried once and the set goes on in silence with the badge (Area 33, stage 3, as built, 2026-12-24) | Never again until the next write; or the channel cleared |
+| Spec 13 §9, `back` (G-273) | `back` onto a song that can't be read | It goes on to the one before that (Area 33, stage 3, as built, 2026-12-24) | It is skipped forward, back to the song that was playing, so `back` never gets past it |
+| Spec 13 §9, `skip` and `back` (G-274) | The song moved to is slow to open | The strip and the topic show it at once, and what plays goes on until it can be heard (Area 33, stage 3, as built, 2026-12-24) | Silence, or the old song shown, until it opens |
+| Spec 13 §9, `skip` (G-275) | Next pressed in the first half of a crossfade, with the next song already coming in | That song starts again from its beginning over a second, as the table of moves has it (Area 33, stage 3, as built, 2026-12-24) | It goes on coming in from where it was |
+| Spec 13 §9, `skip` and `back` (G-276) | `stop` and then `skip` | It goes on from the beginning, where a stopped set stands: the second song, paused (Area 33, stage 3, as built, 2026-12-24) | From the song that was playing when it was stopped |
+| Spec 13 §9, From a folder (G-277) | The same folder imported as a set again | It finds the set it made (`known`) while that has the same name and the same songs (Area 33, stage 3, as built, 2026-12-24) | A second set of the same name |
+| Spec 13 §9, From a folder (G-278) | What the set waits for, and a folder with no songs | For its songs; not for a video that is being converted, and ten seconds at most for a file in the library that doesn't open. A folder with no songs makes no set and its row is refused with `unsupported` (Area 33, stage 3, as built, 2026-12-24) | For every file in the folder |
 | Spec 13 §4, Color (G-260) | The color matrix of a converted file no larger than 720 by 576 | BT.601's, and tagged so, since the engine reads a picture that small with it whatever its tags say (Spec 4 §7) (Area 33, stage 2, as built, 2026-12-23) | BT.709's as §4 has it, with the engine changed to read each file's own tag |
 | Spec 13 §4, Picture (G-261) | How a whole frame is made from two fields | Lines the two fields agree on are kept as they are; only where something moved between them are they blended, so still parts keep every line (Area 33, stage 2, as built, 2026-12-23) | Every line blended, which halves the sharpness of the whole picture |
 | Spec 13 §5, step 4 (G-262) | A file whose sound macOS can't decode | The conversion fails: the original comes in as it is where the engine plays it, and is refused where it doesn't (Area 33, stage 2, as built, 2026-12-23) | It is converted without its sound, with a note |
