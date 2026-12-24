@@ -70,7 +70,11 @@ Not tried: a real console's signal, MTC, asking before the input is opened, soun
 
 ### MTC
 
-The engine reads MTC itself, through CoreMIDI: the MIDI source the settings name, by its unique id. macOS isn't known to ask before an app reads MIDI; Area 30's last stage confirms it. A position takes eight quarter-frame messages, two frames of time, to arrive, and its label is the one that was current at the first of them; the reading says so. After that, each quarter-frame keeps it running. A full-frame message says where timecode will start; the readout shows it, and nothing moves until it runs. MTC carries four rates, 24, 25, 29.97 drop-frame and 30; the length of its frames tells 23.976 from 24 and 29.97 from 30, as in LTC. The rules above for running, jumps, dropouts and stopping are the same.
+The engine reads MTC itself, through CoreMIDI: the MIDI source the settings name, by its unique id. macOS isn't known to ask before an app reads MIDI; Area 30's last stage confirms it. A position takes eight quarter-frame messages, two frames of time, to arrive, and its label is the one that was current at the first of them; the reading says so. A position missing one of its eight, or with them out of order, as when a source winds back, says nothing. MIDI's messages come some milliseconds early or late, so a reading's moment is worked out from all eight, not from the first alone.
+
+Each position is a reading two frames on from the last, so what LTC knows in two frames MTC knows in two positions, four frames; the rules above for running, jumps, dropouts and stopping are the same. A full-frame message says where timecode will start; the readout shows it, stopped, and nothing moves until it runs.
+
+MTC's messages name four rates, 24, 25, 29.97 drop-frame and 30. A source at 23.976 names 24, and one at 29.97 without drop-frame names 30, so the length of its frames has to tell them apart, as in LTC. The two differ by a thousandth, and by less than MIDI's messages stray, so it takes as long as they stray: well under a second from a source that times its messages exactly, some seconds from others. Until then the rate is the one timecode last ran at, if its messages name that one too, or else the one they name (corrected 2026-12-24, building Area 30's last stage).
 
 ## 4. What is stored
 
