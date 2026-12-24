@@ -63,6 +63,12 @@ public enum EditWording {
         case .fireTo(let channel): return Strings.text(.menuFireTo, channel, entry.name)
         case .fireToMenu: return Strings.text(.menuFireToAsk)
         case .defaults: return Strings.text(.menuDefaults)
+        case .optimize: return Strings.text(.menuOptimize)
+        case .alreadyOptimized: return Strings.text(.menuAlreadyOptimized)
+        case .addToSetMenu: return Strings.text(.menuAddToSet)
+        case .addToSet: return entry.name
+        case .newSet: return Strings.text(.menuNewSet)
+        case .editSet: return Strings.text(.menuEditSet)
         case .replace: return Strings.text(.menuReplace)
         case .reveal: return Strings.text(.menuReveal)
         }
@@ -86,6 +92,8 @@ public enum EditWording {
         case .noSection: return Strings.text(.cannotNoSection)
         case .startsSection: return Strings.text(.cannotStartsSection)
         case .nothingToJoin: return Strings.text(.cannotNothingToJoin)
+        case .replaced: return Strings.text(.cannotReplaced)
+        case .onlyOnThisMac: return Strings.text(.cannotOnlyOnThisMac)
         }
     }
 

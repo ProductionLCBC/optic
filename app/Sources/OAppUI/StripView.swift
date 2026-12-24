@@ -141,6 +141,8 @@ final class StripCellView: Surface {
                 switch button {
                 case .play: made = FlatButton(Strings.text(.transportPlay)) { [weak model] in model?.send(Actions.transport(.play, channels: [number])) }
                 case .pause: made = FlatButton(Strings.text(.transportPause)) { [weak model] in model?.send(Actions.transport(.pause, channels: [number])) }
+                // Spec 13 §9 — "Next Song, after Play or Pause".
+                case .nextSong: made = FlatButton(Strings.text(.transportNextSong)) { [weak model] in model?.send(Actions.song(.skip, channel: number)) }
                 case .stop: made = FlatButton(Strings.text(.transportStop)) { [weak model] in model?.send(Actions.transport(.stop, channels: [number])) }
                 case .clear: made = FlatButton(Strings.text(.transportClear)) { [weak model] in model?.send(Actions.clear(channel: number)) }
                 }
@@ -149,6 +151,7 @@ final class StripCellView: Surface {
                 switch button {
                 case .play: made.symbol = "play.fill"
                 case .pause: made.symbol = "pause.fill"
+                case .nextSong: made.symbol = "forward.end.fill"
                 case .stop: made.symbol = "stop.fill"
                 case .clear: break
                 }
@@ -211,7 +214,11 @@ final class StripCellView: Surface {
     /// The channel in words: its number and label, the kind of what it holds, that in quotation marks, its lock and the stacks that show it.
     var spoken: String {
         var parts = [Strings.text(.stripChannel, cell.number, cell.label), ShowWording.kind(cell.kind)]
-        if !cell.contentLabel.isEmpty { parts.append(Strings.text(.stripSpokenContent, cell.contentLabel)) }
+        if let song = cell.song {
+            parts.append(Strings.text(.stripSpokenSong, song.label, song.place, song.of, cell.contentLabel))
+        } else if !cell.contentLabel.isEmpty {
+            parts.append(Strings.text(.stripSpokenContent, cell.contentLabel))
+        }
         if cell.isLocked { parts.append(Strings.text(.stripSpokenLocked)) }
         let stacks = cell.dots.filter { $0.state == .showing }.map(\.stack)
         if stacks.count == 1 {
@@ -277,7 +284,7 @@ final class StripCellView: Surface {
         if model.now < showsOriginUntil, let origin = cell.origin {
             detail.stringValue = ShowWording.origin(origin)
         } else {
-            detail.stringValue = cell.contentLabel
+            detail.stringValue = ShowWording.content(cell)
         }
     }
 
@@ -406,6 +413,12 @@ final class StripCellView: Surface {
             let line = NSMenuItem(title: ShowWording.origin(origin), action: nil, keyEquivalent: "")
             line.isEnabled = false
             menu.addItem(line)
+            menu.addItem(.separator())
+        }
+        // Spec 13 §9 — "its menu, Next Song and Previous Song".
+        if cell.song != nil {
+            add(Strings.text(.transportNextSong)) { Actions.song(.skip, channel: number) }
+            add(Strings.text(.transportPreviousSong)) { Actions.song(.back, channel: number) }
             menu.addItem(.separator())
         }
         let locked = cell.isLocked
@@ -1146,6 +1159,11 @@ final class PoolView: Surface {
             case .fireTo(let channel): self.model.goLive(media: id, on: channel)
             case .defaults: self.host?.showDefaults(of: id, at: anchor ?? self)
             case .replace: self.host?.replace(media: id)
+            // Spec 13 §8 and §9 — a video's Optimize, a song's Add to Set ▸, a set's Edit Set….
+            case .optimize: self.model.optimize(media: id)
+            case .addToSet(let set): self.model.add(song: id, toSet: set)
+            case .newSet: self.host?.newSet(with: [id], at: anchor ?? self)
+            case .editSet: self.host?.editSet(id, at: anchor ?? self)
             case .reveal: self.host?.reveal(media: id)
             case .deleteMedia: self.model.deleteMedia(id)
             default: break

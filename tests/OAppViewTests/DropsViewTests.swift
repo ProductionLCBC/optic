@@ -466,7 +466,7 @@ final class DropsViewTests: XCTestCase {
         let id = tile.tile.id
         let menu = try XCTUnwrap(tile.menuNow)
         XCTAssertEqual(menu.items.filter { !$0.isSeparatorItem }.map(\.title),
-                       ["Fire to Channel 1 Background", "Fire to…", "Defaults…", "Replace with…", "Reveal in Finder", "Delete…"])
+                       ["Fire to Channel 1 Background", "Fire to…", "Defaults…", "Optimize", "Replace with…", "Reveal in Finder", "Delete…"])
         try XCTUnwrap(menu.entry("Fire to Channel 3 Clock")).choose()
         XCTAssertEqual(rig.commands, [["channel 3 write media \(id)"]])
         // Reveal in Finder: the file under the media root.

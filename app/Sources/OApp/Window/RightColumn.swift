@@ -297,8 +297,9 @@ public struct StripCell: Equatable, Sendable {
     }
 
     /// "Buttons: media shows Play or Pause, Stop and Clear; text shows Clear; an empty channel shows nothing."
+    /// Spec 13 §9 — an audio set's "gain Next Song, after Play or Pause".
     public enum Button: Equatable, Sendable {
-        case play, pause, stop, clear
+        case play, pause, nextSong, stop, clear
     }
 
     /// "what put the content there" (Spec 10 §7, "Provenance").
@@ -318,6 +319,9 @@ public struct StripCell: Equatable, Sendable {
     public var kind: Kind
     /// The content's own label: a file's name, a slide's title.
     public var contentLabel: String
+    /// Spec 13 §9 — the song of an audio set that plays: "the line that names what is on the channel says "Ocean · 3 of 12 ·
+    /// Walk-in"".
+    public var song: ChannelContent.Song?
     /// "tags for locked, the grade in use, and missing".
     public var isLocked: Bool
     public var grade: String?
@@ -343,7 +347,7 @@ public struct StripCell: Equatable, Sendable {
             let status = channels[number] ?? ChannelStatus(number: number)
             let content = status.content
             var cell = StripCell(number: number, label: channel.label, isSelected: selection.channels.contains(number), picture: .none, kind: .empty,
-                                 contentLabel: content?.label ?? "", isLocked: status.lock, grade: nil, isMissing: status.state == "missing",
+                                 contentLabel: content?.label ?? "", song: content?.song, isLocked: status.lock, grade: nil, isMissing: status.state == "missing",
                                  remaining: nil, hasMeter: content?.hasAudio ?? false, dots: [], buttons: [], origin: nil)
             if let content {
                 switch content.kind {
@@ -364,7 +368,9 @@ public struct StripCell: Equatable, Sendable {
                     cell.isMissing = cell.isMissing || missing
                     cell.soundFailed = content.soundFailed
                     cell.picture = content.hasPicture ? .live : (content.hasAudio ? .audio : .none)
-                    cell.buttons = [status.state == "playing" ? .pause : .play, .stop, .clear]
+                    cell.buttons = [status.state == "playing" ? .pause : .play] + (content.song == nil ? [] : [.nextSong]) + [.stop, .clear]
+                    // Before the pool lists a set just made, what the engine says of its song names it.
+                    if content.song != nil { cell.kind = .audioSet }
                     if content.isTimed, let duration = content.durationMs {
                         let playing = status.state == "playing"
                         let left = max(0, duration - TransportPanel.position(of: content, playing: playing, elapsedMs: elapsedMs(number)))

@@ -351,6 +351,11 @@ struct SettingsPageView: View {
     @ViewBuilder private var media: some View {
         field(Strings.text(.settingsMediaRoot), key: "mediaRoot", text: settings.mediaRoot, asking: { _ in .mediaRoot }) { .string($0) }
         field(Strings.text(.settingsDefaultImportFolder), key: "defaultImportFolder", text: settings.defaultImportFolder) { .string($0) }
+        // Spec 13 §8 — "Settings ▸ Media gains a switch, Optimize on Import, with one line under it".
+        SettingsRow(Strings.text(.settingsOptimizeOnImport), refusal: observer.refusals["optimizeOnImport"]) {
+            onOff("optimizeOnImport", settings.optimizesOnImport)
+            Text(Strings.text(.settingsOptimizeNote)).font(AppFonts.ui(.secondary)).foregroundColor(Palette.ui(Palette.dimText))
+        }
         SettingsRow(Strings.text(.settingsFallbackFont), refusal: observer.refusals["fallbackFont"]) {
             Picker("", selection: Binding(get: { settings.fallbackFont }, set: { name in
                 observer.commit("fallbackFont", SettingsEdits.machine("fallbackFont", .string(name)))
@@ -1062,7 +1067,7 @@ struct KeysPage: View {
 
     /// Spec 10 §15 — "A command's plain name", with its canonical text under it when that says more.
     private func commandWords(_ command: Command) -> some View {
-        let plain = KeyWording.plain(command)
+        let plain = KeyWording.plain(command, channels: observer.model.store.catalog?.channels ?? [])
         let text = CommandText.print(command) ?? command.cmd
         return VStack(alignment: .leading, spacing: 1) {
             Text(plain).foregroundColor(Palette.ui(Palette.text))

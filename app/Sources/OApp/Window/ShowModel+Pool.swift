@@ -90,7 +90,7 @@ extension ShowModel {
     /// "A tile's menu", as the machine stands now.
     public func tileMenu(for id: String) -> [MenuEntry] {
         guard let item = store.media.first(where: { $0.id == id }), let catalog = store.catalog else { return [] }
-        return Menus.tile(item, dropChannel: MediaPool.dropChannel(for: item.entry, settings: catalog.settings), channels: catalog.channels,
+        return Menus.tile(item, dropChannel: MediaPool.dropChannel(for: item.entry, settings: catalog.settings), channels: catalog.channels, media: store.media,
                           cannotSend: store.cannotSend, cannotEditMasters: cannotEditMasters, cannotEditMachine: cannotEditMachine)
     }
 

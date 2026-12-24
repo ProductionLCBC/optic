@@ -248,6 +248,11 @@ final class BrowserView: PanelView {
             switch entry.kind {
             case .defaults: self.host?.showDefaults(of: id, at: anchor ?? self)
             case .replace: self.host?.replace(media: id)
+            // Spec 13 §8 and §9 — a video's Optimize, a song's Add to Set ▸, a set's Edit Set….
+            case .optimize: self.model.optimize(media: id)
+            case .addToSet(let set): self.model.add(song: id, toSet: set)
+            case .newSet: self.host?.newSet(with: [id], at: anchor ?? self)
+            case .editSet: self.host?.editSet(id, at: anchor ?? self)
             case .reveal: self.host?.reveal(media: id)
             case .deleteMedia: self.model.deleteMedia(id)
             default: break

@@ -574,7 +574,7 @@ extension EditModel {
     private func macroCommandName(_ command: Command) -> String {
         let transitions = model.store.catalog?.transitions ?? []
         guard case .channelWrite(let write) = command, case .number(let channel) = write.channel else {
-            return KeyWording.plain(command, transitions: transitions)
+            return KeyWording.plain(command, transitions: transitions, channels: model.store.catalog?.channels ?? [])
         }
         switch write.content {
         case .media(let media):
@@ -584,7 +584,7 @@ extension EditModel {
             let body = fields["body"] ?? fields.keys.sorted().first.flatMap { fields[$0] } ?? ""
             return Strings.text(.editObjectWriteText, channel, body.components(separatedBy: "\n").first ?? body)
         default:
-            return KeyWording.plain(command, transitions: transitions)
+            return KeyWording.plain(command, transitions: transitions, channels: model.store.catalog?.channels ?? [])
         }
     }
 

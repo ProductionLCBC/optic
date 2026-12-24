@@ -445,6 +445,18 @@
         }
       }
     },
+    "cannot.onlyOnThisMac" : {
+      "comment" : "Why a song can't go in an audio set of the library.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That song is only on this Mac, and the library’s sets play at every campus."
+          }
+        }
+      }
+    },
     "cannot.removed" : {
       "comment" : "The reason an action on a list that was removed while live is disabled.",
       "extractionState" : "manual",
@@ -465,6 +477,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renumber to edit"
+          }
+        }
+      }
+    },
+    "cannot.replaced" : {
+      "comment" : "Why a media item can't be optimized.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A newer file took its place."
           }
         }
       }
@@ -949,6 +973,42 @@
         }
       }
     },
+    "command.channel.nextSong" : {
+      "comment" : "Plain name of `channel N skip`, where the channel has no label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next song on channel %lld"
+          }
+        }
+      }
+    },
+    "command.channel.nextSong.all" : {
+      "comment" : "Plain name of `channel all skip`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next song on every channel"
+          }
+        }
+      }
+    },
+    "command.channel.nextSong.named" : {
+      "comment" : "Plain name of `channel N skip`. %1$lld is the channel's number, %2$@ its label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next song on %1$lld %2$@"
+          }
+        }
+      }
+    },
     "command.channel.pause" : {
       "comment" : "Plain name of `channel N pause`.",
       "extractionState" : "manual",
@@ -993,6 +1053,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Play every channel"
+          }
+        }
+      }
+    },
+    "command.channel.previousSong" : {
+      "comment" : "Plain name of `channel N back`, where the channel has no label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous song on channel %lld"
+          }
+        }
+      }
+    },
+    "command.channel.previousSong.all" : {
+      "comment" : "Plain name of `channel all back`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous song on every channel"
+          }
+        }
+      }
+    },
+    "command.channel.previousSong.named" : {
+      "comment" : "Plain name of `channel N back`. %1$lld is the channel's number, %2$@ its label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous song on %1$lld %2$@"
           }
         }
       }
@@ -7065,6 +7161,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Item"
+          }
+        }
+      }
+    },
+    "edit.contentForm.kind" : {
+      "comment" : "VoiceOver: the content popover's choice of Text or Media.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kind of content"
           }
         }
       }
@@ -14545,6 +14653,66 @@
         }
       }
     },
+    "folder.body" : {
+      "comment" : "Under the question about a folder of songs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One set plays them in order, each crossing into the next."
+          }
+        }
+      }
+    },
+    "folder.oneSet" : {
+      "comment" : "The question's default button: the songs come in as one audio set.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One Set"
+          }
+        }
+      }
+    },
+    "folder.separateFiles" : {
+      "comment" : "The question's other button: each song comes in as an item of its own.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separate Files"
+          }
+        }
+      }
+    },
+    "folder.title" : {
+      "comment" : "The question when a folder of songs is dropped on the pool. %1$lld is how many songs, %2$@ the folder's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%2$@: %1$lld song"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%2$@: %1$lld songs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "grid.browsing" : {
       "comment" : "In the grid's header while it shows something that isn't live.",
       "extractionState" : "manual",
@@ -18013,6 +18181,30 @@
         }
       }
     },
+    "menu.addToSet" : {
+      "comment" : "A song's menu: a submenu of the audio sets.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to Set"
+          }
+        }
+      }
+    },
+    "menu.alreadyOptimized" : {
+      "comment" : "A media tile's menu, disabled: the video was converted before.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already Optimized"
+          }
+        }
+      }
+    },
     "menu.archive" : {
       "comment" : "A playlist's menu: moves it to the archive.",
       "extractionState" : "manual",
@@ -18249,6 +18441,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edit"
+          }
+        }
+      }
+    },
+    "menu.editSet" : {
+      "comment" : "An audio set's menu: opens its editor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Set…"
           }
         }
       }
@@ -18541,6 +18745,18 @@
         }
       }
     },
+    "menu.newAudioSet" : {
+      "comment" : "The File menu: opens the editor on an empty audio set.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Audio Set…"
+          }
+        }
+      }
+    },
     "menu.newFolder" : {
       "comment" : "A folder's menu, and the library's: opens a field for the new folder's name.",
       "extractionState" : "manual",
@@ -18589,6 +18805,18 @@
         }
       }
     },
+    "menu.newSet" : {
+      "comment" : "The Add to Set submenu's last item: opens the editor on a new audio set with this song.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Set…"
+          }
+        }
+      }
+    },
     "menu.note" : {
       "comment" : "A cue's menu: opens the cue's note.",
       "extractionState" : "manual",
@@ -18609,6 +18837,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open in Text Editor"
+          }
+        }
+      }
+    },
+    "menu.optimize" : {
+      "comment" : "A media tile's menu: converts the video so it plays right and starts quickly.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optimize"
           }
         }
       }
@@ -21085,6 +21325,306 @@
         }
       }
     },
+    "set.addSongs" : {
+      "comment" : "The last row of the audio set editor's list: opens a chooser of the pool's songs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add songs"
+          }
+        }
+      }
+    },
+    "set.arriving" : {
+      "comment" : "In the audio set editor, while files dropped on its list are imported.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld song on its way in"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld songs on their way in"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "set.badCrossfade" : {
+      "comment" : "Why the audio set editor didn't save.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A crossfade is 0 to 15 seconds."
+          }
+        }
+      }
+    },
+    "set.badGain" : {
+      "comment" : "Why the audio set editor didn't save.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The gain is −60 to 60 dB."
+          }
+        }
+      }
+    },
+    "set.choose.add" : {
+      "comment" : "The chooser's button: how many songs are picked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add %lld Song"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add %lld Songs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "set.choose.heading" : {
+      "comment" : "The heading of the chooser that adds songs to an audio set.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Songs"
+          }
+        }
+      }
+    },
+    "set.choose.none" : {
+      "comment" : "The chooser's button while no song is picked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        }
+      }
+    },
+    "set.crossfade" : {
+      "comment" : "The audio set editor: how long each song crosses into the next.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crossfade"
+          }
+        }
+      }
+    },
+    "set.dropChannel" : {
+      "comment" : "The audio set editor: the channel the set goes to when it is fired from the pool.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop channel"
+          }
+        }
+      }
+    },
+    "set.heading" : {
+      "comment" : "The heading of an audio set's editor. %@ is the set's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit “%@”"
+          }
+        }
+      }
+    },
+    "set.heading.new" : {
+      "comment" : "The heading of the editor of a new audio set.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Audio Set"
+          }
+        }
+      }
+    },
+    "set.length" : {
+      "comment" : "At the audio set editor's foot: how long the set plays. %@ is the time, such as 17:05.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ with crossfades"
+          }
+        }
+      }
+    },
+    "set.moveDown" : {
+      "comment" : "VoiceOver: an action on a song in the audio set editor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Down"
+          }
+        }
+      }
+    },
+    "set.moveUp" : {
+      "comment" : "VoiceOver: an action on a song in the audio set editor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Up"
+          }
+        }
+      }
+    },
+    "set.name" : {
+      "comment" : "The audio set editor's name field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        }
+      }
+    },
+    "set.needsName" : {
+      "comment" : "Why the audio set editor didn't save.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An audio set needs a name."
+          }
+        }
+      }
+    },
+    "set.needsSong" : {
+      "comment" : "Why the audio set editor didn't save.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An audio set needs a song."
+          }
+        }
+      }
+    },
+    "set.noSongs" : {
+      "comment" : "At the audio set editor's foot, while its list is empty.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No songs yet"
+          }
+        }
+      }
+    },
+    "set.onlySound" : {
+      "comment" : "Said in the audio set editor when something else is dropped on its list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An audio set is made of sound."
+          }
+        }
+      }
+    },
+    "set.remove" : {
+      "comment" : "VoiceOver: the − button beside a song in the audio set editor. %@ is the song's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take out %@"
+          }
+        }
+      }
+    },
+    "set.seconds" : {
+      "comment" : "After the crossfade's field: seconds, abbreviated.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "s"
+          }
+        }
+      }
+    },
+    "set.song.spoken" : {
+      "comment" : "VoiceOver: a song in the audio set editor. %1$lld is its place, %2$@ its name, %3$@ its length.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld, %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "set.songs" : {
+      "comment" : "VoiceOver: the audio set editor's list of songs, in the order they play.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Songs"
+          }
+        }
+      }
+    },
     "settings.addAudioOutput" : {
       "comment" : "A menu of the audio devices that can become an audio output.",
       "extractionState" : "manual",
@@ -21909,6 +22449,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Operator lock"
+          }
+        }
+      }
+    },
+    "settings.optimizeOnImport" : {
+      "comment" : "Settings, Media: whether files that wouldn't play right are converted as they come in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optimize on import"
+          }
+        }
+      }
+    },
+    "settings.optimizeOnImport.note" : {
+      "comment" : "Settings, Media: the line under Optimize on import.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converts files that wouldn’t play right, and very large ones"
           }
         }
       }
@@ -23641,6 +24205,18 @@
         }
       }
     },
+    "strip.song" : {
+      "comment" : "On a channel's cell while it plays an audio set. %1$@ is the song, %2$lld its place, %3$lld how many songs play, %4$@ the set's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld of %3$lld · %4$@"
+          }
+        }
+      }
+    },
     "strip.spoken.content" : {
       "comment" : "VoiceOver, in a channel's description: what the channel holds, in quotation marks.",
       "extractionState" : "manual",
@@ -23661,6 +24237,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "locked"
+          }
+        }
+      }
+    },
+    "strip.spoken.song" : {
+      "comment" : "VoiceOver, on a channel's cell while it plays an audio set: the song, its place, how many songs play, and the set's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@”, song %2$lld of %3$lld in “%4$@”"
           }
         }
       }
@@ -25381,6 +25969,18 @@
         }
       }
     },
+    "transport.nextSong" : {
+      "comment" : "A button, drawn as a glyph, and a menu item: an audio set's next song starts, over one second.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next Song"
+          }
+        }
+      }
+    },
     "transport.none" : {
       "comment" : "In the Transport tab when the selection has nothing to play.",
       "extractionState" : "manual",
@@ -25429,6 +26029,18 @@
         }
       }
     },
+    "transport.previousSong" : {
+      "comment" : "A button, drawn as a glyph, and a menu item: an audio set's song starts again, or in its first seconds the one before it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous Song"
+          }
+        }
+      }
+    },
     "transport.remaining" : {
       "comment" : "The time left in the media, at the right end of the scrubber: a minus sign, then a clock such as 0:48.",
       "extractionState" : "manual",
@@ -25449,6 +26061,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Position"
+          }
+        }
+      }
+    },
+    "transport.song" : {
+      "comment" : "At the right of the Transport tab's title for an audio set. %1$@ is the song, %2$lld its place, %3$lld how many songs play, %4$@ the time left in it, as 1:52, after a minus sign.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld of %3$lld · −%4$@"
           }
         }
       }

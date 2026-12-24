@@ -208,6 +208,15 @@ public struct ChannelContent: Equatable, Sendable {
         songStarts = (content.items("songStarts") ?? []).compactMap(\.intValue)
     }
 
+    /// Spec 13 §9 — "the last the time left in the song": to its end in the set, from a position. Once the set has come
+    /// round, its last song still plays out over the first, past the position's start again.
+    public func songLeftMs(at positionMs: Int) -> Int? {
+        guard let song else { return nil }
+        let position = positionMs < song.startMs ? positionMs + (durationMs ?? 0) : positionMs
+        // Before the engine has said which song a seek landed in, no more than the song's own length.
+        return min(max(0, song.endMs - song.startMs), max(0, song.endMs - position))
+    }
+
     /// Whether this is media with a length: what the Transport tab and a cell's remaining time are about.
     public var isTimed: Bool {
         if case .media = kind { return durationMs != nil }

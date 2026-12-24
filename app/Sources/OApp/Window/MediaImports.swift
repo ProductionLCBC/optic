@@ -57,6 +57,9 @@ public enum PendingImport: Equatable, Sendable {
     case live(channel: Int, was: ChannelStamp)
     /// "sends `media replace OLD NEW` when the import's `done` names the new id" (Spec 8 §6).
     case replace(old: String)
+    /// Spec 13 §9 — a song dropped on Edit Set…'s list "by dropping files on the list": it joins the list once it is in,
+    /// while that panel is open.
+    case song(ticket: Int)
 }
 
 /// Why what waited on an import wasn't sent.
@@ -141,7 +144,10 @@ public struct ImportRow: Equatable, Sendable {
     }
 
     /// Whether Cancel is offered: something waits on it, or it is a conversion that can be ended (Spec 13 §5).
-    public var canCancel: Bool { (pending != nil && !isOver) || isConversion }
+    public var canCancel: Bool {
+        if case .song? = pending { return isConversion }
+        return (pending != nil && !isOver) || isConversion
+    }
 
     /// Whether Use the Original is offered: "a waiting or converting import", and never an Optimize (Spec 13 §8).
     public var offersOriginal: Bool { isConversion && !isOptimize }
@@ -262,6 +268,10 @@ public final class MediaImports {
     private var early: [(job: String, events: [MediaEvent])] = []
     private var noteTasks: [String: any ClockTask] = [:]
 
+    /// The set editors waiting for songs dropped on them, by ticket, and the jobs that bring those songs.
+    private var songTakers: [Int: @MainActor (_ id: String, _ name: String) -> Void] = [:]
+    private var songJobs: [String: Int] = [:]
+
     /// How long a cell's last word stays, and a row that ended well.
     public static let seconds: TimeInterval = 5
 
@@ -350,6 +360,34 @@ public final class MediaImports {
         return nil
     }
 
+    /// Spec 13 §9 — files dropped on Edit Set…'s list: imported as any are, a folder's too, and each handed over as it comes
+    /// in, in the order the engine takes them. The ticket ends it, and counts what is on its way.
+    public func openSongs(_ take: @escaping @MainActor (_ id: String, _ name: String) -> Void) -> Int {
+        nextID += 1
+        songTakers[nextID] = take
+        return nextID
+    }
+
+    @discardableResult
+    public func importSongs(_ paths: [String], for ticket: Int) -> CannotEdit? {
+        if let cannot = cannotImport { return .unavailable(cannot) }
+        for path in paths { start(path, pending: .song(ticket: ticket)) }
+        return nil
+    }
+
+    /// How many of a ticket's songs are still on their way in.
+    public func songsComing(for ticket: Int) -> Int {
+        rows.filter { $0.pending == .song(ticket: ticket) && !$0.isOver }.count
+    }
+
+    /// The editor closed: what was dropped on it still comes into the pool, with nothing waiting on it.
+    public func closeSongs(_ ticket: Int) {
+        songTakers[ticket] = nil
+        songJobs = songJobs.filter { $0.value != ticket }
+        for index in rows.indices where rows[index].pending == .song(ticket: ticket) { rows[index].pending = nil }
+        model.changed([.jobs])
+    }
+
     private func start(_ path: String, pending: PendingImport?, as importAs: MediaImportAs? = nil) {
         nextID += 1
         var row = ImportRow(id: nextID, name: (path as NSString).lastPathComponent, state: .copying, pending: pending)
@@ -392,6 +430,7 @@ public final class MediaImports {
             if outcome.kind == .rejected { return self.finish(id, .refused(outcome.rejection?.code ?? "")) }
             guard let job = outcome.job else { return }
             self.rows[index].job = job
+            if case .song(let ticket)? = self.rows[index].pending { self.songJobs[job] = ticket }
             // What the job said before its result named it.
             if let place = self.early.firstIndex(where: { $0.job == job }) {
                 for event in self.early.remove(at: place).events { self.event(event) }
@@ -441,6 +480,8 @@ public final class MediaImports {
             nextID += 1
             var row = ImportRow(id: nextID, name: file, state: .importing(progress: nil), job: job, isNamed: true)
             row.isOptimize = event.op == "optimize"
+            // The rest of a folder dropped on a set's list.
+            row.pending = songJobs[job].map { .song(ticket: $0) }
             rows.append(row)
             index = rows.count - 1
         }
@@ -516,6 +557,8 @@ public final class MediaImports {
             }
             // The item itself, chosen to replace itself: there is nothing to replace.
             if media != old { model.edit(Edits.replaceMedia(old: old, new: media), at: .pool) }
+        case .song(let ticket)?:
+            songTakers[ticket]?(media, ((rows[index].name as NSString).lastPathComponent as NSString).deletingPathExtension)
         }
         if let failure { return finish(id, .notSent(failure)) }
         if media.hasPrefix(MediaID.setPrefix) { return finish(id, .setMade(known: known)) }

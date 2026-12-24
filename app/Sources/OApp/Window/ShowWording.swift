@@ -206,6 +206,18 @@ public enum ShowWording {
         }
     }
 
+    /// The line that names what is on a channel: its label, or "Ocean · 3 of 12 · Walk-in" for an audio set (Spec 13 §9).
+    public static func content(_ cell: StripCell) -> String {
+        guard let song = cell.song else { return cell.contentLabel }
+        return Strings.text(.stripSong, song.label, song.place, song.of, cell.contentLabel)
+    }
+
+    /// Spec 13 §9, the Transport tab — "at the right of its title, "Ocean · 3 of 12 · −1:52", the last the time left in the
+    /// song". `label` stands for the song's name where that is cut short.
+    public static func song(_ song: ChannelContent.Song, label: String? = nil, leftMs: Int) -> String {
+        Strings.text(.transportSong, label ?? song.label, song.place, song.of, TimeText.clock(ms: leftMs, roundUp: true))
+    }
+
     /// "from Verse 2 · Great Is Thy Faithfulness", "restored", or the source.
     public static func origin(_ origin: StripCell.Origin) -> String {
         switch origin {

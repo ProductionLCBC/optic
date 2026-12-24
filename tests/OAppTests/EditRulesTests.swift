@@ -171,7 +171,7 @@ final class MenusTests: XCTestCase {
         let media = try Recorded.media()
         let dawn = try XCTUnwrap(media.first { !$0.isMissing && $0.index == "library" })
         let menu = Menus.tile(dawn, dropChannel: 1, channels: catalog.channels, cannotSend: nil, cannotEditMasters: nil, cannotEditMachine: nil)
-        XCTAssertEqual(kinds(menu), [.fireTo(channel: 1), .fireToMenu, .defaults, .replace, .reveal, .deleteMedia])
+        XCTAssertEqual(kinds(menu), [.fireTo(channel: 1), .fireToMenu, .defaults, .optimize, .replace, .reveal, .deleteMedia])
         XCTAssertEqual(try entry(.fireTo(channel: 1), in: menu).name, "Background")
         XCTAssertEqual(try entry(.fireToMenu, in: menu).children.map(\.kind), [.fireTo(channel: 1), .fireTo(channel: 2), .fireTo(channel: 3)])
         // With "Ask" for its kind there is no drop channel: only Fire to….
@@ -297,7 +297,7 @@ final class EditWordingTests: XCTestCase {
         let media = try XCTUnwrap(try Recorded.media().first)
         XCTAssertEqual(Menus.tile(media, dropChannel: 1, channels: catalog.channels, cannotSend: nil, cannotEditMasters: nil, cannotEditMachine: nil)
             .filter { $0.kind != .separator }.map(EditWording.title),
-                       ["Fire to Channel 1 Background", "Fire to…", "Defaults…", "Replace with…", "Reveal in Finder", "Delete…"])
+                       ["Fire to Channel 1 Background", "Fire to…", "Defaults…", "Optimize", "Replace with…", "Reveal in Finder", "Delete…"])
     }
 
     func test_whyAnEditCannotBeMade() {

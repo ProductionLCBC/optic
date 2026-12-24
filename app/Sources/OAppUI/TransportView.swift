@@ -24,6 +24,11 @@ final class TransportView: Surface {
     let scrubber = ScrubberView()
     let elapsed = Kit.label("", .secondary, color: Palette.dimText, digits: .tabular)
     let remaining = Kit.label("", .secondary, color: Palette.dimText, digits: .tabular)
+    /// Spec 13 §9 — "at the right of its title, "Ocean · 3 of 12 · −1:52", ... so the tab keeps its height".
+    let song = Kit.label("", .secondary, color: Palette.dimText, digits: .tabular)
+    /// Spec 13 §9 — "in the row of buttons Previous Song in place of Start, and Next Song after Ahead".
+    let previousSong = FlatButton(Strings.text(.transportPreviousSong))
+    let nextSong = FlatButton(Strings.text(.transportNextSong))
     let start = FlatButton(Strings.text(.transportStart))
     let back = FlatButton(Strings.counted(.transportBack, SeekStep.standard / 1000))
     let playPause = FlatButton(Strings.text(.transportPlay), style: .strong)
@@ -65,6 +70,8 @@ final class TransportView: Surface {
 
     /// What the tab shows now.
     private(set) var panel = TransportPanel.none
+    /// What the one channel holds, while that is an audio set.
+    private var playingSet: ChannelContent?
 
     init(model: ShowModel) {
         self.model = model
@@ -73,11 +80,11 @@ final class TransportView: Surface {
         drawnByLayer = true
         none.alignment = .center
         remaining.alignment = .right
-        for (button, symbol) in [(start, "backward.end.fill"), (back, "gobackward.10"), (playPause, "play.fill"), (ahead, "goforward.10"),
+        for (button, symbol) in [(start, "backward.end.fill"), (previousSong, "backward.end.fill"), (nextSong, "forward.end.fill"), (back, "gobackward.10"), (playPause, "play.fill"), (ahead, "goforward.10"),
                                  (stop, "stop.fill"), (play, "play.fill"), (pause, "pause.fill")] {
             button.symbol = symbol
         }
-        for button in [start, back, ahead, stop] { button.symbolSize = AppFonts.Size.body.points }
+        for button in [start, previousSong, back, ahead, nextSong, stop] { button.symbolSize = AppFonts.Size.body.points }
         for button in [playPause, play, pause] { button.symbolSize = AppFonts.Size.title.points }
         ending.setAccessibilityLabel(Strings.text(.transportAtEnd))
         // Its three segments share the row's width, as the tab bar's do.
@@ -89,6 +96,13 @@ final class TransportView: Surface {
             case .none: return nil
             }
         } }
+        for (button, direction) in [(previousSong, TrackDirection.back), (nextSong, .skip)] {
+            button.onPress = { [weak self] in self?.send { panel in
+                guard case .one(let channel, _, _, _, _) = panel else { return nil }
+                return Actions.song(direction, channel: channel)
+            } }
+        }
+        song.alignment = .right
         // Spec 10 §7 as corrected 2026-12-07 (G-87, G-88) — "Back and Ahead step by the station's seek step"; "A
         // secondary click on either ... opens a menu of the five ..., the one in force checked, and presses nothing".
         back.onPress = { [weak self] in self?.jump(forward: false) }
@@ -121,9 +135,7 @@ final class TransportView: Surface {
             return Actions.seek(channel: channel, to: ms)
         } }
         scrubber.onHold = { [weak self] _ in self?.showTimes() }
-        for view in [header, scrubber, elapsed, remaining, start, back, playPause, ahead, stop, atEnd, ending, clearLine, play, pause, none] as [NSView] {
-            addSubview(view)
-        }
+        for view in everyView { addSubview(view) }
     }
 
     /// The form the line opens: the inspector's Clear with and Starts rows, then Cancel and Set (Spec 10 §7 as
@@ -140,9 +152,16 @@ final class TransportView: Surface {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    /// The row's buttons in each state, in order: one channel's five, or the group's four (Spec 10 §7).
+    /// Every view of the tab, in VoiceOver's order.
+    private var everyView: [NSView] {
+        [header, song, scrubber, elapsed, remaining, start, previousSong, back, playPause, ahead, nextSong, stop, atEnd, ending, clearLine, play, pause, none]
+    }
+
+    /// The row's buttons in each state, in order: one channel's five, an audio set's six (Spec 13 §9), or the group's four
+    /// (Spec 10 §7).
     private func rowButtons(_ panel: TransportPanel) -> [FlatButton] {
         if case .several = panel { return [start, play, pause, stop] }
+        if case .one = panel, playingSet != nil { return [previousSong, back, playPause, ahead, nextSong, stop] }
         return [start, back, playPause, ahead, stop]
     }
 
@@ -150,7 +169,7 @@ final class TransportView: Surface {
     var shownControls: [FlatButton] { rowButtons(panel) + ending.segments + [clearLine] }
 
     /// The labels shown now, for the tab's `labels`.
-    var shownLabels: [NSTextField] { [header, elapsed, remaining, atEnd] }
+    var shownLabels: [NSTextField] { [header, elapsed, remaining, atEnd] + (playingSet == nil ? [] : [song]) }
 
     private func send(_ sending: (TransportPanel) -> Sending?) {
         if let made = sending(panel) { model.send(made) }
@@ -190,11 +209,15 @@ final class TransportView: Surface {
     /// Takes what the model says now, into the controls that are there.
     func update() {
         let next = model.transport
-        let kindChanged: Bool
+        let wasSet = playingSet != nil
+        playingSet = nil
+        if case .one(let channel, _, _, _, _) = next, let content = model.store.channels[channel]?.content, content.song != nil { playingSet = content }
+        var kindChanged: Bool
         switch (panel, next) {
         case (.none, .none), (.one, .one), (.several, .several): kindChanged = false
         default: kindChanged = true
         }
+        kindChanged = kindChanged || wasSet != (playingSet != nil)
         panel = next
         showStep()
         let away = model.store.cannotSend
@@ -207,7 +230,7 @@ final class TransportView: Surface {
         case .several: (isOne, isSeveral) = (false, true)
         case .none: (isOne, isSeveral) = (false, false)
         }
-        for button in [start, back, playPause, ahead, stop, play, pause] {
+        for button in [start, previousSong, back, playPause, ahead, nextSong, stop, play, pause] {
             let enabled = canSend && (isOne || (isSeveral && rowButtons(next).contains { $0 === button }))
             if button.isEnabled != enabled { button.isEnabled = enabled }
             button.reason = ShowWording.unavailable(away)
@@ -228,10 +251,11 @@ final class TransportView: Surface {
         if clearLine.isEnabled != lineEnabled { clearLine.isEnabled = lineEnabled }
         clearLine.reason = ShowWording.unavailable(away) ?? line.reason
         scrubber.rampStartMs = line.rampStartMs
+        scrubber.songStarts = playingSet?.songStarts ?? []
         // Each view's visibility changes only when what the tab shows does: hiding a view takes the keyboard's focus
         // from it, and the window's clock updates the tab four times a second (Area 22: the focus was lost each time).
-        let shown: [NSView] = [header, scrubber, elapsed, remaining, atEnd, ending, clearLine] + rowButtons(next)
-        for view in [header, scrubber, elapsed, remaining, start, back, playPause, ahead, stop, atEnd, ending, clearLine, play, pause, none] as [NSView] {
+        let shown: [NSView] = [header, scrubber, elapsed, remaining, atEnd, ending, clearLine] + rowButtons(next) + (playingSet == nil ? [] : [song])
+        for view in everyView {
             let hidden = !shown.contains { $0 === view }
             if view.isHidden != hidden { view.isHidden = hidden }
         }
@@ -280,11 +304,50 @@ final class TransportView: Surface {
         guard case .one(_, _, let duration, _, _) = panel else {
             set(elapsed, Self.noTime)
             set(remaining, Self.noTime)
+            showSong()
             return
         }
         let shown = scrubber.shownMs
         set(elapsed, TimeText.clock(ms: shown))
         set(remaining, Strings.text(.transportRemaining, TimeText.clock(ms: max(0, duration - shown), roundUp: true)))
+        showSong()
+    }
+
+    /// The song's line, its time left counted as the position is; placed again when its words change their width.
+    private func showSong() {
+        guard let playingSet, let playing = playingSet.song, let left = playingSet.songLeftMs(at: scrubber.positionMs) else { return set(song, "") }
+        let words = ShowWording.song(playing, leftMs: left)
+        guard words != songWords || header.stringValue != placedTitle else { return }
+        songWords = words
+        placeTitle()
+    }
+
+    /// The song's words whole, whatever the tab has room for, and the title they were placed beside.
+    private var songWords = ""
+    private var placedTitle = ""
+
+    /// The title's row: the channel and what is on it, then the song at the far edge. The song keeps its place and its time
+    /// left; a name too long for what the title leaves is cut short, and so is the title past half the row.
+    private func placeTitle() {
+        let width = bounds.width
+        guard let playingSet, let playing = playingSet.song, let left = playingSet.songLeftMs(at: scrubber.positionMs) else {
+            header.frame = NSRect(x: 0, y: Self.titleY, width: width, height: 20)
+            songWords = ""
+            return
+        }
+        placedTitle = header.stringValue
+        let wanted = Kit.width(of: header)
+        let room = max(width / 2, width - wanted - Kit.rowGap)
+        var name = Array(playing.label)
+        set(song, songWords)
+        while Kit.width(of: song) > room, name.count > 4 {
+            name.removeLast()
+            set(song, ShowWording.song(playing, label: String(name).trimmingCharacters(in: .whitespaces) + "…", leftMs: left))
+        }
+        song.toolTip = playing.label
+        let songWidth = min(room, Kit.width(of: song))
+        song.frame = NSRect(x: width - songWidth, y: Self.titleY + 2, width: songWidth, height: 16)
+        header.frame = NSRect(x: 0, y: Self.titleY, width: max(0, width - songWidth - Kit.rowGap), height: 20)
     }
 
     /// How many times each time label's words were written: what the test that they change once a second reads.
@@ -327,8 +390,8 @@ final class TransportView: Surface {
         let w = bounds.width
         let regular = Kit.Height.regular, large = Kit.Height.large, gap = Kit.controlGap
         none.frame = .zero
-        // The title, at the left edge.
-        header.frame = NSRect(x: 0, y: Self.titleY, width: w, height: 20)
+        // The title, at the left edge, and an audio set's song at the right.
+        placeTitle()
         // "the time played at its left and the time left at its right", the scrubber between them; its track starts
         // 8 points after the time played and ends 8 before the time left.
         let rowY = Self.scrubberY
