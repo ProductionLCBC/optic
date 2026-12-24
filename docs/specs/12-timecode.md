@@ -70,7 +70,7 @@ Not tried: a real console's signal, MTC, asking before the input is opened, soun
 
 ### MTC
 
-The engine reads MTC itself, through CoreMIDI: the MIDI source the settings name, by its unique id. macOS isn't known to ask before an app reads MIDI; Area 30's last stage confirms it. A position takes eight quarter-frame messages, two frames of time, to arrive, and its label is the one that was current at the first of them; the reading says so. A position missing one of its eight, or with them out of order, as when a source winds back, says nothing. MIDI's messages come some milliseconds early or late, so a reading's moment is worked out from all eight, not from the first alone.
+The engine reads MTC itself, through CoreMIDI: the MIDI source the settings name, by its unique id. macOS doesn't ask before an app reads MIDI (Adam's Mac, macOS 26.3, 2026-12-24). The engine lists the MIDI sources of every Mac for Settings, and makes each call to CoreMIDI on a thread of its own, so one that doesn't answer holds up nothing else. A position takes eight quarter-frame messages, two frames of time, to arrive, and its label is the one that was current at the first of them; the reading says so. A position missing one of its eight, or with them out of order, as when a source winds back, says nothing. MIDI's messages come some milliseconds early or late, so a reading's moment is worked out from all eight, not from the first alone.
 
 Each position is a reading two frames on from the last, so what LTC knows in two frames MTC knows in two positions, four frames; the rules above for running, jumps, dropouts and stopping are the same. A full-frame message says where timecode will start; the readout shows it, stopped, and nothing moves until it runs.
 
