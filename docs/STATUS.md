@@ -45,31 +45,36 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | merged | Adam's `approved` on 2026-12-08 ("This looks good to me, approved."), as built, with the brief's recommended answers to its six readings; no soak, on his word at stop 2; every spec correction on the branch before its code (1c93719; Spec 11 §14's G-120 to G-131 and G-168); `area/end-actions` merged into `main` with `--no-ff` (6904de4), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | merged | Merged 2026-12-08 (230b2fa) on Adam's `approved` after his third try of its build, as built, with the recommended answers to its twelve readings (G-171 to G-180, G-183, G-184); the four faults his tries found fixed first (G-170, G-181, G-182). |
 | 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | shipped | Merged 4e09d6a on Adam's `approved` ("Ok approved.", 2026-12-13) after his try of round 2, as built, with the recommended answers to its five readings (G-209 to G-212, G-214). Built after his answers to its plan (G-185 to G-190) and at stop 1 (G-191 to G-208), the corrections on the branch before the code (90bd786), OCore's edit tables public (8e51aaa); round 2 after his first try made the forms' look consistent and built his answer, one edge (c8bba93, G-213 in 026fe19). |
-| 30 | Timecode in, and files that follow it: following per file, song starts, the readout and Settings, and MTC | `specs/12-timecode.md` | brief waiting for approval | Built on `area/timecode` (6d3ca37) and in review since 2026-12-24, after his answers at each of its stops and his try of MTC ("It worked well"). Reading LTC became Area 34 on his answer. |
-| 31 | The timecode timeline (edit mode): cues that fire at a time, times typed, grabbed or recorded, the internal clock | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
-| 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
+| 30 | Timecode in, and files that follow it: following per file, song starts, the readout and Settings, and MTC | `specs/12-timecode.md` | merged | Adam's `approved` on 2026-12-24 as built, with every reading in the brief and its recommended answers, and no soak before the merge; `area/timecode` merged into `main` with `--no-ff` (5859282), its code the same as 6d3ca37's, which `scripts/ci-local.sh` and the branch's full hosted run had passed, pushed, task `shipped`. Built in four stages from 2026-12-23, beside Area 33. Reading LTC became Area 34 on his answer. Still to be tried: MTC from a real console or interface. |
+| 31 | The timecode timeline (edit mode): cues that fire at a time, times typed, grabbed or recorded, the internal clock | `specs/12-timecode.md` §12 | not started | Spec needed first: a page of its own. Area 30, which it builds on, is on `main`. |
+| 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | not started | Spec needed first: a page of its own. Area 30, which it builds on, is on `main`. |
 | 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | merged | Adam's `approved` on 2026-12-24 as built, with every reading in the brief and its recommended answers, and no soak before the merge; `area/optimize` merged into `main` with `--no-ff` (b96d986), its code the same as 499ab94's, which `scripts/ci-local.sh` and the branch's full hosted run had passed, pushed, task `shipped`. Built in four stages from 2026-12-23, beside Area 30. Still to be tried: a real iPhone clip, when he has one, and a set on a real sound device. |
-| 34 | LTC in: the timecode reader, an app of its own that listens to an audio input | `specs/12-timecode.md` §3, §8 and §9 | not started | Waits for Area 30's merge and Adam's restart into Recovery, for macOS's orange dot, which showed on both his screens. Settings shows LTC disabled until then. |
+| 34 | LTC in: the timecode reader, an app of its own that listens to an audio input | `specs/12-timecode.md` §3, §8 and §9 | not started | Can start now that Area 30 is on `main`. It opens with Adam's restart into Recovery, for macOS's orange dot, which showed on both his screens. Settings shows LTC disabled until then. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, matching loudness, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02; Optimize on import became Area 33, and matching loudness a row, on 2026-12-23. |
 | v2 | Slide designer, Art-Net timecode and the playlist timeline, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
 
-**Area 30, timecode in and files that follow it, waits for his `approved`** on `area/timecode`
-(6d3ca37, pushed), in the worktree `.claude/worktrees/area-timecode`; its brief is its session's final
-message. A video or a sound file set to follow timecode waits on its first frame, starts with its
-song, comes up on the right frame when its cue is fired late, moves when timecode jumps, and
-freezes, runs on or plays on when it stops. Each song starts at its hour by its place, or where
-Timecode Start… puts it. The app shows it in the top bar, the strip, the Transport tab, the media
-inspector, the playlist, Settings and the command browser. The engine reads MTC, which he tried
-with a small player: it followed well, and macOS asked for nothing. Reading LTC is Area 34 on his
-answer of 2026-12-24, with what the tests at the Mac found written into Spec 12 §3 and §8. No
-soak, on his answer: the next one run for any reason covers it. `scripts/ci-local.sh` and the
-branch's full hosted run are green. Area 33 merged first (b96d986), so the branch has `main` in it,
-the overlaps settled and the rule they share added: a set never follows timecode (Spec 12 §5).
-None of it is on `main`.
-Only one session at a time runs `scripts/ci-local.sh`, a timing test, or anything on his
-screens or sound devices. Area 33's readings are numbered from G-247, Area 30's from G-300.
+**No area is live.** Next is Area 34, LTC in, whenever Adam can restart his Mac into Recovery, or
+Area 31's spec if that has to wait (Next). Only one session at a time runs `scripts/ci-local.sh`,
+a timing test, or anything on his screens or sound devices.
+
+**Area 30, timecode in and files that follow it, merged** (5859282, 2026-12-24) on Adam's
+`approved` ("Approved."), as built, with the brief's recommended answers: its last readings as
+they are (Spec interpretations, G-300 to G-349) and no soak before the merge; the next one run
+for any reason covers it. `main` now has: a video or a sound file set to follow timecode, which
+waits on its first frame, starts with its song, comes up on the right frame when its cue is fired
+late, moves when timecode jumps, and freezes, runs on or plays on when it stops; each song's
+start at its hour by its place, or where Timecode Start… puts it; and the app's side, in the top
+bar, the strip, the Transport tab, the media inspector, the playlist, Settings and the command
+browser. The engine reads MTC, which he tried with a small player on the build before Area 33 was
+taken in: it followed well, and macOS asked for nothing. Reading LTC is Area 34 on his answer of
+2026-12-24, with what the tests at the Mac found written into Spec 12 §3 and §8. The rule it
+shares with Area 33 is in: a set never follows timecode (Spec 12 §5). Its code is the same as
+6d3ca37's, which `scripts/ci-local.sh` and the branch's full hosted run had passed;
+`scripts/ci-local.sh` on the merge and `main`'s hosted run are green too. The branch and its
+worktree are removed, and `main`'s Release build is rebuilt. Not tried yet: MTC from a real
+console or interface, the merged build on his screens, and a soak.
 
 **Area 33, optimize on import and audio sets, merged** (b96d986, 2026-12-24) on Adam's
 `approved`, as built, with the brief's recommended answers: its last readings as they are (Spec
@@ -433,9 +438,14 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-**Area 30** (the final message of its session, 2026-12-24). It asks for his `approved`,
-with the recommended answer, as built, to the few small readings he wasn't asked about at a
-stop (marked "in the brief" under Spec interpretations). His restart into Recovery, for the orange dot, now opens Area 34 and is his to choose a time for.
+None waits.
+
+Area 30's brief (the final message of its session, 2026-12-24) was answered "Approved.":
+approved as built, with the recommended answer to each of its readings, which are the first rows
+under Spec interpretations, and no soak before the merge; merged (5859282). The ones he was asked
+about, at its plan and its stops, were answered as built before it. Still owed: his restart into
+Recovery, for the orange dot, which opens Area 34 and is his to choose a time for, and MTC from a
+real console or interface when there is one.
 
 Area 33's brief (the final message of its session, 2026-12-24) was answered "approved.":
 approved as built, with the recommended answer to each of its readings, which follow under Spec
@@ -754,8 +764,8 @@ fix's on 2026-11-30.
   import has its own (v1.5, `spec needed`). Areas 28 and 29 have tasks since 2026-12-07
   (release v1, each depending on Area 22), proved verbatim by the same script, `shipped`
   since 2026-12-08 and 2026-12-13; Area 21's is `shipped` since 2026-12-22. Areas 30 to 32
-  have tasks since 2026-12-23 (release v1; 30 `not started`, proved verbatim, 31 and 32 `spec
-  needed`, both depending on it). The v1.5 Audio
+  have tasks since 2026-12-23 (release v1; 30 proved verbatim and `shipped` since 2026-12-24, 31
+  and 32 `spec needed`, both depending on it), and Area 34 since 2026-12-24 (`not started`). The v1.5 Audio
   transitions task still has its
   title of 2026-10-27 (crossfade, fade through silence, J and L offsets, sync offset), where
   the row reads "the sync-offset UI and the strip's split transition bar"; to align in a
@@ -841,7 +851,7 @@ fix's on 2026-11-30.
 
 Area 30's (2026-12-23 and 24, `area/timecode`) are the first rows below, numbered G-300 to G-349
 here only. The ones he was asked about, at its plan and its stops, he took as built; the smaller
-ones marked "in the brief" wait for his `approved`.
+ones, marked "approved 2026-12-24", were answered with its `approved`, as built.
 Area 33's stage 4 (2026-12-24, `area/optimize`) made the first rows below, numbered G-279 to G-292;
 they were answered with its `approved` the same day, as built, with the brief's recommended
 answers. Its stage 3 made eight, answered as built the same day: the
@@ -925,15 +935,15 @@ on 2026-11-03, and Area 4's in 7032182.
 | Spec 12 §5 | How long a longer lead lasts (G-307, G-308, G-309) | While the file is on the channel; a miss at two seconds cuts on the first frame decoded, its clock on the spot; a move's reader isn't counted against the decoder cap (Area 30, taken as built) | Starting at the first lead each time |
 | Spec 12 §5 | The next cue's clip while timecode is inside it (G-310) | Not opened ahead: its In is the wrong place (Area 30, taken as built) | Opened at In as any other |
 | Spec 12 §3 | "half a second with no good frame" (G-312) | Counted from the last good frame's end and a frame more, since a frame is known only once it is whole (Area 30, taken as built) | From the frame's start |
-| Spec 12 §6 | What the topic says while timecode is off (G-313, G-314, G-315) | `stopped` with the last label, or `silent`; LTC's level once a second even when nothing reads; the state holds `timecode` only while it is off (Area 30, in the brief) | A state of its own for off |
-| Spec 12 §4 and §6 | Inputs nothing here reads (G-316, G-317, G-318) | A kind only a later version knows is kept and counts as none; one nothing can read is `absent`; a device that came back is `silent` until it reads (Area 30, in the brief) | Refusing the file |
-| Spec 12 §4 | A start garbled by hand on disk (G-321, G-322) | It reads as no start, and an edit refuses it; a missing file keeps its setting and follows once it is back (Area 30, in the brief) | Refusing the document |
+| Spec 12 §6 | What the topic says while timecode is off (G-313, G-314, G-315) | `stopped` with the last label, or `silent`; LTC's level once a second even when nothing reads; the state holds `timecode` only while it is off (Area 30, approved 2026-12-24) | A state of its own for off |
+| Spec 12 §4 and §6 | Inputs nothing here reads (G-316, G-317, G-318) | A kind only a later version knows is kept and counts as none; one nothing can read is `absent`; a device that came back is `silent` until it reads (Area 30, approved 2026-12-24) | Refusing the file |
+| Spec 12 §4 | A start garbled by hand on disk (G-321, G-322) | It reads as no start, and an edit refuses it; a missing file keeps its setting and follows once it is back (Area 30, approved 2026-12-24) | Refusing the document |
 | Spec 12 §5 | A late file whose timecode leaves it meanwhile (G-323, G-325) | It comes up on its first or last frame, from a reader opened there; with less than a lead left, nothing is opened (Area 30, taken as built) | On the first frame decoded, mid-song |
-| Spec 12 §5 | A reader ready just past its moment (G-324) | Up to two frames late it still lands, its clock on the spot; later is a miss (Area 30, in the brief) | Any lateness is a miss |
+| Spec 12 §5 | A reader ready just past its moment (G-324) | Up to two frames late it still lands, its clock on the spot; later is a miss (Area 30, approved 2026-12-24) | Any lateness is a miss |
 | Spec 12 §5 | What a state is called (G-326, G-327) | A file playing by itself that reaches its end and holds is "At its end"; one let go stays "Let go" while timecode is off (Area 30, taken as built) | "Timecode off" for every file |
 | Spec 12 §5 | What a late file's channel says (G-328, G-343) | The app, OSC and the log have the write at once; the screens keep what was there until it comes up, and its transition is said then (Area 30, taken as built) | Everything waiting for the picture |
-| Spec 12 §5 | Stop then Play, and a file whose timecode dies early (G-329, G-330, G-332) | Back to its first frame, then its spot; one still on its first frame goes on waiting; Run On after a relaunch counts from the relaunch (Area 30, in the brief) | When it stops applied from the cue |
-| Spec 12 §5 | A `state` fire that changes what a playing file follows (G-331) | It plays on until timecode runs, or by itself once it follows nothing (Area 30, in the brief) | Back to its first frame |
+| Spec 12 §5 | Stop then Play, and a file whose timecode dies early (G-329, G-330, G-332) | Back to its first frame, then its spot; one still on its first frame goes on waiting; Run On after a relaunch counts from the relaunch (Area 30, approved 2026-12-24) | When it stops applied from the cue |
+| Spec 12 §5 | A `state` fire that changes what a playing file follows (G-331) | It plays on until timecode runs, or by itself once it follows nothing (Area 30, approved 2026-12-24) | Back to its first frame |
 | Spec 12 §7 | When the readout is red (G-333) | A live file waits, is frozen or runs on, and timecode isn't running (Area 30, taken as built) | Only for a frozen one |
 | Spec 12 §7 | What the inspector starts at (G-334, G-335) | Run On at 5 s; At a Timecode needs one before Save; a cue's own Loop becomes Hold, an item's is kept and shows as Hold (Area 30, taken as built) | Choices left empty |
 | Spec 12 §7 | A file let go (G-336) | It shows Play even while it plays on: Play puts it back on timecode (Area 30, taken as built) | Pause |
@@ -941,7 +951,7 @@ on 2026-11-03, and Area 4's in 7032182.
 | Spec 12 §7 | Timecode Start… (G-338, G-339, G-340) | In every song's menu, disabled where the list is missing; Set on an unchanged start sends it again only when another rate is coming in; an emptied field clears it (Area 30, taken as built) | Only where the song uses timecode |
 | Spec 12 §7 | The command browser (G-341, G-342) | A timecode is typed as the command has it, `03:00:00:00 rate 25`; a playlist item offers only its kind's field (Area 30, taken as built) | The rate coming in, added by itself |
 | Spec 10 §18 | The inspector's two rows in a longer language (G-344) | The words after the fields give way; the fields' labels say them (Area 30, taken as built) | Narrower menus, cut short |
-| Spec 12 §3 | When MTC counts (G-345, G-347) | After two positions in a row, four frames; a reading's moment is the mean of its eight messages, and positions up to 15 ms out still follow (Area 30, in the brief) | One position, which a damaged one could move files by |
+| Spec 12 §3 | When MTC counts (G-345, G-347) | After two positions in a row, four frames; a reading's moment is the mean of its eight messages, and positions up to 15 ms out still follow (Area 30, approved 2026-12-24) | One position, which a damaged one could move files by |
 | Spec 12 §3 | 23.976 and 29.97 by MTC, which it names 24 and 30 (G-346) | Told by the length of their frames, in under a second or up to a dozen; until then the rate last run at, or the one named. A file joined mid-song may be moved once when it settles (Area 30, taken as built) | A setting for the rate |
 | Spec 12 §3 | A full-frame message (G-348) | Its label shows, stopped, once timecode isn't running; it isn't sent on `/o/timecode/position` (Area 30, taken as built) | Shown at once |
 | Spec 10 §3 | The MIDI sources listed (G-349) | On every Mac, once its outputs are open, whether or not it uses timecode (Area 30, taken as built) | Only once Settings asks |
@@ -1167,8 +1177,8 @@ on 2026-11-03, and Area 4's in 7032182.
 ### Spec corrections proposed
 
 Area 30's corrections went on its branch before their code: Spec 12 §3 (how MTC is read, and what the
-tests at the Mac found), §4 to §9, with Spec 10 §3, §5, §7, §8 and §11 and Spec 11 §4; they reach
-`main` with its merge.
+tests at the Mac found), §4 to §9, with Spec 10 §3, §5, §7, §8 and §11 and Spec 11 §4; they are
+on `main` with its merge (5859282).
 
 Spec 12's corrections (its §10) were applied on Adam's acceptance, on `main` (167d769). The
 media fixes' one correction was made on their branch before its code, on the plan Adam approved
@@ -1322,11 +1332,48 @@ Found while planning Area 30 (2026-12-23), not fixed there:
 
 ## Next
 
-Area 30 waits for his `approved` (Now). **Area 34, LTC in**, can start once it is merged, at a
-restart of his choosing; its prompt is in `docs/build-order.md`. After Area 30,
-**Area 31, the timecode timeline**, then **Area 32, timecode out**, each with a page of its own
-to be written first: ask for the spec in a docs session, with Spec 12 §12, which keeps what
-Adam has said about both. Beside them, on Adam's word:
+**Area 34, LTC in** (branch `area/ltc`), in its own Nimbalyst worktree session: the next area in
+`docs/build-order.md` that can start, now that Area 30 is merged. It opens with macOS's orange
+dot: Apple's setting that hides it has to be allowed once from Recovery, and the restart ends
+every running session, so the area starts when Adam can spare the Mac for that. Nothing in
+`core/` or `engine/` runs unattended. Its prompt, verbatim from `docs/build-order.md`:
+
+```
+Area: 34, LTC in: the timecode reader. Spec: docs/specs/12-timecode.md §3 (The reader,
+macOS's answer, LTC and when it counts), §6 (the timecode request), §7 (Settings ▸
+Timecode), §8 (the orange dot, and when something fails) and §9, with
+docs/decisions/0009-timecode-reader-app.md and Spec 10 §3 (askTimecode). Starts after Area
+30 is merged, when Adam has time to restart his Mac into Recovery: the restart ends every
+running session. On main: following, song starts, the app and MTC; the TimecodeSource seam
+(engine/OEngine/Seams/TimecodeSource.swift), its lock-free mailbox and TimecodeTracker, the
+one rule for what counts, tested at LTC's pace; EngineProcess's timecodeSources, which
+answers nil for LTC; ApiHub.askTimecode, which answers conflict until something sets it;
+and Settings' LTC and Microphone rows, built and drawn, switched off by
+TimecodeSettingsPage.readsLTC. First, on Adam's word and with his restart, the orange dot:
+Apple's setting (support.apple.com/en-us/118449) allowed from Recovery and turned on, then
+dot.sh again on both screens, and on an SDI output with the card connected. Results go into
+Spec 12 §8 before any code. If the dot can't be hidden over the engine's windows, stop and
+say so. Then: the LTC decoder as plain Swift with no import at all, its own target, so its
+tests run on Linux too; Timecode Reader.app, which depends on nothing else in the
+repository, asks first, opens one channel of the named input, sends each frame to the
+engine's socket and ends when the connection closes; the timecode request, taken only from
+the reader's own process id; a keeper on AppReopener's pattern that copies the reader out
+of the bundle by its version, opens it once the audio outputs are open and again when it
+ends; askTimecode wired to tccutil and the keeper; scripts/embed-engine.sh and both CIs
+building, signing and checking it; readsLTC on. One test fails when the reader's code
+changes and its version doesn't go up, another if Project O.app ever declares microphone
+use. Stop for review with a Release build and an LTC player. Tests first (§11). Tests open
+no audio device; anything that does runs only on his word, with BlackHole (muted on his
+Mac: ask before unmuting it, and put it back). The first tests' code is in the main
+checkout's untracked .build/timecode-scratch/: src/ltc.swift writes and reads LTC, e/ has
+the reader that asks first, dot.sh and results.md. Nothing in engine/ or core/ runs
+unattended.
+```
+
+If the restart has to wait, **Area 31, the timecode timeline**, then **Area 32, timecode out**,
+can go first, each with a page of its own to be written before any code: ask for the spec in a
+docs session, with Spec 12 §12, which keeps what Adam has said about both. Beside them, on his
+word:
 
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
   the system's accessibility audit, with Area 17's panels and Area 18's Forgot Passcode….
