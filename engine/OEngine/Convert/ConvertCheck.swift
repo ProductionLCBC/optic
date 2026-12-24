@@ -14,15 +14,16 @@ import OCore
 /// The original's times are read from the file again, undecoded, so a frame
 /// its decoder let go quietly is missed here too.
 enum ConvertCheck {
-    static func check(_ made: FileConverter.Made, original: URL, converted: URL) throws {
+    /// `each` is called for every sample looked at: a long file's check can be paused, and is seen to go on.
+    static func check(_ made: FileConverter.Made, original: URL, converted: URL, each: () throws -> Void = {}) throws {
         let asset = try AssetLoading.loaded(converted, precise: true)
         guard let track = asset.tracks(withMediaType: .video).first else { throw ConvertError.check("it has no picture") }
 
-        let wanted = try shownTimes(of: AssetLoading.loaded(original, precise: true))
+        let wanted = try shownTimes(of: AssetLoading.loaded(original, precise: true), each: each)
         guard wanted.count == made.times.count else {
             throw ConvertError.check("\(made.times.count) frames were read of the \(wanted.count) the original shows")
         }
-        let times = try shownTimes(of: asset)
+        let times = try shownTimes(of: asset, each: each)
         guard times.count == wanted.count else { throw ConvertError.check("it has \(times.count) frames of \(wanted.count)") }
         let tick = CMTime(value: 1, timescale: max(1, track.naturalTimeScale))
         for (index, pair) in zip(times, wanted).enumerated() where CMTimeCompare(CMTimeAbsoluteValue(CMTimeSubtract(pair.0, pair.1)), tick) >= 0 {
@@ -47,7 +48,7 @@ enum ConvertCheck {
 
     /// The time of every frame a file shows, in order, without decoding one:
     /// the samples its reader gives that are shown and not only decoded from.
-    static func shownTimes(of asset: AVAsset) throws -> [CMTime] {
+    static func shownTimes(of asset: AVAsset, each: () throws -> Void = {}) throws -> [CMTime] {
         guard let track = asset.tracks(withMediaType: .video).first(where: \.isDecodable) ?? asset.tracks(withMediaType: .video).first else { throw ConvertError.noPicture }
         let reader = try AVAssetReader(asset: asset)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
@@ -58,6 +59,7 @@ enum ConvertCheck {
         let range = track.timeRange
         var times: [CMTime] = []
         while let sample = output.copyNextSampleBuffer() {
+            try each()
             guard CMSampleBufferGetNumSamples(sample) > 0 else { continue }
             let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[CFString: Any]]
             if attachments?.first?[kCMSampleAttachmentKey_DoNotDisplay] as? Bool == true { continue }

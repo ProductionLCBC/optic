@@ -81,7 +81,10 @@ public final class FileConverter: @unchecked Sendable {
         do {
             let made = try convert()
             try gate.pass()
-            try ConvertCheck.check(made, original: source, converted: destination)
+            try ConvertCheck.check(made, original: source, converted: destination) {
+                try gate.pass()
+                progress(1)
+            }
             return ConversionResult(frames: made.times.count, silenceMs: made.silenceMs)
         } catch {
             try? FileManager.default.removeItem(at: destination)
