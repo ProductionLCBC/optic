@@ -111,12 +111,17 @@ extension Fold {
             let found = context.media(m.ref)
             let pool = found.entry?.defaults
             let end = Self.endAction(write: m, item: pool)
+            // Spec 3 §4 as corrected 2026-12-23 — how it follows timecode; "An instance set to follow never has
+            // `endBehavior` `loop`: a Loop is Hold."
+            let timecode = mediaTimecode(m, item: found.entry)
+            let behavior = timecode != nil && end.behavior == .loop ? .hold : end.behavior
             restart = current.media?.ref == m.ref
             newContent = .media(MediaInstance(
-                ref: m.ref, inMs: m.inMs ?? pool?.trimInMs, outMs: m.outMs ?? pool?.trimOutMs, loop: end.behavior == .loop,
+                ref: m.ref, inMs: m.inMs ?? pool?.trimInMs, outMs: m.outMs ?? pool?.trimOutMs, loop: behavior == .loop,
                 gainOverride: m.gain ?? pool?.gain, syncOffsetMs: m.syncOffsetMs ?? pool?.syncOffsetMs,
                 startedAtFrame: frame, transport: .playing,
-                endBehavior: end.behavior, endTransition: end.transition, endOffsetMs: end.offsetMs, missing: found.missing))
+                endBehavior: behavior, endTransition: end.transition, endOffsetMs: end.offsetMs, timecode: timecode,
+                missing: found.missing))
         case .text(let fields):
             // Spec 3 §4 — Text: "If the fields and the provenance are identical
             // to the current ones, the result is `noop` ... Identical fields
@@ -336,6 +341,9 @@ extension Fold {
     /// Spec 3 §4 — "`play`, `pause` and `stop` change `transport`; `stop` also
     /// resets the playhead by setting `startedAtFrame` to the landing frame
     /// and `transport: stopped`. These are `noop` on non-media content."
+    ///
+    /// As corrected 2026-12-23 (Spec 12 §5) — "On an instance set to follow timecode, `pause`, `stop` and `seek` also set
+    /// `released`; `play` clears it and is `applied` even when the instance was playing".
     mutating func transport(_ number: Int, _ mode: TransportMode, command: Command) -> Bool {
         guard var channel = state.channels[number], var media = channel.content.media else { return false }
         switch mode {
@@ -345,7 +353,8 @@ extension Fold {
             media.transport = .stopped
             media.startedAtFrame = frame
         }
-        guard channel.content != .media(media) else { return false }
+        media.timecode?.released = mode != .play
+        guard channel.content != .media(media) || (mode == .play && media.timecode != nil) else { return false }
         channel.content = .media(media)
         state.channels[number] = channel
         effects.append(.applied(command))
@@ -359,8 +368,11 @@ extension Fold {
     mutating func seek(_ number: Int, ms: Int) -> Bool {
         guard var channel = state.channels[number], var media = channel.content.media, !media.missing else { return false }
         if MediaResolver.resolve(media.ref, library: context.library, machine: context.machine)?.entry.kind == .image { return false }
-        if media.transport == .stopped {
-            media.transport = .paused
+        let before = media
+        if media.transport == .stopped { media.transport = .paused }
+        // Spec 12 §5 — "Pause, Stop and seek let the file go".
+        media.timecode?.released = true
+        if media != before {
             channel.content = .media(media)
             state.channels[number] = channel
         }
@@ -376,6 +388,8 @@ extension Fold {
     mutating func endBehavior(_ number: Int, _ mode: EndBehavior, transition: TransitionSetting?, offsetMs: Int?,
                               command: Command) -> Bool {
         guard var channel = state.channels[number], var media = channel.content.media else { return false }
+        // Spec 3 §4 as corrected 2026-12-23 — on an instance set to follow timecode "`end loop` is a `noop`".
+        if mode == .loop, media.timecode != nil { return false }
         let before = media
         media.endBehavior = mode
         if mode == .clear {

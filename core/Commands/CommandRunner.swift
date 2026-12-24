@@ -255,6 +255,9 @@ struct Runner {
     var state: ShowState
     /// The projection's context; its roots follow the group's edits.
     var context: ProjectionContext
+    /// Spec 3 §4, Timecode — the cue being fired while its commands replay one at a time, as `Fold.firing` is in the
+    /// whole fold, so both passes start a file by the same song.
+    var firingCue: CuePosition?
     let editing: EditContext
     var executed: [ExecutedCommand] = []
     /// Spec 5 §2 — an edit sent directly that the edit path refused: the run
@@ -392,6 +395,7 @@ struct Runner {
         projectionContext.source = source
         let before = state
         var fold = Fold(state: before, context: projectionContext)
+        fold.firing = firingCue
         fold.apply(command, source: source, nesting: nesting)
         let (after, effects) = (fold.state, fold.effects)
 
@@ -403,6 +407,7 @@ struct Runner {
             // makes, and the pointer; cues fired deeper log their own.
             let boundary = before.pointer?.listUuid != position.list.uuid
             var replay = Fold(state: before, context: projectionContext)
+            replay.firing = position
             if boundary, !position.list.trackThrough { replay.resetAllAttributes() }
             var own = replay.effects
             if boundary { own.append(.boundary(list: position.list.uuid, reset: !position.list.trackThrough)) }
@@ -427,6 +432,8 @@ struct Runner {
                                                   label: label.isEmpty ? nil : label, firedBy: firing)
             let outermost = !deferring
             deferring = true
+            let outer = firingCue
+            firingCue = position
             let firstDeferred = deferred.count
             for entry in position.cue.commands {
                 // Spec 1 §6 — a guard on a cue command is reserved and not run; the command runs unguarded.
@@ -447,6 +454,7 @@ struct Runner {
                     makeGroupID: makeGroupID, makeUUID: makeUUID)
                 cueFire = nil
             }
+            firingCue = outer
             // A cue that holds only edits: the first of them opens its group.
             if let cueFire, let first = deferred[firstDeferred...].firstIndex(where: { $0.group == cueGroup }) {
                 deferred[first].fire = cueFire

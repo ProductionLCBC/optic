@@ -91,6 +91,7 @@ struct Checker {
         try references(command)
         try ranges(command)
         try endActions(command)
+        try timecode(command)
         try media(command)
         try macros(command)
         if let condition { try check(condition) }
@@ -324,6 +325,14 @@ struct Checker {
         default:
             break
         }
+    }
+
+    /// Spec 2 §8 as corrected 2026-12-23 — "a media write that follows timecode doesn't say `loop`, and its timecode is
+    /// as Spec 12 §4 has it, `badValue` otherwise".
+    func timecode(_ command: Command) throws {
+        guard case .channelWrite(let write) = command, case .media(let m) = write.content, let timecode = m.timecode else { return }
+        if m.loop, timecode.follow?.follows == true { throw reject(.badValue, "a file that follows timecode doesn't loop") }
+        if let problem = timecode.problem { throw reject(.badValue, problem) }
     }
 
     /// Spec 1 §2 as corrected 2026-12-08 — "A clear with its own transition, a media write's end action and an item's

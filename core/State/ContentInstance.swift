@@ -38,12 +38,16 @@ public struct MediaInstance: Codable, Equatable, Sendable {
     public var endTransition: TransitionSetting?
     /// Spec 3 §2 as corrected 2026-12-08 — how long before the out-point a Clear starts; none for its transition's length.
     public var endOffsetMs: Int?
+    /// Spec 3 §2 as corrected 2026-12-23 — how it follows timecode, its start worked out as the write landed (Spec 12
+    /// §4); none when it doesn't, or on a machine with no timecode input.
+    public var timecode: MediaTimecode?
     public var missing: Bool
 
     public init(ref: String, inMs: Int? = nil, outMs: Int? = nil, loop: Bool = false,
                 gainOverride: Double? = nil, syncOffsetMs: Int? = nil, startedAtFrame: Int,
                 transport: Transport = .playing, endBehavior: EndBehavior = .hold,
-                endTransition: TransitionSetting? = nil, endOffsetMs: Int? = nil, missing: Bool = false) {
+                endTransition: TransitionSetting? = nil, endOffsetMs: Int? = nil,
+                timecode: MediaTimecode? = nil, missing: Bool = false) {
         self.ref = ref
         self.inMs = inMs
         self.outMs = outMs
@@ -55,6 +59,7 @@ public struct MediaInstance: Codable, Equatable, Sendable {
         self.endBehavior = endBehavior
         self.endTransition = endTransition
         self.endOffsetMs = endOffsetMs
+        self.timecode = timecode
         self.missing = missing
     }
 }

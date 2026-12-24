@@ -505,6 +505,7 @@ struct CommandParser {
         guard let t = next() else { throw reject(.missingArgument, "media needs an id (sha256:...)") }
         guard case .word(let w) = t else { throw reject(.badArgument, "media needs an id (sha256:...), not \(t.described)") }
         var content: [String: JSONValue] = ["kind": .string("media"), "ref": .string(try mediaRef(w))]
+        var timecode: [String: JSONValue] = [:]
         loop: while let option = peekWordLower() {
             switch option {
             case "in", "out":
@@ -522,6 +523,16 @@ struct CommandParser {
                 guard content["end"] == nil else { throw reject(.duplicateOption, "end given twice") }
                 advance()
                 content["end"] = try parseEnd()
+            case "timecode":
+                // Spec 12 §6 — `timecode song [offset DURATION] | timecode at TIMECODE [rate RATE] | timecode off`.
+                guard timecode["follow"] == nil else { throw reject(.duplicateOption, "timecode given twice") }
+                advance()
+                timecode.merge(try parseTimecodeFollow()) { _, new in new }
+            case "onstop":
+                // Spec 12 §6 — `onstop freeze | onstop runon DURATION | onstop play`.
+                guard timecode["stop"] == nil else { throw reject(.duplicateOption, "onstop given twice") }
+                advance()
+                timecode.merge(try parseTimecodeStop()) { _, new in new }
             case "gain":
                 // Area 3 plan, decision 3: `gain DB` followed by a scope is the rider.
                 guard case .number(let lexeme)? = token(at: 1) else { break loop }
@@ -539,7 +550,62 @@ struct CommandParser {
                 break loop
             }
         }
+        if !timecode.isEmpty { content["timecode"] = .object(timecode) }
         return content
+    }
+
+    /// Spec 12 §6 — what follows the word `timecode` in a media write: what the file follows, as the `timecode` object
+    /// of Spec 12 §4. "RATE ... stands for the object's `rate` and `drop`."
+    mutating func parseTimecodeFollow() throws -> [String: JSONValue] {
+        guard let t = next() else { throw reject(.missingArgument, "timecode needs song, at or off") }
+        guard case .word(let w) = t else { throw reject(.badArgument, "timecode needs song, at or off, not \(t.described)") }
+        switch w.lowercased() {
+        case "off":
+            return ["follow": .string("off")]
+        case "song":
+            var out: [String: JSONValue] = ["follow": .string("song")]
+            if peekWordLower() == "offset" {
+                advance()
+                let ms = try keywordDurationMs("offset")
+                if ms != 0 { out["offsetMs"] = .number(Double(ms)) }
+            }
+            return out
+        case "at":
+            guard let t = next() else { throw reject(.missingArgument, "timecode at needs a timecode, HH:MM:SS:FF") }
+            guard case .word(let tc) = t, TimecodeLabel(tc) != nil else {
+                throw reject(.badArgument, "timecode at needs a timecode, HH:MM:SS:FF, not \(t.described)")
+            }
+            var out: [String: JSONValue] = ["follow": .string("at"), "tc": .string(tc)]
+            if peekWordLower() == "rate" {
+                advance()
+                let names = TimecodeRate.allCases.map(\.name).joined(separator: ", ")
+                guard let t = next() else { throw reject(.missingArgument, "rate needs one of \(names)") }
+                let word: String
+                switch t {
+                case .number(let n): word = n
+                case .word(let w): word = w
+                default: throw reject(.badArgument, "rate needs one of \(names), not \(t.described)")
+                }
+                guard let rate = TimecodeRate(name: word) else { throw reject(.badArgument, "rate needs one of \(names), not \(word)") }
+                out["rate"] = .object(["num": .number(Double(rate.rate.num)), "den": .number(Double(rate.rate.den))])
+                if rate.drop { out["drop"] = .bool(true) }
+            }
+            return out
+        default:
+            throw reject(.badArgument, "timecode needs song, at or off, not \(w)")
+        }
+    }
+
+    /// Spec 12 §6 — what follows the word `onstop`: what the file does when timecode stops.
+    mutating func parseTimecodeStop() throws -> [String: JSONValue] {
+        guard let t = next() else { throw reject(.missingArgument, "onstop needs freeze, runon or play") }
+        guard case .word(let w) = t else { throw reject(.badArgument, "onstop needs freeze, runon or play, not \(t.described)") }
+        switch w.lowercased() {
+        case "freeze": return ["stop": .string("freeze")]
+        case "play": return ["stop": .string("play")]
+        case "runon": return ["stop": .string("runOn"), "runOnMs": .number(Double(try keywordDurationMs("runon")))]
+        default: throw reject(.badArgument, "onstop needs freeze, runon or play, not \(w)")
+        }
     }
 
     /// Spec 1 §4 — a media id is `sha256:` and 64 lowercase hex characters;

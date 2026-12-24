@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://project-o.lcbcchurch.com/schemas/list.schema.json",
   "title": "lists/NNN-slug.json, lists-local/NNN-slug.json, versions/NNN/vNNNN.json",
-  "description": "Spec 1 §2 — List (a master): title, author, copyright, ccli, trackThrough, version, cues, timeline (reserved). A local copy adds provenance {masterUuid, masterVersion, detachedAt}. Cue: uuid, label, section, sectionUuid and sectionHue (optional, Spec 7 §2), note, trigger, advanceAfterMs, commands (§6).",
+  "description": "Spec 1 §2 — List (a master): title, author, copyright, ccli, trackThrough, version, cues, timeline ({start}, the rest reserved). A local copy adds provenance {masterUuid, masterVersion, detachedAt}. Cue: uuid, label, section, sectionUuid and sectionHue (optional, Spec 7 §2), note, trigger, advanceAfterMs, commands (§6).",
   "type": "object",
   "required": ["schema", "app", "kind", "number", "uuid", "title", "author", "copyright", "ccli", "trackThrough", "version", "cues", "timeline"],
   "properties": {
@@ -18,7 +18,7 @@
     "trackThrough": { "type": "boolean" },
     "version": { "type": "integer", "minimum": 0 },
     "cues": { "type": "array", "items": { "$ref": "#/$defs/cue" } },
-    "timeline": { "type": ["object", "null"] },
+    "timeline": { "type": ["object", "null"], "properties": { "start": { "$ref": "#/$defs/timecodeStart" } }, "description": "Spec 1 §2 — null, or {start}, the song's own start in timecode (Spec 12 §4); its other keys are reserved." },
     "provenance": {
       "type": "object",
       "required": ["masterUuid", "masterVersion", "detachedAt"],
@@ -30,6 +30,9 @@
     }
   },
   "$defs": {
+    "tc": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]:[0-2][0-9]$" },
+    "tcRate": { "type": "object", "required": ["num", "den"], "properties": { "num": { "type": "integer", "minimum": 1 }, "den": { "type": "integer", "minimum": 1 } } },
+    "timecodeStart": { "type": "object", "required": ["tc"], "properties": { "tc": { "$ref": "#/$defs/tc" }, "rate": { "$ref": "#/$defs/tcRate" }, "drop": { "type": "boolean" } }, "description": "Spec 12 §4 — a label, with the rate and drop-frame that were being read when it was typed." },
     "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
     "guard": {
       "type": "object",

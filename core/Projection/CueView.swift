@@ -87,8 +87,16 @@ public enum CueView {
         walk(list, through: index, library: library, machine: machine, missing: missing, variables: variables, chips: false).map(\.state)
     }
 
+    /// Spec 3 §5, "Firing with `state`" — the states before the cue at `firing`, their files following timecode from the
+    /// start of the song as it is being fired (Spec 12 §4).
+    static func states(of list: List, through index: Int, library: Library, machine: Machine, missing: Set<String>,
+                       firing: CuePosition) -> [ShowState] {
+        walk(list, through: index, library: library, machine: machine, missing: missing, variables: { _, _ in nil }, chips: false,
+             firing: firing).map(\.state)
+    }
+
     private static func walk(_ list: List, through index: Int?, library: Library, machine: Machine, missing: Set<String>,
-                             variables: @escaping @Sendable (String, ShowState) -> String?, chips: Bool) -> [Step] {
+                             variables: @escaping @Sendable (String, ShowState) -> String?, chips: Bool, firing: CuePosition? = nil) -> [Step] {
         var state = ShowState.fresh(library: library, machine: machine)
         // The channels whose content this list has written or cleared so far.
         var touched: Set<Int> = []
@@ -101,7 +109,10 @@ public enum CueView {
                                             variables: { name in variables(name, before) })
             context.firesPlainly = true
             let commands = cue.commands.map(\.command)
-            let (after, effects) = project(before, commands, context: context)
+            var fold = Fold(state: before, context: context)
+            fold.firing = firing
+            for command in commands { fold.apply(command, source: context.source, nesting: .top) }
+            let (after, effects) = (fold.state, fold.effects)
             state = after
             var drawn = after
             drawn.pointer = LivePointer(listUuid: list.uuid, cueUuid: cue.uuid)
@@ -244,6 +255,8 @@ public enum CueView {
         y.startedAtFrame = 0
         x.transport = .playing
         y.transport = .playing
+        x.timecode?.released = false
+        y.timecode?.released = false
         return x == y
     }
 

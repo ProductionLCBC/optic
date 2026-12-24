@@ -71,6 +71,9 @@ struct Fold {
     var state: ShowState
     var effects: [Effect] = []
     let context: ProjectionContext
+    /// Spec 3 §4, Timecode — "the item and list of the cue being fired, which the pointer doesn't name until the cue's
+    /// commands have run": set while a cue's commands apply, nil for a write no cue makes.
+    var firing: CuePosition?
 
     /// Spec 2 §5 — "A macro can call another macro up to 8 deep. Every macro
     /// entered and every cue fired inside one group uses up one of the 8

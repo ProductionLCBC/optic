@@ -58,7 +58,7 @@ extension Editor {
     /// Spec 5 §6, check 3 — the path names one of the defaults; the entry's
     /// other fields are "read from the file".
     func mediaField(_ path: String) throws -> String {
-        let fields = ["trimInMs", "trimOutMs", "loop", "gain", "grade", "syncOffsetMs", "defaultChannel", "thumbnailMs", "end"]
+        let fields = ["trimInMs", "trimOutMs", "loop", "gain", "grade", "syncOffsetMs", "defaultChannel", "thumbnailMs", "end", "timecode"]
         if path.hasPrefix("defaults.") {
             let field = String(path.dropFirst("defaults.".count))
             guard fields.contains(field) else { throw reject(.unknownPath, "a media item's defaults have no \(field)") }
@@ -84,6 +84,7 @@ extension Editor {
         case "syncOffsetMs": return number(d.syncOffsetMs)
         case "thumbnailMs": return number(d.thumbnailMs)
         case "end": return d.end.flatMap { try? JSONCoding.encode($0) } ?? .null
+        case "timecode": return d.timecode.flatMap { try? JSONCoding.encode($0) } ?? .null
         default: return number(d.defaultChannel)
         }
     }
@@ -113,6 +114,30 @@ extension Editor {
             }
         }
         return end
+    }
+
+    /// Spec 8 §5 as corrected 2026-12-23 — "`defaults.timecode` is checked as Spec 12 §4 has it, `badValue` otherwise. It
+    /// is written only when set; on a still it is kept and does nothing".
+    func timecodeDefault(_ value: JSONValue) throws -> TimecodeSetting? {
+        if value.isNull { return nil }
+        let setting: TimecodeSetting
+        do {
+            setting = try JSONCoding.decode(TimecodeSetting.self, from: value)
+        } catch {
+            throw reject(.badValue, "defaults.timecode is null or what the file follows and does on a stop: \(JSONCoding.describe(error))")
+        }
+        if let problem = setting.problem { throw reject(.badValue, problem) }
+        return setting
+    }
+
+    /// Spec 5 §6, step 4 — a start an edit sets: null for none, or a timecode as Spec 12 §4 has it.
+    func timecodeStart(_ value: JSONValue) throws -> TimecodeStart? {
+        if value.isNull { return nil }
+        guard case .object = value, let start = try? JSONCoding.decode(TimecodeStart.self, from: value) else {
+            throw reject(.badValue, "a start is null or {\"tc\": \"HH:MM:SS:FF\"}, with the rate and drop it was typed at")
+        }
+        if let problem = start.problem { throw reject(.badValue, problem) }
+        return start
     }
 
     /// Spec 5 §6, checks 4 and 5 — one default, typed and range-checked.
@@ -169,6 +194,8 @@ extension Editor {
             d.thumbnailMs = ms
         case "end":
             d.end = try endDefault(value, of: entry)
+        case "timecode":
+            d.timecode = try timecodeDefault(value)
         default:
             let n = try integer()
             if let n, library.channel(n) == nil { throw reject(.unknownReference, "there is no channel \(n)") }

@@ -45,6 +45,10 @@ extension Fold {
             if !list.trackThrough { resetAllAttributes() }
             effects.append(.boundary(list: list.uuid, reset: !list.trackThrough))
         }
+        // Spec 12 §4 — the cue's writes, and the state it takes up, start by the song being fired.
+        let outer = firing
+        firing = position
+        defer { firing = outer }
         if withState, !context.firesPlainly { takeUpState(before: position) }
 
         let source = CommandSource(kind: .cue, list: list.uuid, cue: cue.uuid, playlist: position.playlist?.uuid)

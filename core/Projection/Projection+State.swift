@@ -22,7 +22,7 @@ extension Fold {
         guard position.cueIndex > 0 else { return }
         let list = position.list
         let library = context.library, machine = context.machine
-        let steps = CueView.states(of: list, through: position.cueIndex - 1, library: library, machine: machine, missing: context.missing)
+        let steps = CueView.states(of: list, through: position.cueIndex - 1, library: library, machine: machine, missing: context.missing, firing: position)
         guard let target = steps.last else { return }
         // The channels the cues before it touched: any whose state a step changed, from a fresh state.
         var touched: Set<Int> = []
@@ -53,6 +53,11 @@ extension Fold {
                         playing.endBehavior = clip.endBehavior
                         playing.endTransition = clip.endTransition
                         playing.endOffsetMs = clip.endOffsetMs
+                        // Spec 3 §5 as corrected 2026-12-23 — "and the timecode setting"; Spec 12 §5 — it "leaves a file
+                        // that is already playing in its state, let go included".
+                        let released = playing.timecode?.released ?? false
+                        playing.timecode = clip.timecode
+                        playing.timecode?.released = released
                         to = .media(playing)
                         if to != from {
                             channel.content = to
