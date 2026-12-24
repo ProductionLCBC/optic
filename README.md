@@ -32,6 +32,7 @@ Every output gets a frame on every refresh. If a new frame is late, the previous
 - Presets that control how text looks on each output, and a lyric editor where each break in the text becomes a cue.
 - Live text for the time, date, countdown timers and popups. Captions can be sent in over OSC.
 - Imported media is copied into the app's media pool and identified by a hash of its contents. You can set in and out points, pick a thumbnail frame, and choose what happens when a clip ends. It can loop, hold the last frame, or clear with a fade that's timed to finish as the clip does.
+- Clips that wouldn't play right, like sideways or HDR phone video, are converted in the background as they're imported. A folder of songs can play as one item, with each song crossfading into the next.
 - Missing media is flagged in the app instead of breaking the show.
 - Show mode has the cue grid, the live channels, the preview and keyboard control. Edit mode adds tracking lanes, an inspector, and editors for stacks, channels, presets, color grades, transitions and macros.
 - A settings window, and an operator lock with its passcode stored in the Keychain.
@@ -43,7 +44,7 @@ Every output gets a frame on every refresh. If a new frame is late, the previous
 
 Everything planned for the first Sunday is built. What's left before then is more testing by hand, and fixing what it turns up.
 
-Timecode comes next. Videos and sound files will be able to follow LTC or MTC, so they stay with a band that plays to a track. Alongside it, clips that wouldn't play right, like sideways or HDR phone video, will be converted as they're imported, and a folder of songs will play as one item. That part is built and being tested now. A timeline for firing cues at set times comes later, and then sending timecode out.
+Timecode comes next. Videos and sound files will be able to follow LTC or MTC, so they stay with a band that plays to a track. A timeline for firing cues at set times comes later, and then sending timecode out.
 
 After the first Sunday, the plan is to add NDI output, live camera and capture inputs, sharing the library between campuses, undo for live actions, a pre-flight check before each service, a scheduler, and export and import.
 

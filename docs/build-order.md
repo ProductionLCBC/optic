@@ -63,7 +63,7 @@ Adam accepted Spec 13 on 2026-12-23. The media fixes of `fix/media-starts` came 
 
 | # | Area | Spec | Status |
 | --- | --- | --- | --- |
-| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | in review |
+| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | shipped |
 
 ## v1.5 — after the pilot
 

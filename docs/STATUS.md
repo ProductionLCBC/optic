@@ -48,78 +48,14 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 30 | Timecode in, and files that follow it: LTC through a reader app of its own, following per file, song starts, the readout and Settings, then MTC | `specs/12-timecode.md` | in progress | Started on 2026-12-23 on `area/timecode`, its plan approved, beside Area 33. Four stages, stopping for his review after the second and the third. Stage 3, the app, is built and waits for his look (f58de15); MTC is next, and reading LTC waits for the orange dot, which needs his restart. |
 | 31 | The timecode timeline (edit mode): cues that fire at a time, times typed, grabbed or recorded, the internal clock | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
 | 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | not started | Spec needed first, after Area 30: a page of its own. |
-| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | brief waiting for approval | Built on `area/optimize` in four stages from 2026-12-23, beside Area 30: the rules, the engine converting and the engine's audio sets reviewed at their stops (ba02edb, 70bcae5, c5b4803), then the app (499ab94). Its brief, with its readings (G-279 to G-292), waits for his `approved`, after his try. Still to be tried: a real iPhone clip, which he doesn't have for now, and a set on a real sound device. |
+| 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | merged | Adam's `approved` on 2026-12-24 as built, with every reading in the brief and its recommended answers, and no soak before the merge; `area/optimize` merged into `main` with `--no-ff` (b96d986), its code the same as 499ab94's, which `scripts/ci-local.sh` and the branch's full hosted run had passed, pushed, task `shipped`. Built in four stages from 2026-12-23, beside Area 30. Still to be tried: a real iPhone clip, when he has one, and a set on a real sound device. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, matching loudness, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02; Optimize on import became Area 33, and matching loudness a row, on 2026-12-23. |
 | v2 | Slide designer, Art-Net timecode and the playlist timeline, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
 
-**Area 33, optimize on import and audio sets, is built and waits for Adam's `approved`** on
-`area/optimize` (499ab94, pushed), in the worktree `.claude/worktrees/area-optimize`, its plan
-approved on 2026-12-23. It has four stages: the rules in `core/`, the engine converting, the
-engine's audio sets, and the app. The first three were reviewed at their stops (ba02edb, 70bcae5,
-c5b4803); stage 4's readings come with the brief. None of it is on `main`. His answers to the plan corrected Spec 13 §5, §7, §8, §9 and §12, Spec 10
-§3 and §7 and Spec 8 §3 on the branch before any code (05bf1b9). Built since, as rules with
-no engine behind them yet: why a video is converted, from what its file says; what an import
-does with an original it has seen before; the one step Optimize ends in; the four new
-commands; audio sets made, edited, deleted, undone and restored; a set's timeline, sample by
-sample; and `skip` and `back`. He took stage 1's readings as built on 2026-12-23 (Spec
-interpretations, G-247 to G-259).
-
-Stage 2 is the engine converting. Dropping in a file that wouldn't play right, or a very large
-one, now converts it beside the show, by a program of its own at background priority: every
-frame at its own time, upright, with square pixels and whole frames, in Rec. 709, its sound to
-the picture's end. The new file is opened again and held against the original before it counts,
-and the library keeps only that one. Files that need nothing pass the line. Use the Original,
-Cancel and Optimize work as commands; the pool shows none of it until stage 4, and until then
-the command browser has no forms for them. The engine pauses the converter at the first sign
-the show needs the Mac and lets it go on after five clear seconds. Files nobody had tried came
-first: P3 and BT.2020 without HDR, mirrored, interlaced and non-square clips, 5.1 sound, and
-public AV1, DV and MPEG-2 files all convert right. MPEG-2 coded a field at a time doesn't, since
-macOS decodes it to nothing: it is refused, as DV and HDV in `.avi` and raw `.dv`, which macOS
-can't read, always were. An independent review found thirteen faults, none of
-which could reach a screen; twelve are fixed, and the last is reading G-270. He took its
-readings as built the same day (G-260 to G-270). Converting beside the heavier show cost it
-nothing (2026-12-23, `ConvertBesideShowTests`, release, headless): through 140 seconds of its
-list alone and 140 with 4K HDR clips converting one after another, no late frame and no missed
-sound either way, seven 30-second clips done, one pause. The bench's own timer woke over 2 ms
-late on 79 of 8,400 ticks beside the conversions and 7 without; no tick took too long. One check is owed: a real iPhone clip,
-which he doesn't have for now. `scripts/ci-local.sh` and the branch's hosted Linux job are green.
-One tooling fault was found on the way and fixed on the branch (70bcae5): an app built over an
-earlier one, with only its engine changed, kept its old signature.
-
-Stage 3 is the engine playing audio sets. A set on a channel is one long sound: its songs in
-turn, each crossing into the next, at their own gains, with its position, time left, seek, pause,
-stop, end action and relaunch over the whole of it. `skip` and `back` move over a second while it
-plays and stay paused otherwise. A song that can't be read is skipped and named in the errors
-badge. Every song it had when it was written is on air. `media import "PATH" set` makes one of a
-folder. The app shows none of this until stage 4. Every sample over an hour is held against the
-timeline, with tones for songs; whole engine runs use real files and no sound device. An
-independent review found two serious faults, both in sets that end in Hold or Clear: one went
-silent for good when its last song couldn't be read, and one left at its end used more memory
-every second. They and the smaller ones are fixed, those two and most of the others with a test
-that failed first, and a thousand random runs of presses, loop changes and failing files find nothing more. No set has
-been heard on a real device yet; that is for his try in stage 4, with a folder of walk-in songs.
-He took its readings as built on 2026-12-24 (G-271 to G-278).
-`scripts/ci-local.sh` and the branch's hosted Linux job are green.
-
-Stage 4 is the app. The pool shows every file being converted, how far it is, why, and about how
-long is left, with Use the Original and Cancel; a cue waits for its file, and a file dropped on a
-strip cell offers Go Live once it is ready. Items already in the library that wouldn't play right
-have an amber tag, and every video's menu has Optimize. A folder of songs asks One Set or
-Separate Files; Edit Set… has a set's name, songs, crossfade, end, gain and drop channel; and the
-strip and the Transport tab show the song playing, with Next and Previous Song. The command
-browser has the new commands' forms, and Settings ▸ Media the switch. The app's imports and sets
-run against the real engine and its converter in a test. Two independent reviews found twenty-eight
-faults, none of which could put anything on air by itself, though a second click on Go Live could
-have stopped or cleared what it had just put there. All are fixed, each with a test but for what
-only a pointer on a screen shows. One more came from a test that failed under load: a deleted item's
-file dropped again at once could come in under a second name.
-`scripts/ci-local.sh` and the branch's full hosted run are green on 499ab94, and its Release build
-is in the test-build chooser for his try. No soak was run, and nothing on his screens or sound devices.
-
-**Area 30, timecode in and files that follow it, runs beside it** on Adam's word of the same
-day, on `area/timecode`, in the worktree `.claude/worktrees/area-timecode`, its plan approved
+**Area 30, timecode in and files that follow it, is live**, begun beside Area 33 on Adam's word
+of 2026-12-23, on `area/timecode`, in the worktree `.claude/worktrees/area-timecode`, its plan approved
 on 2026-12-23. **It has stopped for his review after its third stage, the app (f58de15, pushed).** Of
 the three tests at the Mac, the microphone's passed: a reader that asks macOS first holds up no
 output, and sound already playing misses no buffer, through the question, a yes and a no. The
@@ -142,10 +78,28 @@ songs' starts in the playlist with Timecode Start…, Settings ▸ Timecode, and
 browser's forms. Its readings, G-333 to G-344, wait for his answers. `scripts/ci-local.sh` is
 green on 53b0aa8, its last code (3,535 tests), and the branch's Release build is in the test-build chooser. Nothing brings
 real timecode in yet: MTC is stage 4, and LTC waits for the dot.
-Whichever he approves first merges, and the other takes `main` in, settles the overlaps, adds
-the rule they share (a set never follows timecode, Spec 12 §5) and runs every check again.
+Area 33 merged first (b96d986), so this one takes `main` in, settles the overlaps, adds the rule
+they share (a set never follows timecode, Spec 12 §5) and runs every check again.
 Only one session at a time runs `scripts/ci-local.sh`, a timing test, or anything on his
 screens or sound devices. Area 33's readings are numbered from G-247, Area 30's from G-300.
+
+**Area 33, optimize on import and audio sets, merged** (b96d986, 2026-12-24) on Adam's
+`approved`, as built, with the brief's recommended answers: its last readings as they are (Spec
+interpretations, G-279 to G-292) and no soak before the merge. `main` now has: a file that
+wouldn't play right, or a very large one, converted as it is imported, by a program of its own at
+background priority that is paused at the first sign the show needs the Mac; the result held
+against the original before it counts, and only it kept; Use the Original, Cancel and Optimize;
+audio sets, a list of songs as one item, each crossing into the next, with Next and Previous
+Song, made from a folder or in Edit Set…; and the app's side of both, in the pool, on cues and
+strip cells, on the Transport tab, in the command browser and in Settings ▸ Media. In the
+tests every frame came through at its own time, upright, in Rec. 709, with its sound to the picture's end; MPEG-2
+coded a field at a time, and DV and HDV in `.avi`, are refused, since macOS can't read them.
+Converting beside the heavier show for 140 seconds, headless, cost no late frame and no missed
+sound. An independent review of each stage found faults, all fixed but for the one kept
+as reading G-270. Its code is the same as 499ab94's,
+which `scripts/ci-local.sh` and the branch's full hosted run had passed. Not tried yet: a real iPhone
+clip, a set on a real sound device, anything on his screens, and a soak, which the next one he
+sets aside takes in.
 
 **The media fixes, merged** (cc95d37, 2026-12-23) on Adam's `approved` ("Approved."), as
 built, with the brief's recommended answers: the six readings as they are (Spec
@@ -491,19 +445,15 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-**Area 33, optimize on import and audio sets** (2026-12-24, the final message of its session, on
-`area/optimize`). It asks for his `approved` after a try of the Release build, his word on its
-readings (G-279 to G-292, recommended as built), and whether he wants a soak before the merge
-(recommended: no, the one he sets aside for Area 30 taking both in). Whichever of Areas 30 and 33
-he approves first merges, and the other takes `main` in.
-
-Area 30's stage 3, the app, waits for his look (2026-12-24), with its readings G-333 to
+None. Area 30's stage 3, the app, waits for his look (2026-12-24), with its readings G-333 to
 G-344; its restart into Recovery, for the orange dot, is still his to choose a time for.
 
-Area 33's readings at its first three stops (G-247 to G-278) were each answered the same day, as
-built. His "Approved." of 2026-12-24 was for stage 3, and nothing merges before he answers the brief. The run beside the heavier show he gave his word for is done, with no late frame. Still
-owed when he has one: a real iPhone clip, portrait and HDR, converted and looked at, read where
-it is and never copied into the repository. The media fixes' brief (the final message of their session, 2026-12-23) was answered
+Area 33's brief (the final message of its session, 2026-12-24) was answered "approved.":
+approved as built, with the recommended answer to each of its readings, which follow under Spec
+interpretations, and no soak before the merge; merged (b96d986). Its readings at its first three
+stops were each answered the same day, as built. Still owed when he has one: a real iPhone clip,
+portrait and HDR, converted and looked at, read where it is and never copied into the repository.
+The media fixes' brief (the final message of their session, 2026-12-23) was answered
 "Approved.": approved as built, with the recommended answer to each of the six readings,
 which follow under Spec interpretations, and no soak before the merge; merged (cc95d37).
 
@@ -901,7 +851,8 @@ fix's on 2026-11-30.
 ### Spec interpretations made so far
 
 Area 33's stage 4 (2026-12-24, `area/optimize`) made the first rows below, numbered G-279 to G-292;
-they wait for his word with its brief. Its stage 3 made eight, answered as built the same day: the
+they were answered with its `approved` the same day, as built, with the brief's recommended
+answers. Its stage 3 made eight, answered as built the same day: the
 rows after them, numbered G-271 to G-278 here only. Its stage 2 made eleven, answered as built on
 2026-12-23: the rows after them, numbered G-260 to G-270 here only. Its stage 1 made thirteen, answered as built the
 same day: the rows after them, numbered G-247 to G-259 here only.
@@ -972,20 +923,20 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
-| Spec 13 §8, the `media` topic (G-279) | When the app learns why a file is converted, and that the engine can't play the original | `waiting` and `converting` both say why, and name the format the engine can't play, so a row has its reasons and its Use the Original right from the start; the spec's text says so on the branch (Area 33, stage 4, 2026-12-24) | Only once it converts, so a file in line says nothing of itself |
-| Spec 13 §8, a job's row (G-280) | How long an ended row stays | One that couldn't be converted and came in as it is stays until dismissed, since that isn't what was asked for; one that was canceled leaves by itself (Area 33, stage 4, 2026-12-24) | Both leave after five seconds, or both stay |
-| Spec 13 §8, a strip cell (G-281) | Where Use the Original and Cancel go on a strip cell, which has no room for them beside its buttons | While a file converts, one line with Cancel, so what is live keeps its Play, Stop and Clear; Use the Original is in the pool's row and the cell's menu. Go Live and Dismiss then take the buttons' place, as drawn, but Clear stays after them (Area 33, stage 4, 2026-12-24) | Both buttons in place of Play, Stop and Clear for the minutes a conversion takes |
-| Spec 13 §9, Editing one (G-282) | Whether Edit Set… closes on a click elsewhere, as the smaller panels do | It stays, since songs are dragged to it from the pool; the main window's keys work as ever beside it, and Escape there closes it. When something else opens over it, what wasn't saved is kept, said beside the pool, and is there the next time (Area 33, stage 4, 2026-12-24) | It closes, and an order just made is lost to a stray click |
-| Spec 10 §4, nothing moves under the pointer (G-283) | A button that changes under the pointer: Stop coming back where Go Live was, a row moving up | Where a cell's or a row's buttons have just changed, a click does nothing for a double-click's time (Area 33, stage 4, 2026-12-24) | The second click of a double-click on Go Live stops the clip it put on air |
-| Spec 13 §9, The strip (G-284) | A strip cell too narrow for a set's Next Song beside Clear and the stacks' dots | The dots stand closer, then Clear has less room around its word, then Next Song goes: the cell's menu and the Transport tab have it (Area 33, stage 4, 2026-12-24) | They overlap, and a click on Clear mutes the channel in a stack |
-| Spec 10 §6, Importing (G-285) | Which jobs the pool shows when there are more than it has room for | Those under way first, one refusal always among them, then the rest, counted as "2 more" (Area 33, stage 4, 2026-12-24) | Refusals first, which hid a running conversion's Cancel |
-| Spec 10 §6 and §7, Drops (G-286) | A second file dropped on a channel or a cue while the first is still coming in | The newer one has the place, and the first goes into the pool alone. One already waiting for Go Live stays offered until the newer one is in (Area 33, stage 4, 2026-12-24) | Both are written, the slower one last |
-| Spec 13 §8, the walk (G-287) | How an open app learns what the walk found out about videos already in the pool | The walk's `done` says how many it read, and the app asks for the pool again; the spec's text says so on the branch (Area 33, stage 4, 2026-12-24) | Their tags wait for the next change to the library |
-| Spec 13 §9, Editing one (G-288) | How many songs the + row's chooser picks | As many as are clicked, in that order; a double-click takes the one (Area 33, stage 4, 2026-12-24) | One at a time |
-| Spec 13 §5, the original later (G-289) | Which items Replace with… brings the original back for | Any item the chosen file leads to, converted here or replaced since (Area 33, stage 4, 2026-12-24) | Converted ones only |
-| Spec 13 §8, Optimize (G-290) | Whether a cue may hold Optimize | No: it changes the library, so a cue's palette leaves it out and a macro's marks it, as with every such command (Area 33, stage 4, 2026-12-24) | It is offered everywhere |
-| Spec 13 §9, From a folder (G-291) | What tells the app a folder holds only songs | Its files' names. A folder with a cover picture among its songs comes in as files without asking; `media import … set` still makes a set of it (Area 33, stage 4, 2026-12-24) | The app opens each file, or asks for any folder with a song in it |
-| Spec 13 §9, Editing one (G-292) | Songs still on their way in when Save is pressed, and a folder dropped on the list | Save says how many it would leave out, and a second Save leaves them out. A folder's songs join in the Finder's order, and nothing else in it comes in (Area 33, stage 4, 2026-12-24) | Save waits, or leaves them out without a word |
+| Spec 13 §8, the `media` topic (G-279) | When the app learns why a file is converted, and that the engine can't play the original | `waiting` and `converting` both say why, and name the format the engine can't play, so a row has its reasons and its Use the Original right from the start; the spec's text says so on the branch (Area 33, stage 4, as built, 2026-12-24) | Only once it converts, so a file in line says nothing of itself |
+| Spec 13 §8, a job's row (G-280) | How long an ended row stays | One that couldn't be converted and came in as it is stays until dismissed, since that isn't what was asked for; one that was canceled leaves by itself (Area 33, stage 4, as built, 2026-12-24) | Both leave after five seconds, or both stay |
+| Spec 13 §8, a strip cell (G-281) | Where Use the Original and Cancel go on a strip cell, which has no room for them beside its buttons | While a file converts, one line with Cancel, so what is live keeps its Play, Stop and Clear; Use the Original is in the pool's row and the cell's menu. Go Live and Dismiss then take the buttons' place, as drawn, but Clear stays after them (Area 33, stage 4, as built, 2026-12-24) | Both buttons in place of Play, Stop and Clear for the minutes a conversion takes |
+| Spec 13 §9, Editing one (G-282) | Whether Edit Set… closes on a click elsewhere, as the smaller panels do | It stays, since songs are dragged to it from the pool; the main window's keys work as ever beside it, and Escape there closes it. When something else opens over it, what wasn't saved is kept, said beside the pool, and is there the next time (Area 33, stage 4, as built, 2026-12-24) | It closes, and an order just made is lost to a stray click |
+| Spec 10 §4, nothing moves under the pointer (G-283) | A button that changes under the pointer: Stop coming back where Go Live was, a row moving up | Where a cell's or a row's buttons have just changed, a click does nothing for a double-click's time (Area 33, stage 4, as built, 2026-12-24) | The second click of a double-click on Go Live stops the clip it put on air |
+| Spec 13 §9, The strip (G-284) | A strip cell too narrow for a set's Next Song beside Clear and the stacks' dots | The dots stand closer, then Clear has less room around its word, then Next Song goes: the cell's menu and the Transport tab have it (Area 33, stage 4, as built, 2026-12-24) | They overlap, and a click on Clear mutes the channel in a stack |
+| Spec 10 §6, Importing (G-285) | Which jobs the pool shows when there are more than it has room for | Those under way first, one refusal always among them, then the rest, counted as "2 more" (Area 33, stage 4, as built, 2026-12-24) | Refusals first, which hid a running conversion's Cancel |
+| Spec 10 §6 and §7, Drops (G-286) | A second file dropped on a channel or a cue while the first is still coming in | The newer one has the place, and the first goes into the pool alone. One already waiting for Go Live stays offered until the newer one is in (Area 33, stage 4, as built, 2026-12-24) | Both are written, the slower one last |
+| Spec 13 §8, the walk (G-287) | How an open app learns what the walk found out about videos already in the pool | The walk's `done` says how many it read, and the app asks for the pool again; the spec's text says so on the branch (Area 33, stage 4, as built, 2026-12-24) | Their tags wait for the next change to the library |
+| Spec 13 §9, Editing one (G-288) | How many songs the + row's chooser picks | As many as are clicked, in that order; a double-click takes the one (Area 33, stage 4, as built, 2026-12-24) | One at a time |
+| Spec 13 §5, the original later (G-289) | Which items Replace with… brings the original back for | Any item the chosen file leads to, converted here or replaced since (Area 33, stage 4, as built, 2026-12-24) | Converted ones only |
+| Spec 13 §8, Optimize (G-290) | Whether a cue may hold Optimize | No: it changes the library, so a cue's palette leaves it out and a macro's marks it, as with every such command (Area 33, stage 4, as built, 2026-12-24) | It is offered everywhere |
+| Spec 13 §9, From a folder (G-291) | What tells the app a folder holds only songs | Its files' names. A folder with a cover picture among its songs comes in as files without asking; `media import … set` still makes a set of it (Area 33, stage 4, as built, 2026-12-24) | The app opens each file, or asks for any folder with a song in it |
+| Spec 13 §9, Editing one (G-292) | Songs still on their way in when Save is pressed, and a folder dropped on the list | Save says how many it would leave out, and a second Save leaves them out. A folder's songs join in the Finder's order, and nothing else in it comes in (Area 33, stage 4, as built, 2026-12-24) | Save waits, or leaves them out without a word |
 | Spec 13 §9, At the end (G-271) | The last song of a set that doesn't loop can't be read | The song before it goes out as it always does, and the set has ended: Hold holds and Clear clears from there (Area 33, stage 3, as built, 2026-12-24) | Silence for as long as that song would have lasted |
 | Spec 13 §9, How it plays (G-272) | How often a song that can't be read is tried, and what is said | Once each time round, given up in time for the song after it to be open, its name in the errors badge once for each write; when none of them can be read, each is tried once and the set goes on in silence with the badge (Area 33, stage 3, as built, 2026-12-24) | Never again until the next write; or the channel cleared |
 | Spec 13 §9, `back` (G-273) | `back` onto a song that can't be read | It goes on to the one before that (Area 33, stage 3, as built, 2026-12-24) | It is skipped forward, back to the song that was playing, so `back` never gets past it |
@@ -1345,8 +1296,7 @@ Found while planning Area 30 (2026-12-23), not fixed there:
 
 ## Next
 
-Area 30 is live and Area 33 waits for Adam's `approved` (Now); their prompts are in
-`docs/build-order.md`. After them,
+Area 30 is live (Now); its prompt is in `docs/build-order.md`. After it,
 **Area 31, the timecode timeline**, then **Area 32, timecode out**, each with a page of its own
 to be written first: ask for the spec in a docs session, with Spec 12 §12, which keeps what
 Adam has said about both. Beside them, on Adam's word:
