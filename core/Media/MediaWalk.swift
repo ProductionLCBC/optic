@@ -137,12 +137,14 @@ public enum MediaIndexChange: Equatable, Hashable, Sendable {
     /// Spec 13 §5 — "The original's id goes into the `replaced` map of the
     /// index that takes the entry, pointing at the new one."
     case converted(from: String, to: String, tier: MediaTier)
+    /// Spec 13 §9 — `media import "PATH" set`: "The songs come in as any import does; then the set is made".
+    case madeSet(id: String, tier: MediaTier, songs: Int)
 
     /// The id of the entry the change made or changed.
     public var id: String {
         switch self {
         case .added(let id, _, _), .moved(let id, _, _, _), .unmapped(let id, _, _), .broughtBack(let id, _, _),
-             .tookCopy(let id, _, _, _), .metadata(let id, _), .pruned(let id, _), .poster(let id, _, _):
+             .tookCopy(let id, _, _, _), .metadata(let id, _), .pruned(let id, _), .poster(let id, _, _), .madeSet(let id, _, _):
             return id
         case .landed(let old, _, _, _):
             return old
@@ -169,7 +171,7 @@ public enum MediaIndexChange: Equatable, Hashable, Sendable {
             LibraryChange(object: "media", address: ["media": .string(id)], paths: paths)
         }
         switch self {
-        case .added(let id, _, _), .pruned(let id, _): return [media(id)]
+        case .added(let id, _, _), .pruned(let id, _), .madeSet(let id, _, _): return [media(id)]
         case .moved(let id, _, _, _), .tookCopy(let id, _, _, _): return [media(id, ["path", "folder"])]
         case .landed(let old, let new, _, _): return [media(old, ["path"]), media(new)]
         case .unmapped(let id, _, _): return [media(id)]
@@ -195,6 +197,7 @@ public enum MediaIndexChange: Equatable, Hashable, Sendable {
         case .pruned(let id, let tier): return "media: pruned replaced \(id) from the \(tier.rawValue) index"
         case .poster(let id, let tier, let path?): return "media: the poster of \(id) (\(tier.rawValue)) is \(path)"
         case .converted(let from, let to, let tier): return "media: \(to) (\(tier.rawValue)) was converted from \(from), which now leads to it"
+        case .madeSet(let id, let tier, let songs): return "media: made the audio set \(id) of \(songs) songs in the \(tier.rawValue) index"
         case .poster(let id, let tier, nil): return "media: no poster for \(id) (\(tier.rawValue)): its frame couldn't be extracted"
         }
     }
@@ -221,6 +224,7 @@ public enum MediaIndexChange: Equatable, Hashable, Sendable {
         case .metadata(let id, let tier): return fields("metadata", id, tier)
         case .pruned(let id, let tier): return fields("pruned", id, tier)
         case .poster(let id, let tier, let path): return fields("poster", id, tier, ["made": .bool(path != nil)])
+        case .madeSet(let id, let tier, let songs): return fields("madeSet", id, tier, ["songs": .number(Double(songs))])
         case .converted(let from, let to, let tier): return fields("converted", to, tier, ["from": .string(from)])
         }
     }

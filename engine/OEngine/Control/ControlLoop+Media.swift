@@ -68,11 +68,15 @@ extension ControlLoop {
                 optimizesReady.append(OptimizeReady(job: job, file: file, id: id, source: source, made: .file(copied)))
             case .notOptimized(let job, let file, let reason, let why): notOptimized(job: job, file: file, reason, why)
             case .decided(let job, let file, let outcome): done(job: job, file: file, outcome)
+            case .folder(let job, let name, let folder, let files):
+                setImports[job] = SetImport(name: name, folder: folder, files: files)
+                makeSetIfDone(job, now: now)
             case .inPlace(let job, let file, let location): waitingInPlace.append((job, file, location))
             case .posters(let made, let removed, let pictures): applyPosters(made, removed: removed, pictures: pictures, now: now)
             case .tiles(let names): mediaTiles = names
             }
         }
+        for job in setImports.keys.sorted() { makeSetIfDone(job, now: now) }
         finishOptimizes(frame: frame, now: now)
         tendConversion(worker, now: now)
     }
@@ -246,6 +250,38 @@ extension ControlLoop {
         return outcome
     }
 
+    // MARK: - A folder as a set (Spec 13 §9)
+
+    /// A folder coming in as an audio set: what each of its files has come to.
+    struct SetImport {
+        var name: String
+        var folder: String
+        var files: [String]
+        /// The item each file is, nil for one that was refused.
+        var came: [String: String?] = [:]
+        /// The files that wait to be converted, which are no songs: the set doesn't wait for them.
+        var converting: Set<String> = []
+
+        var isDone: Bool { files.allSatisfy { came.keys.contains($0) || converting.contains($0) } }
+    }
+
+    /// Spec 13 §9 — "The songs come in as any import does; then the set is made
+    /// ... The set's own `done` event names its id."
+    private func makeSetIfDone(_ job: String, now: MonotonicTime) {
+        guard let coming = setImports[job], coming.isDone else { return }
+        setImports[job] = nil
+        let before = (library: library, machine: machine)
+        var index = library.mediaIndex
+        var local = machine.mediaLocal
+        let (outcome, changes) = MediaImport.makeSet(name: coming.name, folder: coming.folder, files: coming.files.map { coming.came[$0] ?? nil },
+                                                     library: &index, machine: &local, libraryWritable: libraryWritable, id: MediaID.set(UUID()),
+                                                     now: variables.timestamp())
+        library.mediaIndex = index
+        machine.mediaLocal = local
+        indexesChanged(changes, before: before, now: now)
+        done(job: job, file: coming.name, outcome)
+    }
+
     // MARK: - Optimize, by hand (Spec 13 §7)
 
     /// An Optimize ready for the step it ends in.
@@ -354,6 +390,14 @@ extension ControlLoop {
         members["topic"] = .string("media")
         members["seq"] = .number(Double(commandLog.lastSeq))
         lastMediaEvents.append(.object(members))
+        // Spec 13 §9 — what the set a folder makes waits for.
+        if let job = fields["job"]?.stringValue, let file = fields["file"]?.stringValue, setImports[job]?.files.contains(file) == true {
+            switch fields["state"]?.stringValue {
+            case "waiting": setImports[job]?.converting.insert(file)
+            case "done": setImports[job]?.came[file] = fields["id"]?.stringValue
+            default: break
+            }
+        }
         // Spec 13 §8 — "`jobs`, the events of the jobs under way, so an app that connects in the middle shows them".
         if let job = fields["job"]?.stringValue, let file = fields["file"]?.stringValue {
             let place = mediaJobs.firstIndex { $0.job == job && $0.file == file }
@@ -429,8 +473,6 @@ extension ControlLoop {
             guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else {
                 return .failure(Rejection(reason: .badValue, message: "a set is made of a folder's songs, and \"\(path)\" is a file"))
             }
-            // Spec 13 §9 — making sets comes with Area 33's next stage.
-            return .failure(Rejection(reason: .notInV1, message: "\(command.cmd): this engine doesn't make sets yet"))
         }
         return .success(Self.newJob())
     }
@@ -470,7 +512,7 @@ extension ControlLoop {
                 log.warning("media import \(job): no media worker runs here, so nothing is imported")
                 return
             }
-            worker.importPath(job: job, path: path, original: kind == .original)
+            worker.importPath(job: job, path: path, original: kind == .original, asSet: kind == .set)
         case .optimize(let id):
             guard let job else { return }
             let name = MediaResolver.entry(for: id, library: library.mediaIndex, machine: machine.mediaLocal)

@@ -196,6 +196,9 @@ public final class MediaWorker: @unchecked Sendable {
         case notOptimized(job: String, file: String, MediaImportRefusal, String?)
         /// Spec 8 §3 — a file's outcome, decided with nothing copied.
         case decided(job: String, file: String, MediaImportOutcome)
+        /// Spec 13 §9 — the files of a folder that is to be a set, "in the order the Finder lists them", before any of them
+        /// is brought in; the folder's name, and the pool's folder the set goes in.
+        case folder(job: String, name: String, folder: String, files: [String])
         /// Spec 8 §3 — a file already in a folder, which the walk indexes where it is.
         case inPlace(job: String, file: String, MediaLocation)
         /// Spec 8 §5 — posters made (or that failed), and the old files that
@@ -355,9 +358,10 @@ public final class MediaWorker: @unchecked Sendable {
     }
 
     /// Spec 8 §3 — `media import "PATH"`, the job its result named.
-    /// Spec 13 §5 — with `original`, every file comes in as it is.
-    public func importPath(job: String, path: String, original: Bool = false) {
-        enqueue { [self] in runImport(job: job, path: path, original: original) }
+    /// Spec 13 §5 — with `original`, every file comes in as it is; §9 — with
+    /// `asSet`, a folder's files are told of first, for the set they make.
+    public func importPath(job: String, path: String, original: Bool = false, asSet: Bool = false) {
+        enqueue { [self] in runImport(job: job, path: path, original: original, asSet: asSet) }
     }
 
     /// Spec 8 §4 — write the cache the control thread applied.
@@ -661,7 +665,7 @@ public final class MediaWorker: @unchecked Sendable {
     /// v1 doesn't take is refused without stopping the rest." A PATH already
     /// in the media root or `machine/media/` is "Indexed where it is", by the
     /// walk it asks for.
-    private func runImport(job: String, path: String, original: Bool) {
+    private func runImport(job: String, path: String, original: Bool, asSet: Bool) {
         let source = URL(fileURLWithPath: path).standardizedFileURL
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: source.path, isDirectory: &isFolder) else {
@@ -682,7 +686,13 @@ public final class MediaWorker: @unchecked Sendable {
                     files.append((item.standardizedFileURL, relative, subfolder))
                 }
             }
-            files.sort { $0.name < $1.name }
+            if asSet {
+                files.sort { Self.finderOrder($0.name, $1.name) }
+                let folder = location(of: source)?.path ?? directory(source.lastPathComponent, in: current())
+                report(.folder(job: job, name: source.lastPathComponent, folder: folder, files: files.map(\.name)))
+            } else {
+                files.sort { $0.name < $1.name }
+            }
         } else {
             files = [(source, source.lastPathComponent, "")]
         }
@@ -698,6 +708,25 @@ public final class MediaWorker: @unchecked Sendable {
         }
         if isFolder.boolValue, isStaged(source) { removeEmptyFolders(source) }
         if inPlace { requestWalk() }
+    }
+
+    /// The folder an import's files go into, relative to its media folder.
+    private func directory(_ subfolder: String, in snap: Snapshot) -> String {
+        [snap.importFolder, subfolder].filter { !$0.isEmpty }.joined(separator: "/")
+    }
+
+    /// Spec 13 §9 — "in the order the Finder lists them": by name as a person
+    /// reads it, `Song 2` before `Song 10`, a folder's own among its files.
+    static func finderOrder(_ a: String, _ b: String) -> Bool {
+        let one = a.split(separator: "/"), other = b.split(separator: "/")
+        for (x, y) in zip(one, other) where x != y {
+            switch String(x).localizedStandardCompare(String(y)) {
+            case .orderedAscending: return true
+            case .orderedDescending: return false
+            case .orderedSame: return x < y
+            }
+        }
+        return one.count < other.count
     }
 
     /// The location of a file already in the media root or `machine/media/`.

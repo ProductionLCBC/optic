@@ -175,6 +175,8 @@ public final class ControlLoop: @unchecked Sendable {
     private(set) var mediaFacts: [String: MediaFacts] = [:]
     /// Spec 13 §8 — the last event of every file of an import, and of every Optimize, that isn't done, in the order they came.
     var mediaJobs: [(job: String, file: String, event: JSONValue)] = []
+    /// Spec 13 §9 — the folders coming in as sets, by job, until their songs have.
+    var setImports: [String: SetImport] = [:]
     /// Spec 13 §7 — the Optimizes whose files are made, waiting for the step they end in.
     var optimizesReady: [OptimizeReady] = []
     /// Spec 13 §6 — when the converter waits for the show, and what it is read from (`Engine`).
