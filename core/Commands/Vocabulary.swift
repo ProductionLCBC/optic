@@ -82,7 +82,13 @@ struct VocabularyRow: Sendable {
         case optionalDuration(DurationText.Style)
         case string
         case optionalString
+        /// Spec 2 §3 as corrected 2026-12-23 — `["FILE"]`: a quoted string that may be left out, always printed quoted.
+        case optionalQuoted
         case keyword([String])
+        /// Spec 2 §3 as corrected 2026-12-23 — `[original | set]`: one of the words, or none.
+        case optionalKeyword([String])
+        /// Spec 2 §2 as corrected 2026-12-23 — "job: `j-` and eight hex digits, a job as its command's result named it".
+        case job
         /// `[clearafter SECONDS]`: a keyword then whole or decimal seconds, stored as ms.
         case optionalKeywordSeconds(String)
         /// Spec 2 §3 as corrected 2026-12-08 (Area 27) — `[transition R [DURATION]]` on a clear and on `end clear`: the
@@ -280,7 +286,8 @@ enum Vocabulary {
                       args: [Arg("id", .string)], lock: .passes, undo: .edit),
         // Spec 2 §3 as Spec 8 §2 corrected it — the media commands. "Channel lock
         // doesn't apply to any of them, so Spec 2's lock column reads `passes`."
-        VocabularyRow("media.import", target: "media", verb: .word("import"), args: [Arg("path", .string)], lock: .passes, undo: .none),
+        VocabularyRow("media.import", target: "media", verb: .word("import"),
+                      args: [Arg("path", .string), Arg("as", .optionalKeyword(MediaImportAs.allCases.map(\.rawValue)))], lock: .passes, undo: .none),
         VocabularyRow("media.rebuild", target: "media", verb: .word("rebuild"), lock: .passes, undo: .none),
         VocabularyRow("media.replace", target: "media", verb: .word("replace"),
                       args: [Arg("old", .hash), Arg("new", .hash), Arg("", .body(MediaReplaceRecord.keys, optional: true))],
@@ -292,6 +299,12 @@ enum Vocabulary {
         VocabularyRow("media.unreplace", target: "media", verb: .word("unreplace"),
                       args: [Arg("old", .hash), Arg("new", .hash), Arg("", .body(MediaReplaceRecord.keys, optional: false))],
                       lock: .passes, undo: .edit),
+        // Spec 2 §3 as Spec 13 §8 corrected it — converting an item, and what is asked of a job under way.
+        VocabularyRow("media.optimize", target: "media", verb: .word("optimize"), args: [Arg("id", .hash)], lock: .passes, undo: .none),
+        VocabularyRow("media.original", target: "media", verb: .word("original"), args: [Arg("job", .job), Arg("file", .optionalQuoted)],
+                      lock: .passes, undo: .none),
+        VocabularyRow("media.cancel", target: "media", verb: .word("cancel"), args: [Arg("job", .job), Arg("file", .optionalQuoted)],
+                      lock: .passes, undo: .none),
     ]
     // Spec 5 §4 — the edit family: "`cmd` is `edit.` plus the verb", every
     // one an edit command (undo class `edit`), with its own parser and printer.

@@ -88,7 +88,7 @@ public enum OSCMapping {
                 arguments.append(real(value.doubleValue ?? 0))
             case .duration, .optionalDuration, .optionalKeywordSeconds:
                 arguments.append(seconds(ms: value.intValue ?? 0))
-            case .string, .optionalString, .keyword, .hash:
+            case .string, .optionalString, .optionalQuoted, .keyword, .optionalKeyword, .job, .hash:
                 arguments.append(.string(value.stringValue ?? ""))
             case .flag(let word):
                 // Spec 2 §6 — "`up` follows as `s:"up"`".
@@ -257,7 +257,7 @@ public enum OSCMapping {
             case .double(let x): piece = x.description
             case .string(let s):
                 switch kind {
-                case .string, .optionalString: piece = CommandPrinter.quoted(s)
+                case .string, .optionalString, .optionalQuoted: piece = CommandPrinter.quoted(s)
                 default: piece = s
                 }
             default:

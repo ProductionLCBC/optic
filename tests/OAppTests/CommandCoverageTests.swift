@@ -36,7 +36,9 @@ final class CommandCoverageTests: XCTestCase {
         }
         let bare: Set<String> = ["next", "previous", "cue", "undo", "redo", "macro"]
         XCTAssertEqual(Command.knownNames.subtracting(bare).subtracting(built),
-                       ["channel.freeze", "channel.track", "channel.build", "history.jump", "media.undelete", "media.unreplace"])
+                       ["channel.freeze", "channel.track", "channel.build", "history.jump", "media.undelete", "media.unreplace",
+                        // Area 33, stage 4 — Spec 11 §4's forms for converting and for sets.
+                        "media.optimize", "media.original", "media.cancel"])
         XCTAssertEqual(built.subtracting(Command.knownNames), [], "nothing the vocabulary doesn't know")
     }
 

@@ -151,6 +151,8 @@ final class CommandTextTests: XCTestCase {
         // Spec 2 §3 as Spec 8 §2 corrected it — the media commands; MediaCommandTests has every form.
     ]
     + MediaCommandTests.forms.map { row($0.text, .media($0.command)) }
+    // Spec 2 §3 as Spec 13 §8 corrected it — converting an item, and what is asked of a job; OptimizeCommandTests has every form.
+    + OptimizeCommandTests.forms.map { row($0.text, .media($0.command)) }
     + [
         // Spec 5 §4 — the edit family; every verb has its rows in EditTextTests.
         row("edit channel 2 label \"Lyrics\"",

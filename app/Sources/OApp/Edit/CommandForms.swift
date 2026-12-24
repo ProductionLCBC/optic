@@ -709,12 +709,14 @@ public enum CommandForms {
         case .systemRestoreSnapshot(let id): state = FormState(.restoreSnapshot, ["snapshot": .text(id)])
         case .media(let media):
             switch media {
-            case .importFile(let path): state = FormState(.mediaImport, ["path": .text(path)])
+            case .importFile(let path, nil): state = FormState(.mediaImport, ["path": .text(path)])
             case .rebuild: state = FormState(.mediaRebuild)
             // As logged, a replace or delete carries what it did; one with that record has no form.
             case .replace(let old, let new, nil): state = FormState(.mediaReplace, ["old": .text(old), "new": .text(new)])
             case .delete(let id, nil): state = FormState(.mediaDelete, ["media": .text(id)])
             case .replace, .delete, .undelete, .unreplace: return nil
+            // Spec 13 §8 — their forms come with Area 33's app stage; until then each opens with its text at the foot (G-207).
+            case .importFile, .optimize, .original, .cancel: return nil
             }
         case .edit(let edit):
             return EditForms.open(edit, context: context)

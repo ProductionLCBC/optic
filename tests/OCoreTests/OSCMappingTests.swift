@@ -108,6 +108,10 @@ final class OSCMappingTests: XCTestCase {
         // Spec 2 §6 as Spec 8 §10 corrected it — "| `media rebuild` | `/o/media/rebuild` |", and the rest of the family typed.
         row(.media(.importFile(path: "/Users/Shared/Staging/a.mov")), "/o/media/import", [s("/Users/Shared/Staging/a.mov")]),
         row(.media(.rebuild), "/o/media/rebuild"),
+        // Spec 2 §6 as Spec 13 §8 corrected it.
+        row(.media(.optimize(id: Self.dawn)), "/o/media/optimize", [s(Self.dawn)]),
+        row(.media(.original(job: "j-3c1d9a20", file: "Baptism.mp4")), "/o/media/original", [s("j-3c1d9a20"), s("Baptism.mp4")]),
+        row(.media(.cancel(job: "j-3c1d9a20", file: nil)), "/o/media/cancel", [s("j-3c1d9a20")]),
         row(.media(.replace(old: Self.dawn, new: F.cross, record: nil)), "/o/media/replace", [s(Self.dawn), s(F.cross)]),
         row(.media(.delete(id: Self.dawn, files: nil)), "/o/media/delete", [s(Self.dawn)]),
         row(.media(.undelete(id: Self.dawn, files: MediaCommandTests.files)), "/o/media/undelete",

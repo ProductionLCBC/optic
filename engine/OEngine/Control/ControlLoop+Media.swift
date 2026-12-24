@@ -273,7 +273,14 @@ extension ControlLoop {
         if case .delete(let id, _) = command {
             return onAirIDs().contains(id) ? .failure(Rejection(reason: .onAir, message: "\(id) is on air")) : .success(nil)
         }
-        guard case .importFile(let path) = command else { return .success(nil) }
+        switch command {
+        case .optimize, .original, .cancel, .importFile(_, as: .some):
+            // Spec 13 §5, §7 and §9 — converting and making sets come with Area 33's next stages.
+            return .failure(Rejection(reason: .notInV1, message: "\(command.cmd): this engine doesn't convert files or make sets yet"))
+        default:
+            break
+        }
+        guard case .importFile(let path, _) = command else { return .success(nil) }
         if let places = media.places, let problem = places.problem(with: URL(fileURLWithPath: path).standardizedFileURL.path) {
             return .failure(Rejection(reason: .unreadable, message: "\"\(path)\" \(problem.description), where the engine doesn't read"))
         }
@@ -293,7 +300,7 @@ extension ControlLoop {
     /// applied `media rebuild` walks the media folders now.
     func startMediaWork(_ command: MediaCommand, job: String?) {
         switch command {
-        case .importFile(let path):
+        case .importFile(let path, _):
             guard let job else { return }
             guard let worker = mediaWorker else {
                 log.warning("media import \(job): no media worker runs here, so nothing is imported")

@@ -91,6 +91,7 @@ struct Checker {
         try references(command)
         try ranges(command)
         try endActions(command)
+        try sets(command)
         try media(command)
         try macros(command)
         if let condition { try check(condition) }
@@ -335,6 +336,16 @@ struct Checker {
         }
     }
 
+    // MARK: - Spec 2 §8 as corrected 2026-12-23, audio sets
+
+    /// Spec 2 §8 as corrected 2026-12-23 — "a write of an audio set has no `in`, `out`, `sync` or timecode, `badValue`
+    /// otherwise (Spec 13 §9)".
+    func sets(_ command: Command) throws {
+        guard case .channelWrite(let write) = command, case .media(let m) = write.content, MediaID.isSet(m.ref) else { return }
+        if m.inMs != nil || m.outMs != nil { throw reject(.badValue, "an audio set has no in or out: its songs have their own") }
+        if m.syncOffsetMs != nil { throw reject(.badValue, "an audio set has no sync offset") }
+    }
+
     // MARK: - "content references resolve in the media index"
 
     func media(_ command: Command) throws {
@@ -347,18 +358,27 @@ struct Checker {
     }
 
     /// Spec 8 §2 and §7 — a media command's form: every HASH is a full
-    /// `sha256:` id that names an entry in either index (`unknownObject`
-    /// otherwise; `media replace` "takes two ids in the index", Spec 8 §6),
+    /// `sha256:` id, "or an audio set's id for `media delete` and `media
+    /// undelete`" (as corrected 2026-12-23; "`media replace` and `media
+    /// optimize` don't take a set (`badValue`)", Spec 13 §9), that names an
+    /// entry in either index (`unknownObject` otherwise; `media replace`
+    /// "takes two ids in the index", Spec 8 §6),
     /// and an import names an absolute PATH (`unreadable` otherwise; whether
     /// the engine can read it is the engine's to say). Spec 5 §6, step 8 — the
     /// same checks run when a cue holding one is saved.
     func mediaCommand(_ media: MediaCommand) throws {
-        if case .importFile(let path) = media {
+        if case .importFile(let path, _) = media {
             guard path.hasPrefix("/") else { throw reject(.unreadable, "\"\(path)\" isn't an absolute path") }
             return
         }
         for id in media.ids {
-            guard id.hasPrefix(MediaID.hashPrefix), MediaID.isValid(id) else { throw reject(.unknownObject, "\(id) is not a media hash") }
+            guard !MediaID.isSlide(id), MediaID.isValid(id) else { throw reject(.unknownObject, "\(id) is not a media hash") }
+            if MediaID.isSet(id) {
+                switch media {
+                case .delete, .undelete: break
+                default: throw reject(.badValue, "\(id) is an audio set, which has no file: \(media.cmd) takes a file's id")
+                }
+            }
             guard MediaResolver.entry(for: id, library: library.mediaIndex, machine: machine.mediaLocal) != nil else {
                 throw reject(.unknownObject, "\(id) is in neither media index")
             }
