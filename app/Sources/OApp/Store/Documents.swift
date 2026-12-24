@@ -88,7 +88,7 @@ public struct CatalogPlaylist: Equatable, Sendable {
 /// Spec 10 §3, the `catalog` query — "Both roots' documents except the
 /// lists' cues and the media indexes: `library.json`, channels, text styles,
 /// grades, transitions, audio transitions, presets, macros, the machine
-/// settings, stacks, outputs, audio outputs, inputs, key bindings, every
+/// settings, stacks, outputs, audio outputs, inputs, `clocks.json`, key bindings, every
 /// playlist with its items, the library's folders, and a summary of each
 /// list".
 public struct Catalog: Equatable, Sendable {
@@ -108,6 +108,8 @@ public struct Catalog: Equatable, Sendable {
     public var outputs: [Output] = []
     public var audioOutputs: [AudioOutput] = []
     public var inputs: [Input] = []
+    /// Spec 12 §4 — `clocks.json`: this Mac's timecode input, its offset and the first song's hour.
+    public var clocks = Clocks()
     public var keys: [KeyBinding] = []
     public var machineMacros: [Macro] = []
     public var playlists: [CatalogPlaylist] = []
@@ -139,6 +141,9 @@ public struct Catalog: Equatable, Sendable {
         outputs = documents(Output.self, machine["outputs"], "output", issues: &issues)
         audioOutputs = documents(AudioOutput.self, machine["audioOutputs"], "audio output", issues: &issues)
         inputs = documents(Input.self, machine["inputs"], "input", issues: &issues)
+        if let value = machine["clocks"] {
+            if let read = try? JSONCoding.decode(Clocks.self, from: value) { clocks = read } else { issues.append("the timecode input couldn't be read") }
+        }
         keys = documents(KeyBinding.self, machine["keys"], "key binding", issues: &issues)
         machineMacros = documents(Macro.self, machine["macros"], "machine macro", issues: &issues)
         for (index, value) in (machine.items("playlists") ?? []).enumerated() {

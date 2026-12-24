@@ -42,6 +42,8 @@ public enum DocumentRef: Hashable, Sendable, CustomStringConvertible {
     /// reach, the drop channels, the thumbnail stack and the startup and
     /// shutdown macros (Spec 1 §4).
     case machineSettings
+    /// `machine/clocks.json` (Spec 12 §4), the timecode input, which Settings edits (Area 30).
+    case clocks
 
     public var description: String {
         switch self {
@@ -64,6 +66,7 @@ public enum DocumentRef: Hashable, Sendable, CustomStringConvertible {
         case .outputs: return "the outputs"
         case .audioOutputs: return "the audio outputs"
         case .machineSettings: return "the machine settings"
+        case .clocks: return "the timecode input"
         }
     }
 
@@ -72,7 +75,8 @@ public enum DocumentRef: Hashable, Sendable, CustomStringConvertible {
         switch self {
         case .list, .libraryMacro, .mediaIndex, .libraryInfo, .channels, .textStyles, .grades, .transitions, .audioTransitions, .preset:
             return true
-        case .playlist, .localList, .machineMacro, .keys, .mediaLocal, .stacks, .outputs, .audioOutputs, .machineSettings: return false
+        case .playlist, .localList, .machineMacro, .keys, .mediaLocal, .stacks, .outputs, .audioOutputs, .machineSettings, .clocks:
+            return false
         }
     }
 }
@@ -138,6 +142,8 @@ public enum DocumentChanges {
         if old.machine.settings != new.machine.settings || old.machine.documentExtras[.machine] != new.machine.documentExtras[.machine] {
             out.append(.machineSettings)
         }
+        // Spec 12 §4 — this Mac's timecode input (Area 30).
+        if old.machine.clocks != new.machine.clocks { out.append(.clocks) }
         return out
     }
 
@@ -152,7 +158,7 @@ public enum DocumentChanges {
         case .machineMacro(let number): return machine.macro(number) != nil
         case .preset(let number): return library.preset(number) != nil
         case .keys, .mediaIndex, .mediaLocal, .libraryInfo, .channels, .textStyles, .grades, .transitions, .audioTransitions,
-             .stacks, .outputs, .audioOutputs, .machineSettings:
+             .stacks, .outputs, .audioOutputs, .machineSettings, .clocks:
             return true
         }
     }

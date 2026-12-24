@@ -88,7 +88,7 @@ public enum Loader {
         case .outputs: let (items, extras) = try collection([Output].self); return (.outputs(items), extras)
         case .audioOutputs: let (items, extras) = try collection([AudioOutput].self); return (.audioOutputs(items), extras)
         case .inputs: let (items, extras) = try collection([Input].self); return (.inputs(items), extras)
-        case .clocks: return (.clocks(body), [:])
+        case .clocks: return (.clocks(try JSONCoding.decode(Clocks.self, from: body)), [:])
         case .keys: let (items, extras) = try collection([KeyBinding].self); return (.keys(items), extras)
         case .mediaLocal: return (.mediaLocal(try JSONCoding.decode(MediaLocalIndex.self, from: body)), [:])
         case .playlist: return (.playlist(try JSONCoding.decode(Playlist.self, from: body)), [:])

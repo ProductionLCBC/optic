@@ -160,7 +160,7 @@ final class CommandFormTests: XCTestCase {
                                             "Library Edits", "Machine Edits"])
         XCTAssertEqual(CommandCatalog.groups(context: context, scope: .keyBinding).map(\.title), macro.map(\.title),
                        "Spec 10 §11 as corrected — a binding's browser has everything a macro's has")
-        XCTAssertEqual(macro.last?.leaves.map(\.title), ["Settings", "Playlists", "Playlist Items", "Stacks", "Stack Slots", "Outputs",
+        XCTAssertEqual(macro.last?.leaves.map(\.title), ["Settings", "Timecode", "Playlists", "Playlist Items", "Stacks", "Stack Slots", "Outputs",
                                                          "Audio Outputs", "Key Bindings", "Inputs"])
     }
 

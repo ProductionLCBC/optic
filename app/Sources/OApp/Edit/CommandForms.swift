@@ -222,6 +222,8 @@ public enum CommandForms {
              .historyJump, .freeze, .track, .build:
             if case .reset = state.leaf { return [channel] }
             return []
+        case .timecodeFollow:
+            return [row(.editBrowserFollow, [FormControl("state", .segments(switchStates), width: .full)])]
         case .cue:
             return [row(.editBrowserCueNumber, [field("cue", Strings.text(.editBrowserNumber))]), stateBox]
         case .listCue:
@@ -485,6 +487,7 @@ public enum CommandForms {
         case .next: return .next
         case .previous: return .previous
         case .disarm: return .disarm
+        case .timecodeFollow: return .timecodeFollow(state: try switchState(state))
         case .cue: return .cue(try whole(state, "cue", .editBrowserCueNumber), state: state.flag("state"))
         case .listCue:
             return .listCue(list: try picked(state, "list", .editBrowserList), cue: try whole(state, "cue", .editBrowserCueNumber), state: state.flag("state"))
@@ -652,6 +655,7 @@ public enum CommandForms {
         case .next: state = FormState(.next)
         case .previous: state = FormState(.previous)
         case .disarm: state = FormState(.disarm)
+        case .timecodeFollow(let on): state = FormState(.timecodeFollow, ["state": .text(on.rawValue)])
         case .cue(let n, let fire):
             state = FormState(.cue, ["cue": .text(String(n)), "state": .bool(fire)])
         case .listCue(let list, let cue, let fire):

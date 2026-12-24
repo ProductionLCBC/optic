@@ -159,6 +159,9 @@ struct Fold {
             loadPlaylist(title, command: command)
         case .disarm:
             disarm(command: command)
+        // Spec 3 §6 as corrected 2026-12-23 — "`disarm` and `timecode follow`" (Spec 12 §6).
+        case .timecodeFollow(let switchState):
+            timecodeFollow(switchState, command: command)
 
         // System (§3 rule 6) and macros (§6)
         case .systemClearAll:

@@ -80,6 +80,20 @@ extension Fold {
         effects.append(.variable(popup: popup, text: text, clearAfterMs: clearAfterMs))
     }
 
+    /// Spec 2 §3 as corrected 2026-12-23 — `timecode follow on | off | toggle`:
+    /// "Files set to follow timecode follow it, or play by themselves (Spec 12
+    /// §5); `noop` on a Mac with no timecode input". The engine reads the new
+    /// state (`applied`); a switch already there is a `noop`.
+    mutating func timecodeFollow(_ switchState: SwitchState, command: Command) {
+        let new = switchState.resolve(current: state.timecode.on)
+        guard context.machine.timecodeInput != nil, new != state.timecode.on else {
+            effects.append(.noop(command))
+            return
+        }
+        state.timecode.on = new
+        effects.append(.applied(command))
+    }
+
     /// Spec 2 §3 — `popup N clear`: "Clears the slot."
     mutating func popupClear(_ popup: Int, command: Command) {
         guard state.popups.removeValue(forKey: popup) != nil else {

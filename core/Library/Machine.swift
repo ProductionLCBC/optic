@@ -3,8 +3,8 @@
 import Foundation
 
 /// Spec 1 §5 — the machine root: "local, never synced". The machine-level
-/// objects of §3 in number order, the machine index of §7, the reserved clocks
-/// document as read, the last state, and what the loader needs to write each
+/// objects of §3 in number order, the machine index of §7, the timecode input
+/// (Spec 12 §4), the last state, and what the loader needs to write each
 /// document back where it found it. Spec 3 §6 reads it as the context's
 /// `machine` "(stacks, outputs, playlists and local copies, tracking switches,
 /// decoder cap default)".
@@ -14,8 +14,8 @@ public struct Machine: Equatable, Sendable {
     public var outputs: [Output]
     public var audioOutputs: [AudioOutput]
     public var inputs: [Input]
-    /// Spec 1 §5 — `clocks.json` is reserved; its body is kept as read.
-    public var clocks: JSONValue
+    /// Spec 12 §4 — `clocks.json`: this Mac's timecode input, its offset and the first slot's hour.
+    public var clocks: Clocks
     public var keys: [KeyBinding]
     public var mediaLocal: MediaLocalIndex
     public var macros: [Macro]
@@ -33,7 +33,7 @@ public struct Machine: Equatable, Sendable {
     public init(stacks: [Stack] = [], outputs: [Output] = [], playlists: [Playlist] = [], localLists: [List] = [],
                 tracking: TrackingSwitches = TrackingSwitches(), decoderCapDefault: Int = 2,
                 settings: MachineSettings? = nil, audioOutputs: [AudioOutput] = [], inputs: [Input] = [],
-                clocks: JSONValue = .object(["clocks": .array([])]), keys: [KeyBinding] = [],
+                clocks: Clocks = Clocks(), keys: [KeyBinding] = [],
                 mediaLocal: MediaLocalIndex = MediaLocalIndex(), macros: [Macro] = [], lastState: ShowState? = nil,
                 documentExtras: [DocumentKind: [String: JSONValue]] = [:], documentPaths: [String: String] = [:]) {
         var settings = settings ?? MachineSettings()

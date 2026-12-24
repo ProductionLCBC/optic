@@ -89,6 +89,19 @@ final class EditObjectsEngineTests: XCTestCase {
     /// Spec 1 §4 — "every internal reference in the library and the machine
     /// root is rewritten in the same save": a channel's renumber reaches the
     /// stacks, the lists, the media index and the machine's drop channels.
+    /// Spec 12 §4 — this Mac's timecode input, "in `machine/clocks.json`", its undo writing the file as it was.
+    func test_theTimecodeInputIsWrittenAndItsUndoPutsTheFileBack() throws {
+        let file = disk.machineRoot.appendingPathComponent("clocks.json")
+        let before = try JSONValue.parse(Data(contentsOf: file))
+        apply("edit clocks timecode.input {\"channel\": 1, \"device\": \"BlackHole2ch_UID\", \"kind\": \"ltc\"}")
+        disk.nextSecond()
+        XCTAssertEqual(try reread().machine.timecodeInput, .ltc(device: "BlackHole2ch_UID", channel: 1))
+        XCTAssertEqual(try JSONValue.parse(Data(contentsOf: file))["timecode"]?["firstHour"], .number(1), "all three are written")
+        apply("undo")
+        disk.nextSecond()
+        XCTAssertEqual(try JSONValue.parse(Data(contentsOf: file)), before)
+    }
+
     func test_aChannelsRenumberWritesEveryDocumentItRewrote() throws {
         apply("edit channel 1 renumber 8")
         try assertOnDisk()

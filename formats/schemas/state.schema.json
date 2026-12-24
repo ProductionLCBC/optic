@@ -24,7 +24,8 @@
         "stacks": { "type": "object" },
         "pointer": { "type": "object" },
         "armed": { "type": "object" },
-        "popups": { "type": "object", "additionalProperties": { "type": "string" } }
+        "popups": { "type": "object", "additionalProperties": { "type": "string" } },
+        "timecode": { "type": "object", "required": ["on"], "properties": { "on": { "type": "boolean" } }, "description": "Spec 12 §5 — whether files set to follow timecode do; left out while they do." }
       }
     }
   }

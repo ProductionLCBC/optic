@@ -101,6 +101,8 @@ public enum EditedObject: Equatable, Sendable {
     case machine
     /// The key bindings.
     case keys
+    /// This Mac's timecode input (Spec 12 §4).
+    case clocks
     /// A snapshot's restore, or something the app can't name.
     case library
 
@@ -126,6 +128,7 @@ public enum EditedObject: Equatable, Sendable {
             case .numbered(let type, let number?): return .numbered(type, number)
             case .slot(let stack, let channel): return .slot(stack: stack, channel: channel)
             case .machine: return .machine
+            case .clocks: return .clocks
             case .keys, .key: return .keys
             default: return .library
             }

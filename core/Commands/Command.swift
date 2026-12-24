@@ -165,6 +165,9 @@ public enum Command: Codable, Equatable, Sendable {
     /// Spec 9 §6 — `system restore snapshot "ID"`: "Replaces the documents a
     /// snapshot covers with its copies".
     case systemRestoreSnapshot(id: String)
+    /// Spec 2 §3 as corrected 2026-12-23 (Spec 12 §6) — `timecode follow on`, `off`, `toggle`
+    /// (`timecode.follow`): "Files set to follow timecode follow it, or play by themselves".
+    case timecodeFollow(state: SwitchState)
     /// Spec 5 §4 — the edit family, `edit.` plus the verb.
     case edit(EditCommand)
     /// Spec 8 §2 — the media family, `media.` plus the verb.
@@ -222,6 +225,7 @@ public enum Command: Codable, Equatable, Sendable {
         case .systemHang: return "system.hang"
         case .systemRestoreList: return "system.restoreList"
         case .systemRestoreSnapshot: return "system.restoreSnapshot"
+        case .timecodeFollow: return "timecode.follow"
         case .edit(let e): return e.cmd
         case .media(let m): return m.cmd
         case .unknown(let cmd, _): return cmd
@@ -240,7 +244,7 @@ public enum Command: Codable, Equatable, Sendable {
         "playlist.cue", "playlist.goto", "playlist.section", "list.goto", "playlist.load", "playlist.disarm", "timer.set", "timer.start",
         "timer.pause", "timer.reset", "popup.set", "popup.clear", "audio.mute", "macro.run", "history.undo",
         "history.redo", "history.jump", "system.clearAll", "system.preflight", "system.snapshot",
-        "system.restoreList", "system.restoreSnapshot", "system.crash", "system.hang",
+        "system.restoreList", "system.restoreSnapshot", "system.crash", "system.hang", "timecode.follow",
         "next", "previous", "cue", "undo", "redo", "macro",
     ]).union(EditAction.commandNames).union(MediaCommand.commandNames)
 
@@ -422,6 +426,7 @@ public enum Command: Codable, Equatable, Sendable {
         case "system.hang": self = .systemHang
         case "system.restoreList": self = .systemRestoreList(list: try int("list"), version: try int("version"))
         case "system.restoreSnapshot": self = .systemRestoreSnapshot(id: try string("id"))
+        case "timecode.follow": self = .timecodeFollow(state: try c.decode(SwitchState.self, forKey: Key("state")))
         case let edit where edit.hasPrefix("edit."):
             self = .edit(try EditCommand(cmd: edit, fields: try Command.parameters(from: decoder)))
         case let media where media.hasPrefix("media."):
@@ -540,6 +545,8 @@ public enum Command: Codable, Equatable, Sendable {
             try c.encode(version, forKey: Key("version"))
         case .systemRestoreSnapshot(let id):
             try c.encode(id, forKey: Key("id"))
+        case .timecodeFollow(let state):
+            try c.encode(state, forKey: Key("state"))
         case .edit(let e):
             for (key, value) in e.fields { try c.encode(value, forKey: Key(key)) }
         case .media(let m):
@@ -643,7 +650,7 @@ public enum Command: Codable, Equatable, Sendable {
             return .edit(e.mapReferences(transform))
         case .next, .previous, .cue, .itemCue, .itemSection, .playlistLoad, .disarm, .timerSet, .timerStart, .timerPause, .timerReset,
              .popupSet, .popupClear, .undo, .redo, .historyJump, .systemClearAll, .systemPreflight, .systemSnapshot,
-             .systemCrash, .systemHang, .systemRestoreSnapshot, .media, .unknown, .invalid:
+             .systemCrash, .systemHang, .systemRestoreSnapshot, .timecodeFollow, .media, .unknown, .invalid:
             return self
         }
     }

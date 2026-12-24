@@ -9,13 +9,13 @@ import OCore
 /// holds them (Spec 1 §5)".
 public enum EditObject: String, CaseIterable, Sendable {
     case lists, cues, folders, channels, presets, textStyles, grades, transitions, audioTransitions, macros, mediaDefaults, sectionColors
-    case settings, playlists, items, stacks, slots, outputs, audioOutputs, keys, inputs
+    case settings, timecode, playlists, items, stacks, slots, outputs, audioOutputs, keys, inputs
 
     /// Library Edits' rows, in the spec's order; Macros lists the machine's macros too (G-192).
     public static let library: [EditObject] = [.lists, .cues, .folders, .channels, .presets, .textStyles, .grades, .transitions,
                                                .audioTransitions, .macros, .mediaDefaults, .sectionColors]
     /// Machine Edits' rows: the machine root's documents, its playlists among them (Spec 1 §5).
-    public static let machine: [EditObject] = [.settings, .playlists, .items, .stacks, .slots, .outputs, .audioOutputs, .keys, .inputs]
+    public static let machine: [EditObject] = [.settings, .timecode, .playlists, .items, .stacks, .slots, .outputs, .audioOutputs, .keys, .inputs]
 
     /// Spec 11 §4, G-187 — "Input edits (v1.5)".
     public var later: String? { self == .inputs ? "1.5" : nil }
@@ -35,6 +35,7 @@ public enum EditObject: String, CaseIterable, Sendable {
         case .mediaDefaults: return Strings.text(.editBrowserObjectMediaDefaults)
         case .sectionColors: return Strings.text(.editBrowserObjectSectionColors)
         case .settings: return Strings.text(.editBrowserObjectSettings)
+        case .timecode: return Strings.text(.editBrowserObjectTimecode)
         case .playlists: return Strings.text(.editBrowserObjectPlaylists)
         case .items: return Strings.text(.editBrowserObjectItems)
         case .stacks: return Strings.text(.editBrowserObjectStacks)
@@ -52,7 +53,7 @@ public struct CommandLeaf: Equatable, Sendable {
     /// Every form the browser has, one per command of Spec 2 §3 (a write's media, text and nothing are one form, as the
     /// content popover is; G-195), and one per object of the edits.
     public enum Kind: Hashable, Sendable {
-        case next, previous, cue, listCue, itemCue, itemSection, playlist, disarm, historyJump
+        case next, previous, cue, listCue, itemCue, itemSection, playlist, disarm, historyJump, timecodeFollow
         case write, clear, reset, transport, seek, endBehavior, lock, grade, transition, audioTransition, gain, freeze, track, build
         case outputStack, blackout, mute
         case audioMute
@@ -171,6 +172,7 @@ public enum CommandCatalog {
             leaf(.itemCue, .editBrowserItemCue), leaf(.itemSection, .editBrowserItemSection),
             catalog.playlists.isEmpty ? nil : leaf(.playlist, .editBrowserPlaylist),
             leaf(.disarm, .editBrowserDisarm),
+            leaf(.timecodeFollow, .editBrowserTimecodeFollow),
             leaf(.historyJump, .editBrowserHistoryJump, mark: .later("1.5")),
         ])
         // "A cue's palette offers the same tree without Channels, which are the grid's rows" (G-188).

@@ -312,6 +312,8 @@ extension LastState {
 
         out.pointer = state.pointer
         out.armed = nil
+        // Spec 12 §5, A relaunch — "The switch comes back as it was too."
+        out.timecode = state.timecode
         return Restored(state: out, left: left, playheads: picksUp)
     }
 }

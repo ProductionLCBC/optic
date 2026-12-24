@@ -2,13 +2,18 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://project-o.lcbcchurch.com/schemas/clocks.schema.json",
   "title": "clocks.json",
-  "description": "Spec 1 §5 — reserved for the clock sources of the timelines-and-clocks spec (v2): which audio input carries LTC, which MIDI port MTC, which Art-Net universe. The loader keeps the body as read.",
+  "description": "Spec 1 §3 and Spec 12 §4 — this Mac's timecode input: timecode {input, offsetMs, firstHour}, written whole once any part of it is set, and left out until then. input is null for none, an audio input's channel carrying LTC (channel counts from 1), or a MIDI source sending MTC. clocks stays reserved and is kept as read.",
   "type": "object",
   "required": ["schema", "app", "kind", "clocks"],
   "properties": {
-    "schema": { "type": "integer", "minimum": 1 },
-    "app": { "type": "string" },
-    "kind": { "const": "clocks" },
-    "clocks": { "type": "array", "items": { "type": "object" } }
+    "schema": {"type": "integer", "minimum": 1},
+    "app": {"type": "string"},
+    "kind": {"const": "clocks"},
+    "clocks": {"type": "array", "items": {"type": "object"}},
+    "timecode": {"type": "object", "required": ["input", "offsetMs", "firstHour"], "properties": {"input": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/ltc"}, {"$ref": "#/$defs/mtc"}]}, "offsetMs": {"type": "integer", "minimum": -1000, "maximum": 1000}, "firstHour": {"type": "integer", "minimum": 0, "maximum": 23}}}
+  },
+  "$defs": {
+    "ltc": {"type": "object", "required": ["kind", "device", "channel"], "properties": {"kind": {"const": "ltc"}, "device": {"type": "string", "description": "The audio device's Core Audio UID."}, "channel": {"type": "integer", "minimum": 1}}},
+    "mtc": {"type": "object", "required": ["kind", "device"], "properties": {"kind": {"const": "mtc"}, "device": {"type": "string", "description": "The MIDI source's unique id."}}}
   }
 }

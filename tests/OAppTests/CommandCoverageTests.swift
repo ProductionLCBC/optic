@@ -135,6 +135,7 @@ final class CommandCoverageTests: XCTestCase {
         let context = try BrowserFixture.context()
         let tables: [(EditObject, EditField, EditAddress)] = [
             (.settings, EditFields.machine, .machine), (.sectionColors, EditFields.library, .library),
+            (.timecode, EditFields.clocks, .clocks),
         ] + EditObject.allCases.compactMap { object in
             guard object != .lists, object != .inputs, let type = object.type, let table = EditFields.table(for: type) else { return nil }
             let number = EditForms.numbers(object, context).first ?? 1

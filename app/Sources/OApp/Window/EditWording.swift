@@ -177,6 +177,7 @@ public enum EditWording {
         case .slot(let stack, let channel): return Strings.text(.historyObjectSlot, stack, channel)
         case .machine: return Strings.text(.historyObjectMachine)
         case .keys: return Strings.text(.historyObjectKeys)
+        case .clocks: return Strings.text(.historyObjectClocks)
         case .library: return Strings.text(.historyObjectLibrary)
         }
     }

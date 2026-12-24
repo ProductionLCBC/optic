@@ -63,6 +63,9 @@ extension CommandParser {
         // Spec 5 §3 as corrected 2026-12-07 — "`library` for `library.json`".
         case "library":
             return .library
+        // Spec 5 §3 — "`clocks` for this Mac's timecode input, offset and first hour (Spec 12 §4)".
+        case "clocks":
+            return .clocks
         case "media":
             guard let t = next() else { throw reject(.missingArgument, "media needs an id (sha256:...)") }
             guard case .word(let w) = t else { throw reject(.badArgument, "media needs an id (sha256:...), not \(t.described)") }
@@ -478,6 +481,7 @@ extension CommandPrinter {
         case .keys: return ["keys"]
         case .machine: return ["machine"]
         case .library: return ["library"]
+        case .clocks: return ["clocks"]
         case .media(let id): return ["media", id]
         }
     }

@@ -1441,6 +1441,42 @@
         }
       }
     },
+    "command.timecode.off" : {
+      "comment" : "Plain name of `timecode follow off`: files set to follow timecode play by themselves.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop following timecode"
+          }
+        }
+      }
+    },
+    "command.timecode.on" : {
+      "comment" : "Plain name of `timecode follow on`: files set to follow timecode do.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow timecode"
+          }
+        }
+      }
+    },
+    "command.timecode.toggle" : {
+      "comment" : "Plain name of `timecode follow toggle`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Following timecode on or off"
+          }
+        }
+      }
+    },
     "command.timer.pause" : {
       "comment" : "Plain name of `timer N pause`.",
       "extractionState" : "manual",
@@ -3193,6 +3229,18 @@
         }
       }
     },
+    "edit.browser.follow" : {
+      "comment" : "The label of Follow Timecode's On, Off and Toggle in the command browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow"
+          }
+        }
+      }
+    },
     "edit.browser.freeze" : {
       "comment" : "The command browser: a channel's freeze.",
       "extractionState" : "manual",
@@ -4117,6 +4165,18 @@
         }
       }
     },
+    "edit.browser.object.timecode" : {
+      "comment" : "The command browser: the edits of this Mac's timecode input, its offset and the first song's hour.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timecode"
+          }
+        }
+      }
+    },
     "edit.browser.object.transitions" : {
       "comment" : "The command browser: the edits of the transitions.",
       "extractionState" : "manual",
@@ -4701,6 +4761,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, %@"
+          }
+        }
+      }
+    },
+    "edit.browser.timecodeFollow" : {
+      "comment" : "The command browser: `timecode follow`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow Timecode"
           }
         }
       }
@@ -8101,6 +8173,18 @@
         }
       }
     },
+    "edit.field.firstHour" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `firstHour`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First song’s hour"
+          }
+        }
+      }
+    },
     "edit.field.fit" : {
       "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `fit`.",
       "extractionState" : "manual",
@@ -8265,6 +8349,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Image"
+          }
+        }
+      }
+    },
+    "edit.field.input" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `input`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Input"
           }
         }
       }
@@ -8865,6 +8961,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Time zone"
+          }
+        }
+      }
+    },
+    "edit.field.timecode" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `timecode`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timecode"
           }
         }
       }
@@ -15069,6 +15177,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "channel %lld"
+          }
+        }
+      }
+    },
+    "history.object.clocks" : {
+      "comment" : "What an undo changed: the timecode input, its offset or the first song's hour.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "this Mac’s timecode settings"
           }
         }
       }

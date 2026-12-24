@@ -27,7 +27,7 @@ public enum EditForms {
         case .channels, .presets, .textStyles, .grades, .transitions, .audioTransitions, .macros, .stacks: return numbered + arrays
         // An output's device is its own, so it isn't copied (Spec 10 §11).
         case .outputs, .audioOutputs: return [.set, .create, .delete, .renumber, .swap] + arrays
-        case .mediaDefaults, .sectionColors: return [.set]
+        case .mediaDefaults, .sectionColors, .timecode: return [.set]
         case .settings: return [.set] + arrays
         case .playlists: return [.set, .create, .delete, .duplicate, .archive, .insertItem]
         case .items, .slots: return [.set, .move, .remove]
@@ -44,7 +44,7 @@ public enum EditForms {
         case .playlists: return .archive
         case .items, .slots: return .move
         case .keys: return .insert
-        case .folders, .mediaDefaults, .sectionColors, .inputs: return nil
+        case .folders, .mediaDefaults, .sectionColors, .timecode, .inputs: return nil
         default: return EditFieldList.arrays(object).isEmpty ? nil : .insert
         }
     }
@@ -337,7 +337,7 @@ public enum EditForms {
             return [which(.editBrowserFolder, "folder", c.folders.map { FormChoice(.text($0), $0) })]
         case .mediaDefaults:
             return [which(.editContentFormItem, "media", CommandForms.pool(context))]
-        case .sectionColors, .settings, .inputs:
+        case .sectionColors, .settings, .timecode, .inputs:
             return []
         case .playlists:
             return [which(.editBrowserPlaylistName, "playlist", playlists(context))]
@@ -768,6 +768,7 @@ public enum EditForms {
         switch object {
         case .settings: return EditFields.machine
         case .sectionColors: return EditFields.library
+        case .timecode: return EditFields.clocks
         case .keys: return EditFields.keys
         default: return object.type.flatMap { EditFields.table(for: $0) }
         }
@@ -912,6 +913,7 @@ public enum EditForms {
         case .mediaDefaults: return .media(try text(state, "media", .editContentFormItem))
         case .sectionColors: return .library
         case .settings: return .machine
+        case .timecode: return .clocks
         case .playlists: return .playlist(try uuid(state, "playlist", .editBrowserPlaylistName))
         case .items: return .item(playlist: try uuid(state, "playlist", .editBrowserPlaylistName), item: try uuid(state, "item", .editBrowserItem))
         case .slots: return .slot(stack: try picked(state, "stack", .editFormStack), channel: try picked(state, "channel", .editFormChannel))
@@ -1211,6 +1213,8 @@ public enum EditForms {
             tree["popups"] = encoded(settings.popupSlots)
             return .object(tree)
         case .sectionColors: return encoded(c.info)
+        // Spec 12 §4 — left out of the file while none of it is set, so the form reads it whole.
+        case .timecode: return encoded(c.clocks.timecode).map { .object(["timecode": $0]) }
         case .keys: return .object(["bindings": .array(c.keys.compactMap { try? JSONCoding.encode($0) })])
         case .slots: return encoded(stack(state, context)?.slots.first { $0.channel == state.int("channel") })
         default: return nil
@@ -1381,6 +1385,7 @@ public enum EditForms {
         case .keys: return (.keys, [:])
         case .machine: return (.settings, [:])
         case .library: return (.sectionColors, [:])
+        case .clocks: return (.timecode, [:])
         case .media(let id): return (.mediaDefaults, ["media": .text(id)])
         case .numbered(let type, let n):
             guard let object = EditObject.allCases.first(where: { $0.type == type && $0 != .lists }) else { return nil }

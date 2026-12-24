@@ -78,7 +78,8 @@ enum ApiQueries {
             ]),
             "machine": .object([
                 "settings": encoded(machine.settings), "stacks": encoded(machine.stacks), "outputs": encoded(machine.outputs),
-                "audioOutputs": encoded(machine.audioOutputs), "inputs": encoded(machine.inputs), "keys": encoded(machine.keys),
+                "audioOutputs": encoded(machine.audioOutputs), "inputs": encoded(machine.inputs), "clocks": encoded(machine.clocks),
+                "keys": encoded(machine.keys),
                 "macros": encoded(machine.macros), "playlists": .array(playlists),
             ]),
             "lists": .array(lists),

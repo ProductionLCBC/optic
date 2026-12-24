@@ -145,6 +145,7 @@ final class CommandTextTests: XCTestCase {
         row("system crash engine", .systemCrash(target: .engine)),
         row("system crash app", .systemCrash(target: .app)),
         row("system hang engine", .systemHang),
+        row("timecode follow on", .timecodeFollow(state: .on)),
         // Spec 2 §3 as Spec 9 §9 corrected it — the two restore commands (Spec 9 §6).
         row("system restore list 42 version 16", .systemRestoreList(list: 42, version: 16)),
         row("system restore snapshot \"2026-11-08-085959\"", .systemRestoreSnapshot(id: "2026-11-08-085959")),

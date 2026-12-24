@@ -11,7 +11,7 @@ public enum StateReplacement {
     /// The effects of going from `old` to `new` in one step, in a fixed
     /// order: each channel in number order (its content as a cut, each
     /// changed attribute, its lock), then the outputs, the stacks' blackout
-    /// and mutes, the popups, and last the pointer.
+    /// and mutes, the popups, the timecode switch, and last the pointer.
     ///
     /// A cut is a `transition` effect of no duration that names no
     /// transition, so nothing dissolves (Spec 9 §4, "Every change is a cut").
@@ -72,6 +72,8 @@ public enum StateReplacement {
         for slot in Set(old.popups.keys).union(new.popups.keys).sorted() where old.popups[slot] != new.popups[slot] {
             effects.append(.variable(popup: slot, text: new.popups[slot], clearAfterMs: nil))
         }
+        // Spec 12 §5 — "The switch comes back as it was too."
+        if old.timecode.on != new.timecode.on { effects.append(.applied(.timecodeFollow(state: new.timecode.on ? .on : .off))) }
         effects.append(.pointer(old: old.pointer, new: new.pointer, armed: nil))
         return effects
     }

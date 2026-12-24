@@ -204,7 +204,9 @@ public final class EngineSession {
     /// naming one (a preset, a grade, a channel, a stack, a text style or
     /// media), every list it holds; for playlists, items, folders and
     /// `library.json`, none" (`library.json` added 2026-12-07 for Area 25: a
-    /// name's section color, which the catalog carries and no thumbnail draws).
+    /// name's section color, which the catalog carries and no thumbnail draws),
+    /// nor for the timecode input (Spec 12 §5: "Thumbnails ... draw the file as
+    /// they do any other").
     /// Anything else the event names (a machine setting, a macro) counts as
     /// drawing every cue, so nothing that redraws them is missed.
     private func libraryChanged(_ event: LibraryChangeEvent) {
@@ -223,7 +225,7 @@ public final class EngineSession {
             case "media":
                 media = true
                 everyList = true
-            case "playlist", "item", "folder", "library":
+            case "playlist", "item", "folder", "library", "clocks":
                 break
             default:
                 everyList = true

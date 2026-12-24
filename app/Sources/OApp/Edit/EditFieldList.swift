@@ -162,6 +162,9 @@ public enum EditFieldList {
             return walk(EditFields.machine, owner: nil, leaveOut: ["defaultRole", "snapshots", "tracking.chase"])
         case .sectionColors:
             return walk(EditFields.library, owner: nil, leaveOut: [])
+        case .timecode:
+            // Spec 12 §6 — this Mac's timecode input, its offset and the first song's hour.
+            return walk(EditFields.clocks, owner: nil, leaveOut: [])
         default:
             guard let type = object.type, let table = EditFields.table(for: type) else { return [] }
             // Spec 10 §11, "What v1 doesn't edit" — an output's key and fill.
