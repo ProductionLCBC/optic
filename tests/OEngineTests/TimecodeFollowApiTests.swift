@@ -113,7 +113,7 @@ final class TimecodeFollowApiTests: XCTestCase {
         run("channel 1 write media \(E.dawn) timecode at 01:00:00:00", api)
         let event = try XCTUnwrap(client.next().events("channels").last)
         XCTAssertEqual(event["content"]?["ref"], .string(E.dawn))
-        XCTAssertEqual(Double(event["content"]?["positionMs"]?.intValue ?? 0), 21_350, accuracy: 40)
+        XCTAssertEqual(Double(event["content"]?["positionMs"]?.intValue ?? 0), 21_550, accuracy: 40)
         XCTAssertEqual(event["content"]?["durationMs"], .number(60_000))
     }
 

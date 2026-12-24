@@ -230,8 +230,13 @@ public struct ChannelRuntime: Sendable {
     /// "an outgoing item's sound plays until its part of the audio transition ends: its video decoder is released
     /// with its picture, and its sound when the fade ends."
     public var soundTails: [SoundTail] = []
-    /// Spec 12 §5 — the write that waits behind `live` until timecode reaches its file's reader.
-    var arriving: Arrival?
+    /// Spec 12 §5 — the write that waits behind `live` until timecode reaches its file's reader. Kept out of line, none or
+    /// one: a channel's runtime is copied many times a build, and hardly ever has one.
+    private var waiting: [Arrival] = []
+    var arriving: Arrival? {
+        get { waiting.first }
+        set { waiting = newValue.map { [$0] } ?? [] }
+    }
 
     /// The file the channel's content names: the one still on its way, else the one it shows.
     var current: MediaRuntime? { arriving?.media ?? live.media }

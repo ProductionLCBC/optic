@@ -103,8 +103,8 @@ final class FollowRuleTests: XCTestCase {
         var bench = Bench(.waiting, held: true)
         bench.spot = 11_000
         XCTAssertEqual(bench.look(), .open)
-        XCTAssertEqual(bench.opened, [11_300], "300 ms ahead of the spot")
-        bench.tick(17)
+        XCTAssertEqual(bench.opened, [11_500], "500 ms ahead of the spot")
+        bench.tick(29)
         XCTAssertEqual(bench.own, 1000, "its first frame till then")
         XCTAssertEqual(bench.run.state, .waiting)
         bench.tick(2)
@@ -142,13 +142,13 @@ final class FollowRuleTests: XCTestCase {
         bench.arriving = true
         bench.spot = 31_000
         XCTAssertEqual(bench.look(), .open)
-        bench.tick(17)
+        bench.tick(29)
         XCTAssertTrue(bench.arriving, "ready after 100 ms, it waits for timecode")
         bench.tick(2)
         XCTAssertFalse(bench.arriving)
         guard case .land(let at)? = bench.acts.last else { return XCTFail("\(bench.acts)") }
-        XCTAssertEqual(at, 31_300, accuracy: 1000.0 / 60 + 0.01)
-        XCTAssertGreaterThanOrEqual(at, 31_300, "never ahead of what its reader has")
+        XCTAssertEqual(at, 31_500, accuracy: 1000.0 / 60 + 0.01)
+        XCTAssertGreaterThanOrEqual(at, 31_500, "never ahead of what its reader has")
         bench.tick(600)
         XCTAssertEqual(bench.opened.count, 1, "and it isn't moved after it")
     }
@@ -157,17 +157,17 @@ final class FollowRuleTests: XCTestCase {
     func test_aReaderLateOnce() {
         var bench = Bench(.waiting, held: true)
         bench.arriving = true
-        bench.opensInMs = 450
+        bench.opensInMs = 750
         bench.spot = 31_000
         bench.look()
         bench.tick(120)
         XCTAssertFalse(bench.arriving)
         XCTAssertEqual(bench.opened.count, 2)
-        XCTAssertEqual(bench.run.leadMs, 600)
+        XCTAssertEqual(bench.run.leadMs, 1000)
         bench.opensInMs = 100
         bench.spot = 5000
         bench.tick(60)
-        XCTAssertEqual(try XCTUnwrap(bench.opened.last) - 5000, 700, accuracy: 60, "the longer lead is kept while it is on the channel")
+        XCTAssertEqual(try XCTUnwrap(bench.opened.last) - 5000, 1100, accuracy: 60, "the longer lead is kept while it is on the channel")
     }
 
     /// "up to two seconds. After a miss at two seconds ... the transition starts on the first frame decoded" (G-308: "its clock at the spot").
@@ -179,7 +179,7 @@ final class FollowRuleTests: XCTestCase {
             bench.spot = 31_000
             bench.look()
             bench.tick(60 * 9)
-            XCTAssertEqual(bench.opened.count, 4, "300, 600, 1200 and 2000 ms ahead")
+            XCTAssertEqual(bench.opened.count, 3, "500, 1000 and 2000 ms ahead")
             XCTAssertEqual(bench.run.leadMs, 2000)
             XCTAssertFalse(bench.arriving)
             XCTAssertEqual(bench.own, try XCTUnwrap(bench.spot), accuracy: 0.5)
@@ -202,7 +202,7 @@ final class FollowRuleTests: XCTestCase {
             XCTAssertFalse(bench.arriving)
             XCTAssertEqual(bench.run.held, held)
             XCTAssertEqual(bench.run.state, state)
-            XCTAssertEqual(bench.own, 31_300, accuracy: held ? 0.01 : 60)
+            XCTAssertEqual(bench.own, 31_500, accuracy: held ? 0.01 : 60)
         }
         // Switched off: it plays by itself.
         var bench = Bench(.waiting, held: true)
@@ -250,10 +250,10 @@ final class FollowRuleTests: XCTestCase {
         bench.look()
         bench.tick(3)
         bench.spot = 45_000
-        bench.tick(25)
+        bench.tick(35)
         XCTAssertFalse(bench.arriving)
         XCTAssertEqual(bench.opened.count, 2)
-        XCTAssertEqual(bench.run.leadMs, 300, "a jump isn't a miss")
+        XCTAssertEqual(bench.run.leadMs, 500, "a jump isn't a miss")
         XCTAssertEqual(bench.own, bench.spot ?? 0, accuracy: 0.5)
     }
 
@@ -310,7 +310,7 @@ final class FollowRuleTests: XCTestCase {
             let own = bench.own
             bench.tick(10)
             XCTAssertEqual(bench.own, own + 10 * 1000.0 / 60, accuracy: 0.01, "it plays on until the cut")
-            bench.tick(10)
+            bench.tick(24)
             XCTAssertEqual(bench.own, try XCTUnwrap(bench.spot), accuracy: 0.01)
             XCTAssertEqual(bench.opened.count, 1)
         }
@@ -365,7 +365,7 @@ final class FollowRuleTests: XCTestCase {
         bench.spot = 30_000
         bench.tick(9)
         XCTAssertEqual(bench.own, 60_999)
-        bench.tick(20)
+        bench.tick(32)
         XCTAssertEqual(bench.own, bench.spot ?? 0, accuracy: 0.01)
         XCTAssertEqual(bench.run.state, .following)
         bench = following()
@@ -451,7 +451,7 @@ final class FollowRuleTests: XCTestCase {
             bench.spot = 25_000
             bench.tick(20)
             XCTAssertEqual(bench.own, held ? 20_000 : 20_000 + 20 * 1000.0 / 60, accuracy: 0.01)
-            bench.tick(12)
+            bench.tick(24)
             XCTAssertEqual(bench.own, bench.spot ?? 0, accuracy: 0.01)
             XCTAssertEqual(bench.opened.count, 1)
         }
@@ -499,7 +499,7 @@ final class FollowRuleTests: XCTestCase {
         XCTAssertNil(bench.run.letGo(arriving: true))
         bench.tick(7)
         XCTAssertFalse(bench.arriving)
-        XCTAssertEqual(bench.acts.last, .land(atMs: 31_300))
+        XCTAssertEqual(bench.acts.last, .land(atMs: 31_500))
         XCTAssertEqual(bench.run.state, .letGo)
     }
 
@@ -509,7 +509,7 @@ final class FollowRuleTests: XCTestCase {
         bench.spot = 40_000
         XCTAssertEqual(bench.look { $0.played = true; $0.wasStanding = true }, .open)
         XCTAssertTrue(bench.run.held)
-        bench.tick(19)
+        bench.tick(31)
         XCTAssertEqual(bench.own, bench.spot ?? 0, accuracy: 0.01)
         XCTAssertFalse(bench.run.held)
         // Playing where it was sent: it plays on until then.
@@ -598,7 +598,7 @@ final class FollowRuleTests: XCTestCase {
         bench.spot = (bench.spot ?? 0) + 10
         bench.run.offsetChanged()
         XCTAssertEqual(bench.look(), .open)
-        bench.tick(20)
+        bench.tick(32)
         XCTAssertEqual(bench.own, bench.spot ?? 0, accuracy: 0.01)
         XCTAssertEqual(bench.opened.count, 1)
         bench = Bench(.letGo, held: false, own: 20_000)

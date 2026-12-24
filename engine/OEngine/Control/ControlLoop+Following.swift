@@ -108,6 +108,7 @@ extension ControlLoop {
         dropArrival(on: effect.channel, frame: frame)
         guard case .media(var m) = makeRuntime(for: effect.to, channel: effect.channel, frame: frame, opening: false) else { return }
         m.follow = FollowRun(state: .following, held: false)
+        anyFollows = true
         var effect = effect
         // The same file written again over one still on its way: what the channel shows isn't it.
         if before != nil { effect.restart = false }
@@ -138,6 +139,7 @@ extension ControlLoop {
     /// Spec 6 §3 — the state a box at offset 0 draws: the live one, but for a channel whose write still waits, which
     /// "keeps what it showed".
     var shownState: ShowState {
+        guard anyFollows else { return model.state }
         var state = model.state
         for (channel, rt) in model.channels {
             if let waiting = rt.arriving { state.channels[channel]?.content = waiting.shown }
@@ -153,12 +155,15 @@ extension ControlLoop {
         let played = playPressed
         playPressed = []
         earlyAttributes = [:]
+        lastFollowFeedback = []
+        guard anyFollows || machine.timecodeInput != nil else { return }
         let offset = machine.clocks.timecode.offsetMs
         let offsetChanged = timecode.appliedOffsetMs.map { $0 != offset } ?? false
         timecode.appliedOffsetMs = offset
         for channel in model.channels.keys.sorted() {
             follow(channel, played: played.contains(channel), offsetChanged: offsetChanged, frame: frame, now: now)
         }
+        anyFollows = model.channels.values.contains { $0.current?.follow != nil }
         updateFollowFeedback(frame: frame)
     }
 
@@ -416,7 +421,8 @@ extension ControlLoop {
 
     /// The channels whose file timecode holds.
     var heldChannels: Set<Int> {
-        Set(model.channels.compactMap { channel, rt in
+        guard anyFollows else { return [] }
+        return Set(model.channels.compactMap { channel, rt in
             guard let m = rt.arriving?.media ?? rt.live.media, followReport(m, channel: channel, at: model.frame)?.isHeld == true else { return nil }
             return channel
         })
@@ -426,7 +432,6 @@ extension ControlLoop {
     /// the channels it touched.
     private func updateFollowFeedback(frame: Int64) {
         let held = heldChannels
-        lastFollowFeedback = []
         guard held != followHeld else { return }
         var touched: Set<Int> = []
         for effect in lastExecuted.flatMap(\.effects) + lastReplaced {

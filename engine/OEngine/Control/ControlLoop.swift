@@ -337,6 +337,9 @@ public final class ControlLoop: @unchecked Sendable {
     /// Spec 12 §6 — `/o/channel/N/state` for the channels timecode held or let play in this build, and those it holds.
     public internal(set) var lastFollowFeedback: [OSCMessage] = []
     var followHeld: Set<Int> = []
+    /// Whether any file on the channels follows timecode, or is on its way: with none, and no input here, a build has
+    /// nothing to ask.
+    var anyFollows = false
     /// Spec 5 §8 — "One linear stack per run": the applied edit groups of
     /// this run and the undone ones, which the runner changes as groups run.
     public internal(set) var history = UndoHistory()
@@ -1677,6 +1680,7 @@ public final class ControlLoop: @unchecked Sendable {
             guard opening else { return .media(runtime) }
             // Spec 12 §5 — a file set to follow waits on its first frame until timecode says otherwise.
             if !runtime.missing { runtime.follow = newFollow(for: m, entry: entry, channel: channel, frame: frame) }
+            if runtime.follow != nil { anyFollows = true }
             runtime.clock.playing = runtime.plays
             runtime.standsStill = runtime.follow?.held ?? false
             guard !runtime.missing, let entry, let url else { return .media(runtime) }

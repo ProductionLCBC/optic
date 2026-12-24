@@ -100,8 +100,8 @@ enum FollowAct: Equatable, Sendable {
 /// no clock and opens nothing: it is asked at every frame (`look`) and says what
 /// to do, and `ControlLoop` does it.
 struct FollowRun: Equatable, Sendable {
-    /// Spec 12 §5 — "The lead is 300 ms; a reader that misses it is opened again with twice the lead, up to two seconds."
-    static let firstLeadMs = 300.0
+    /// Spec 12 §5 — "The lead is 500 ms; a reader that misses it is opened again with twice the lead, up to two seconds."
+    static let firstLeadMs = 500.0
     static let longestLeadMs = 2000.0
     /// "more than two frames of the timecode off for three readings running".
     static let framesOff = 2.0

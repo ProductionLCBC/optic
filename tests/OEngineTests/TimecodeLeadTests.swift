@@ -3,8 +3,8 @@ import XCTest
 import OCore
 @testable import OEngine
 
-/// Spec 12 §5 — "The lead is 300 ms; a reader that misses it is opened again with twice the lead, up to two seconds. ...
-/// Area 30 measures how long readers take and sets these two numbers by it."
+/// Spec 12 §5 — "The lead is 500 ms; a reader that misses it is opened again with twice the lead, up to two seconds. ...
+/// Area 30 set these two numbers by how long readers take". How it was measured, and can be again.
 ///
 /// `O_START_FILES=<paths, one a line> swift test -c release --filter TimecodeLeadTests`, over files kept out of the
 /// repository (licensed media), each named by its codec and size alone. A move opens a second reader, picture and
@@ -104,7 +104,7 @@ final class TimecodeLeadTests: XCTestCase {
             return sorted.isEmpty ? 0 : sorted[min(sorted.count - 1, Int(Double(sorted.count) * share))]
         }
         for kind in kinds {
-            print(String(format: "lead: %@: %d opens, ready in %.0f ms (half), %.0f (nine in ten), %.0f (worst); its picture %.0f and its sound %.0f at worst; %d past 300 ms",
+            print(String(format: "lead: %@: %d opens, ready in %.0f ms (half), %.0f (nine in ten), %.0f (worst); its picture %.0f and its sound %.0f at worst; %d past the lead",
                          kind.name, kind.ready.count, part(kind.ready, 0.5), part(kind.ready, 0.9), kind.ready.max() ?? 0, kind.picture.max() ?? 0,
                          kind.sound.max() ?? 0, kind.ready.filter { $0 > FollowRun.firstLeadMs }.count))
         }

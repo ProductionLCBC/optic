@@ -126,7 +126,7 @@ final class TimecodeFollowTests: XCTestCase {
         rig.tick(20)
         XCTAssertEqual(rig.drawn()?.ms, 0)
         XCTAssertEqual(rig.state(), "waiting")
-        rig.tick(10)
+        rig.tick(20)
         rig.assertOnSpot()
         XCTAssertEqual(rig.opened.map { $0.request.startMs ?? 0 }.count, 2)
         XCTAssertEqual(rig.live.count, 1, "the reader at In let go")
@@ -171,7 +171,7 @@ final class TimecodeFollowTests: XCTestCase {
         rig.seconds(1)
         rig.fire()
         var last = try XCTUnwrap(rig.drawn()).ms
-        for tick in 0..<18 {
+        for tick in 0..<30 {
             rig.tick()
             let bed = try XCTUnwrap(rig.drawn(), "tick \(tick)")
             XCTAssertEqual(bed.ref, Self.bed, "tick \(tick)")
@@ -184,7 +184,7 @@ final class TimecodeFollowTests: XCTestCase {
         XCTAssertEqual(rig.state(), "following")
         rig.seconds(10)
         rig.assertOnSpot()
-        XCTAssertEqual(rig.opened.map { ($0.request.startMs ?? 0) - 21_000 }.first ?? 0, 300 + 1000.0 * 21 / 60, accuracy: 20)
+        XCTAssertEqual(rig.opened.map { ($0.request.startMs ?? 0) - 21_000 }.first ?? 0, 500 + 1000.0 * 21 / 60, accuracy: 20)
         XCTAssertEqual(rig.opened.count, 1)
         XCTAssertEqual(rig.posters, 0)
     }
@@ -195,7 +195,7 @@ final class TimecodeFollowTests: XCTestCase {
         rig.play("01:00:20:00")
         rig.seconds(1)
         rig.fire("timecode at 01:00:00:00 transition 2 0.5 once")
-        rig.tick(18)
+        rig.tick(30)
         XCTAssertEqual(rig.drawn()?.ref, Self.bed)
         XCTAssertNil(rig.pass()?.transition)
         rig.tick(2)
@@ -229,7 +229,7 @@ final class TimecodeFollowTests: XCTestCase {
         XCTAssertEqual(rig.engine.control.model.channels[1]?.gainDb, 0)
         XCTAssertEqual(rig.engine.control.model.channels[2]?.gainDb, -3)
         XCTAssertEqual(rig.pass()?.grade, .identity)
-        rig.tick(12)
+        rig.tick(24)
         XCTAssertEqual(rig.drawn()?.ref, Self.song)
         XCTAssertEqual(rig.engine.control.model.channels[1]?.gainDb, -6)
         XCTAssertNotEqual(rig.pass()?.grade, .identity)
@@ -245,7 +245,7 @@ final class TimecodeFollowTests: XCTestCase {
         rig.seconds(1)
         XCTAssertEqual(words(), ["Amazing grace"])
         rig.send("channel 2 write media \(Self.song) timecode at 01:00:00:00")
-        rig.tick(15)
+        rig.tick(28)
         XCTAssertEqual(words(), ["Amazing grace"])
         rig.tick(8)
         XCTAssertEqual(words(), [])
@@ -257,11 +257,11 @@ final class TimecodeFollowTests: XCTestCase {
         let rig = try Rig()
         rig.play("01:00:10:00")
         rig.seconds(1)
-        rig.sources.readyAfterTicks = 28
+        rig.sources.readyAfterTicks = 45
         rig.fire()
-        rig.tick(40)
+        rig.tick(70)
         XCTAssertEqual(rig.drawn()?.ref, Self.bed)
-        rig.tick(25)
+        rig.tick(35)
         rig.assertOnSpot()
         XCTAssertEqual(rig.opened.count, 2)
         XCTAssertEqual(rig.live.count, 1)
@@ -272,13 +272,13 @@ final class TimecodeFollowTests: XCTestCase {
         slow.sources.readyAfterTicks = 150
         slow.fire()
         slow.seconds(7)
-        XCTAssertEqual(slow.opened.count, 4)
+        XCTAssertEqual(slow.opened.count, 3)
         slow.assertOnSpot()
         XCTAssertEqual(slow.live.count, 1)
         slow.sources.readyAfterTicks = 6
         slow.seconds(5)
         slow.assertOnSpot()
-        XCTAssertEqual(slow.opened.count, 4, "and it isn't moved again")
+        XCTAssertEqual(slow.opened.count, 3, "and it isn't moved again")
         XCTAssertEqual(rig.posters + slow.posters, 0)
     }
 
@@ -357,7 +357,7 @@ final class TimecodeFollowTests: XCTestCase {
         rig.fire()
         rig.tick(5)
         rig.send("channel 1 write media \(Self.song) timecode at 01:00:10:00")
-        rig.tick(25)
+        rig.tick(33)
         XCTAssertEqual(rig.drawn()?.ref, Self.song)
         XCTAssertEqual(rig.drawn()?.ms ?? 0, rig.spot - 10_000, accuracy: 0.01)
         XCTAssertEqual(rig.live.count, 1)
@@ -388,7 +388,7 @@ final class TimecodeFollowTests: XCTestCase {
             rig.play(label)
             rig.tick(20)
             XCTAssertEqual(try XCTUnwrap(rig.drawn()).ms, before + 20 * 1000.0 / 60, accuracy: 0.01, "it plays on")
-            rig.tick(25)
+            rig.tick(30)
             rig.assertOnSpot(0.01, label)
             XCTAssertEqual(rig.opened.count, opened + 1)
             XCTAssertEqual(rig.live.count, 1)
@@ -437,7 +437,7 @@ final class TimecodeFollowTests: XCTestCase {
         rig.play("01:00:20:00")
         rig.tick(20)
         XCTAssertEqual(rig.drawn()?.ms, frozen, "held until the cut (G-305)")
-        rig.tick(15)
+        rig.tick(30)
         rig.assertOnSpot()
 
         // Run on: five seconds from the last reading, then it freezes.
@@ -547,7 +547,7 @@ final class TimecodeFollowTests: XCTestCase {
         rig.seconds(2)
         XCTAssertEqual(rig.drawn()?.ms, paused, "Timecode no longer moves it")
         rig.send("channel 1 play")
-        rig.tick(18)
+        rig.tick(30)
         XCTAssertEqual(rig.drawn()?.ms, paused, "its picture held until the cut (G-305)")
         rig.tick(4)
         rig.assertOnSpot()
@@ -559,7 +559,7 @@ final class TimecodeFollowTests: XCTestCase {
         rig.tick(60)
         XCTAssertEqual(rig.drawn()?.ms ?? 0, 11_000, accuracy: 40)
         rig.send("channel 1 play")
-        rig.tick(25)
+        rig.tick(35)
         rig.assertOnSpot()
 
         rig.posters = 0
@@ -659,7 +659,7 @@ final class TimecodeFollowTests: XCTestCase {
         rig.fire("timecode at 01:00:00:00 onstop freeze")
         rig.seconds(5)
         rig.send("edit clocks timecode.offsetMs 50")
-        rig.tick(22)
+        rig.tick(34)
         XCTAssertEqual(rig.drawn()?.ms ?? 0, rig.spot + 50, accuracy: 0.01, "however small the change")
         XCTAssertEqual(rig.opened.count, 2)
         rig.send("edit clocks timecode.input null")
