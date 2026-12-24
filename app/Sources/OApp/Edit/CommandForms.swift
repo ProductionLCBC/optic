@@ -94,11 +94,11 @@ public enum CommandForms {
     }
 
     /// The videos Optimize can be asked for (Spec 13 §7), and the songs a set can have (§9).
-    static func videos(_ context: BrowserContext) -> [FormChoice] { items(of: .video, context) }
-    static func songs(_ context: BrowserContext) -> [FormChoice] { items(of: .audio, context) }
+    static func videos(_ context: BrowserContext) -> [FormChoice] { items(context) { $0.entry.kind == .video && $0.entry.optimized == nil && $0.replacedBy == nil } }
+    static func songs(_ context: BrowserContext) -> [FormChoice] { items(context) { $0.entry.kind == .audio } }
 
-    private static func items(of kind: MediaKind, _ context: BrowserContext) -> [FormChoice] {
-        context.poolItems.filter { $0.entry.kind == kind }.map { FormChoice(.text($0.id), MediaPool.name(of: $0.entry)) }
+    private static func items(_ context: BrowserContext, where fits: (MediaItem) -> Bool) -> [FormChoice] {
+        context.poolItems.filter(fits).map { FormChoice(.text($0.id), MediaPool.name(of: $0.entry)) }
     }
 
     /// Whether the form's item is an audio set, which has no trims and no sync offset.
@@ -646,6 +646,7 @@ public enum CommandForms {
             }
             media.inMs = isSet(state) ? nil : try time(state, "in")
             media.outMs = isSet(state) ? nil : try time(state, "out")
+            if isSet(state) { media.syncOffsetMs = nil }
             media.gain = try decibels(state, "contentGain")
             media.loop = false
             media.end = nil

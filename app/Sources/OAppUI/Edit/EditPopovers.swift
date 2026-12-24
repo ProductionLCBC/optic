@@ -138,13 +138,17 @@ final class MediaPickerView: Surface {
         needsLayout = true
     }
 
+    /// The song the last click took out, and its place: a double-click on one already picked leaves it where it was.
+    private var takenOut: (id: String, place: Int)?
+
     private func click(_ id: String?, _ clicks: Int) {
         if picksSeveral, let id {
             // A double-click takes its song, whatever its first click did to it.
             if clicks >= 2 {
-                if !picked.contains(id) { picked.append(id) }
+                if !picked.contains(id) { picked.insert(id, at: takenOut.map { $0.id == id ? min($0.place, picked.count) : picked.count } ?? picked.count) }
             } else if let place = picked.firstIndex(of: id) {
                 picked.remove(at: place)
+                takenOut = (id, place)
             } else {
                 picked.append(id)
             }
@@ -401,7 +405,8 @@ enum EditPopovers {
 
     /// Spec 13 §9 — "A cue takes a set as it takes a song ... The popover shows At the end and gain, and no trims": the item,
     /// its end action with the set's own first, and a gain whose placeholder is the set's.
-    private static func fill(_ panel: PromptView, set item: MediaItem, media: MediaContent, draft: ContentDraft, model: ShowModel, choose: @escaping (() -> Void) -> Void) {
+    private static func fill(_ panel: PromptView, set item: MediaItem, media: MediaContent, draft: ContentDraft, model: ShowModel,
+                             choose: @escaping (() -> Void) -> Void) -> () -> Void {
         var ending = InOutInspector(write: media, entry: item.entry, transitions: model.store.catalog?.transitions ?? [])
         let pick = FlatButton(itemWords(item))
         pick.leading = true
@@ -421,8 +426,8 @@ enum EditPopovers {
         panel.addRow(Strings.text(.defaultsGain), gain)
         panel.focus = atEnd
         panel.holdsSpacingRule(labelWidth: MediaInspectorView.column(for: [Strings.text(.transportAtEnd), Strings.text(.defaultsGain)]) - 6)
-        /// The write as the panel holds it; nil when the gain typed isn't one.
-        func made() -> MediaContent? {
+        /// The write as the panel holds it, and whether the gain typed is one: where it isn't, the write keeps the gain it had.
+        func made() -> (write: MediaContent, isGood: Bool) {
             ending.choose(end: choices[max(0, min(choices.count - 1, atEnd.indexOfSelectedItem))])
             var write = ending.media
             // A set has no trims, whatever the write held for another item.
@@ -430,18 +435,22 @@ enum EditPopovers {
             let typed = gain.field.stringValue.trimmingCharacters(in: .whitespaces)
             guard !typed.isEmpty else {
                 write.gain = nil
-                return write
+                return (write, true)
             }
-            guard let level = FormNumber.value(typed), SetDraft.gainRange.contains(level) else { return nil }
+            guard let level = FormNumber.value(typed), SetDraft.gainRange.contains(level) else { return (write, false) }
             write.gain = level
-            return write
+            return (write, true)
         }
-        pick.onPress = { choose { if let write = made() { draft.media = write } } }
+        // What was chosen here stays while the popover shows something else: the chooser, or the text it could be instead.
+        let keep = { draft.media = made().write }
+        pick.onPress = { choose(keep) }
         panel.onSave = { [weak model] in
-            guard let write = made() else { return .invalid(Strings.text(.setBadGain)) }
+            let (write, isGood) = made()
+            guard isGood else { return .invalid(Strings.text(.setBadGain)) }
             model?.editing.pick(write)
             return nil
         }
+        return keep
     }
 
     /// What the popover opens on: the cell's write, or for a held or cleared
@@ -590,9 +599,10 @@ enum EditPopovers {
                 represent?(chooser)
             }
             if item.entry.kind == .audioSet {
-                fill(panel, set: item, media: media, draft: draft, model: model, choose: choose)
+                let keep = fill(panel, set: item, media: media, draft: draft, model: model, choose: choose)
                 kinds.onSelect = { index in
                     guard index == 0 else { return }
+                    keep()
                     draft.kind = .text
                     again()
                 }

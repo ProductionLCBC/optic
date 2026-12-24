@@ -86,6 +86,9 @@ final class SongListView: Surface, KeyList {
         guard (0...rows.count).contains(slot) else { return false }
         selected = up ? index - 1 : index + 1
         onMove?(index, slot)
+        // It stays in sight as it goes.
+        layoutSubtreeIfNeeded()
+        select(selected)
         return true
     }
 
@@ -194,7 +197,16 @@ final class SongListView: Surface, KeyList {
         let place = slot ?? rows.count
         slot = nil
         guard let payload = Dragging.payload(from: sender.draggingPasteboard) else { return false }
-        return onDrop?(payload, place) ?? false
+        return letGo(payload, at: place)
+    }
+
+    /// The drag came from another window, which has had the keys since it began. They are the list's again: Delete takes out
+    /// a song here, and nothing in the cue grid behind.
+    func letGo(_ payload: DragPayload, at place: Int) -> Bool {
+        let taken = onDrop?(payload, place) ?? false
+        if window?.isVisible == true { window?.makeKey() }
+        window?.makeFirstResponder(self)
+        return taken
     }
 
     override func layout() {
@@ -225,7 +237,12 @@ final class SongRowView: Surface {
     let missing = TagView(Strings.text(.tagMissing), style: .dashedRed)
     let remove = FlatButton("−", style: .bare)
     var onMove: ((_ up: Bool) -> Bool)?
-    var isSelected = false { didSet { fill = isSelected ? Palette.strong : nil } }
+    var isSelected = false {
+        didSet {
+            fill = isSelected ? Palette.strong : nil
+            setAccessibilitySelected(isSelected)
+        }
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -291,8 +308,8 @@ final class CrossfadeRow: NSView {
     let unit = Kit.label(Strings.text(.setSeconds), .secondary, color: Palette.dimText)
     let slider = HeldSlider(value: 4, minValue: 0, maxValue: Double(AudioSet.crossfadeRange.upperBound) / 1000, target: nil, action: nil)
     var onReturn: (() -> Void)?
-    /// The slider moved to a crossfade, in milliseconds.
-    var onSlide: ((Int) -> Void)?
+    /// The slider moved to a crossfade, or one was typed, in milliseconds.
+    var onChange: ((Int) -> Void)?
     private var targets: [ClosureTarget] = []
 
     init() {
@@ -308,7 +325,15 @@ final class CrossfadeRow: NSView {
         let slid = ClosureTarget { [weak self] in
             guard let self else { return }
             // In tenths, as the field shows it.
-            self.onSlide?(Int((self.slider.doubleValue * 10).rounded()) * 100)
+            let ms = Int((self.slider.doubleValue * 10).rounded()) * 100
+            self.field.stringValue = FormNumber.text(Double(ms) / 1000)
+            self.onChange?(ms)
+        }
+        field.onTyped = { [weak self] in
+            // One that can't be a crossfade moves nothing: Save says so.
+            guard let self, let ms = self.typedMs, AudioSet.crossfadeRange.contains(ms) else { return }
+            self.slider.doubleValue = Double(ms) / 1000
+            self.onChange?(ms)
         }
         slider.target = slid
         slider.action = #selector(ClosureTarget.fire)
@@ -320,6 +345,12 @@ final class CrossfadeRow: NSView {
     required init?(coder: NSCoder) { nil }
 
     override var isFlipped: Bool { true }
+
+    /// The crossfade as it stands in the field, in range or not; nil for words that are no number of seconds.
+    var typedMs: Int? {
+        guard let typed = FormNumber.value(field.stringValue), typed.isFinite, abs(typed) < 1000 else { return nil }
+        return Int((typed * 1000).rounded())
+    }
 
     func show(ms: Int) {
         field.stringValue = FormNumber.text(Double(ms) / 1000)
@@ -338,7 +369,8 @@ final class CrossfadeRow: NSView {
 
 /// Spec 13 §9 — Edit Set…, a panel 480 points wide. It holds a draft; Save sends what changed as one group, and Cancel and
 /// Escape send nothing. A click elsewhere in the window doesn't close it, as it does a smaller panel: songs are dragged onto
-/// its list from the pool behind it, and an order just made isn't lost to a stray click (G-282).
+/// its list from the pool behind it. While the window has the keys they do there what they always do. Closed by something
+/// else that opens, or by Escape in the window, it comes back with what was in it the next time it is opened (G-282).
 @MainActor
 final class SetEditor {
     static let width: CGFloat = 480
@@ -352,9 +384,17 @@ final class SetEditor {
     let length = Kit.label("", .secondary, color: Palette.dimText, digits: .tabular)
     private(set) var draft: SetDraft
     private let model: ShowModel
-    private var ticket = 0
+    private var ticket: Int?
+    /// The engine refused what Save sent, after the panel had closed: the window opens it again, with what was in it.
+    var onRefused: ((SetEditor, EngineRejection) -> Void)?
     /// The + row was pressed: the window opens the chooser over the panel.
     var onChoose: (() -> Void)?
+    /// Saved or canceled, so there is nothing in it to keep.
+    var isDone = false
+    /// How many songs still on their way in Save has said it would leave out.
+    private var leavesOut: Int?
+    /// The channels in the drop channel's menu, under This Mac's own.
+    private let channels: [Int]
     private static let endings: [EndBehavior] = [.loop, .hold, .clear]
 
     init(_ draft: SetDraft, model: ShowModel) {
@@ -372,6 +412,7 @@ final class SetEditor {
         panel.addRow(Strings.text(.defaultsGain), gain)
         gain.field.setAccessibilityLabel(Strings.text(.defaultsGain))
         let channels = (model.store.catalog?.channels ?? []).sorted { $0.number < $1.number }
+        self.channels = channels.map(\.number)
         channel = panel.popup(Strings.text(.setDropChannel), [Strings.text(.defaultsMachine)] + channels.map { Strings.text(.channelsRow, $0.number, $0.label) },
                               selected: (channels.firstIndex { $0.number == draft.channel }).map { $0 + 1 } ?? 0)
         panel.foot = length
@@ -379,50 +420,104 @@ final class SetEditor {
             Strings.text(.setName), Strings.text(.setCrossfade), Strings.text(.transportAtEnd), Strings.text(.defaultsGain), Strings.text(.setDropChannel)]) - 6)
         crossfade.show(ms: draft.crossfadeMs)
         ending.selected = Self.endings.firstIndex(of: draft.end)
-        gain.field.stringValue = draft.gain.map { FormNumber.text($0) } ?? ""
+        gain.field.stringValue = Self.text(draft.gain)
 
-        ticket = model.imports.openSongs { [weak self] id, name in
-            guard let self else { return }
-            self.add([id], name: name)
-        }
+        listen()
         for field in [crossfade.field, gain.field] { field.onEscape = { [weak self] in self?.panel.onClose?() } }
         crossfade.onReturn = { [weak self] in self?.panel.commit() }
         gain.onReturn = { [weak self] in self?.panel.commit() }
-        crossfade.onSlide = { [weak self] ms in
-            self?.draft.crossfadeMs = ms
-            self?.crossfade.field.stringValue = FormNumber.text(Double(ms) / 1000)
-            self?.show()
-        }
+        crossfade.onChange = { [weak self] ms in self?.change { $0.crossfadeMs = ms } }
         ending.onSelect = { [weak self] index in
-            self?.draft.end = Self.endings[index]
             self?.ending.selected = index
-            self?.show()
+            self?.change { $0.end = Self.endings[index] }
         }
+        for field in [name, gain.field] { field.onTyped = { [weak self] in self?.panel.clearProblem() } }
         songs.onAdd = { [weak self] in self?.onChoose?() }
         songs.onReturn = { [weak self] in self?.panel.commit() }
         songs.onEscape = { [weak self] in self?.panel.onClose?() }
-        songs.onRemove = { [weak self] index in
-            self?.draft.remove(at: index)
-            self?.show()
-        }
-        songs.onMove = { [weak self] from, slot in
-            self?.draft.move(from: from, toSlot: slot)
-            self?.show()
-        }
+        songs.onRemove = { [weak self] index in self?.change { $0.remove(at: index) } }
+        songs.onMove = { [weak self] from, slot in self?.change { $0.move(from: from, toSlot: slot) } }
         songs.onDrop = { [weak self] payload, index in self?.take(payload, at: index) ?? false }
         panel.onSave = { [weak self] in self?.save() }
         show()
         panel.focus = draft.name.isEmpty ? name : songs
     }
 
-    /// The panel closed, saved or not: a song still on its way in comes into the pool alone.
-    func closed() { model.imports.closeSongs(ticket) }
+    /// Songs dropped on the list join it as they come in, each where it was let go, while the panel is open.
+    func listen() {
+        guard ticket == nil else { return }
+        ticket = model.imports.openSongs { [weak self] id, name, place in self?.add([id], at: place, name: name) }
+    }
 
-    /// Shows what the draft holds and the set's length, and what the pool has learned since of its songs.
+    /// The panel closed, saved or not: a song still on its way in comes into the pool alone.
+    func closed() {
+        if let ticket { model.imports.closeSongs(ticket) }
+        ticket = nil
+    }
+
+    /// A change made in the panel: what it said was wrong is out of date.
+    private func change(_ change: (inout SetDraft) -> Void) {
+        change(&draft)
+        panel.clearProblem()
+        show()
+    }
+
+    /// How many songs dropped on the list are still on their way to it.
+    private var arriving: Int { ticket.map(model.imports.songsComing) ?? 0 }
+
+    /// Shows what the draft holds and the set's length, and what the pool has learned since: of its songs, and of the set
+    /// itself.
     func show() {
-        songs.show(draft.rows(model.store.media), arriving: model.imports.songsComing(for: ticket))
+        follow()
+        songs.show(draft.rows(model.store.media), arriving: arriving)
+        let clock = draft.lengthMs(model.store.media).map { TimeText.clock(ms: $0) }
         length.stringValue = draft.songs.isEmpty ? Strings.text(.setNoSongs)
-            : (draft.lengthMs(model.store.media).map { Strings.text(.setLength, TimeText.clock(ms: $0)) } ?? "")
+            : (clock.map { draft.crossfadeMs > 0 ? Strings.text(.setLength, $0) : $0 } ?? "")
+        // The songs Save would have left out have come.
+        if leavesOut != nil, arriving == 0 {
+            leavesOut = nil
+            panel.clearProblem()
+        }
+    }
+
+    /// The set changed in the library meanwhile: the fields nobody has typed in follow it with the draft.
+    private func follow() {
+        guard let id = draft.id, let entry = model.store.media.first(where: { $0.id == id })?.entry else { return }
+        let old = draft, picked = pickedChannel
+        guard draft.follow(entry) else { return }
+        if name.stringValue == old.name { name.stringValue = draft.name }
+        if crossfade.typedMs == old.crossfadeMs { crossfade.show(ms: draft.crossfadeMs) }
+        if gain.field.stringValue == Self.text(old.gain) { gain.field.stringValue = Self.text(draft.gain) }
+        if picked == old.channel { channel.selectItem(at: place(of: draft.channel)) }
+        ending.selected = Self.endings.firstIndex(of: draft.end)
+    }
+
+    private static func text(_ gain: Double?) -> String { gain.map { FormNumber.text($0) } ?? "" }
+
+    /// Where a drop channel is in the menu: 0, This Mac's own, for none and for one the show no longer has.
+    private func place(of number: Int?) -> Int { number.flatMap { channels.firstIndex(of: $0) }.map { $0 + 1 } ?? 0 }
+
+    /// The drop channel the menu has picked: the set's own while the menu hasn't been moved from it, whether the show still
+    /// has that channel or not.
+    private var pickedChannel: Int? {
+        let at = channel.indexOfSelectedItem
+        if at == place(of: draft.channel) { return draft.channel }
+        return channels.indices.contains(at - 1) ? channels[at - 1] : nil
+    }
+
+    /// The gain in the field: nil for none, and no answer for words that are no number.
+    private var typedGain: Double?? {
+        let level = gain.field.stringValue.trimmingCharacters(in: .whitespaces)
+        if level.isEmpty { return .some(nil) }
+        return FormNumber.value(level).map { .some($0) }
+    }
+
+    /// Whether the panel holds anything that isn't saved, what is typed and not yet taken among it.
+    var hasChanges: Bool {
+        guard let ms = crossfade.typedMs, let gain = typedGain else { return true }
+        var now = draft
+        (now.name, now.crossfadeMs, now.gain, now.channel) = (name.stringValue, ms, gain, pickedChannel)
+        return now.hasChanges || arriving > 0
     }
 
     /// Adds songs at the end, or where they were dropped, each unless the set can't have it.
@@ -455,7 +550,7 @@ final class SetEditor {
             let sound = paths.filter { model.imports.isFolder($0) || [nil, .audio].contains(FileKind.suggested(forPath: $0)) }
             if sound.count < paths.count { panel.show(problem: Strings.text(.setOnlySound)) }
             guard !sound.isEmpty else { return false }
-            if let cannot = model.imports.importSongs(sound, for: ticket) { panel.show(problem: EditWording.reason(cannot)) }
+            if let ticket, let cannot = model.imports.importSongs(sound, at: index, for: ticket) { panel.show(problem: EditWording.reason(cannot)) }
             show()
             return true
         default:
@@ -465,22 +560,15 @@ final class SetEditor {
 
     /// Takes what is typed in the fields into the draft, refused in place, and saves it.
     private func save() -> PromptView.PromptProblem? {
-        draft.name = name.stringValue
-        if let typed = FormNumber.value(crossfade.field.stringValue), typed.isFinite, abs(typed) < 1000 {
-            draft.crossfadeMs = Int((typed * 1000).rounded())
-        } else {
-            return .invalid(Strings.text(.setBadCrossfade))
+        // Songs still on their way in would come too late: said once, and a second Save goes without them.
+        let coming = arriving
+        if coming > 0, leavesOut != coming {
+            leavesOut = coming
+            return .invalid(Strings.counted(.setStillArriving, coming))
         }
-        let level = gain.field.stringValue.trimmingCharacters(in: .whitespaces)
-        if level.isEmpty {
-            draft.gain = nil
-        } else {
-            guard let value = FormNumber.value(level) else { return .invalid(Strings.text(.setBadGain)) }
-            draft.gain = value
-        }
-        let channels = (model.store.catalog?.channels ?? []).sorted { $0.number < $1.number }
-        let chosen = channel.indexOfSelectedItem - 1
-        draft.channel = channels.indices.contains(chosen) ? channels[chosen].number : nil
+        guard let ms = crossfade.typedMs else { return .invalid(Strings.text(.setBadCrossfade)) }
+        guard let level = typedGain else { return .invalid(Strings.text(.setBadGain)) }
+        (draft.name, draft.crossfadeMs, draft.gain, draft.channel) = (name.stringValue, ms, level, pickedChannel)
         switch draft.refusal {
         case .noName?: return .invalid(Strings.text(.setNeedsName))
         case .noSong?: return .invalid(Strings.text(.setNeedsSong))
@@ -488,6 +576,7 @@ final class SetEditor {
         case .gain?: return .invalid(Strings.text(.setBadGain))
         case nil: break
         }
-        return model.save(draft).map(PromptView.PromptProblem.cannot)
+        // Kept by the reply it waits for, so an answer that comes once the panel has gone still finds it.
+        return model.save(draft) { self.onRefused?(self, $0) }.map(PromptView.PromptProblem.cannot)
     }
 }

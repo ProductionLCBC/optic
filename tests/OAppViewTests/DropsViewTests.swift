@@ -86,6 +86,7 @@ final class DropsViewTests: XCTestCase {
             }
             model.imports.stager = stager
             model.imports.isFolder = { $0.hasSuffix("/Easter") }
+            model.imports.folderFiles = { _, _ in ["clip.mov"] }
             store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 1, machine: "7a7a", run: "51e2", mach: "org.lcbc.projecto.engine.51e2"))
             store.apply(catalog: try ShowWindowTests.Rig.load("catalog"))
             store.apply(media: try ShowWindowTests.Rig.load("media"))

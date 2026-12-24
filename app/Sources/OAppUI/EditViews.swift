@@ -437,6 +437,14 @@ final class PromptView: Surface {
         needsDisplay = true
     }
 
+    /// What was wrong has been changed since: its words go.
+    func clearProblem() {
+        guard !problem.isHidden else { return }
+        problem.isHidden = true
+        finish()
+        needsDisplay = true
+    }
+
     var shownProblem: String { problem.isHidden ? "" : problem.stringValue }
 
     /// The view the cursor goes to when the panel opens: `focus` when the

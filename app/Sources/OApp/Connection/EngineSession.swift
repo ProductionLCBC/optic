@@ -71,6 +71,9 @@ public final class EngineSession {
         store.connected(hello)
         momentToken = store.observeMoments { [weak self] moment in
             if case .library(let event) = moment { self?.libraryChanged(event) }
+            // Spec 13 §8 — the walk has read videos already in the pool: what each would be converted for, and where its sound
+            // and picture end.
+            if case .media(let event) = moment, event.op == "walk", event.isDone, event.read > 0 { self?.ask("media") }
         }
         send(.subscribe(Self.topics))
         ask("state")

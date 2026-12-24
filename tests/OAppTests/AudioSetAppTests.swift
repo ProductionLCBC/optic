@@ -13,7 +13,7 @@ final class AudioSetAppTests: XCTestCase {
         try await MainActor.run { try CatalogFile.install() }
     }
 
-    static func song(_ number: Int) -> String { "sha256:" + String(format: "%064x", 1000 + number) }
+    nonisolated static func song(_ number: Int) -> String { "sha256:" + String(format: "%064x", 1000 + number) }
     static let walkIn = "set:5c1e0000-0000-4000-8000-000000000001"
 
     /// Four songs of 200 s, the second trimmed to 100, the last only on this Mac, and a set of the first three.
@@ -106,6 +106,9 @@ final class AudioSetAppTests: XCTestCase {
         XCTAssertEqual(made.defaults, MediaDefaults(gain: 3, defaultChannel: 2))
         XCTAssertEqual(HistoryKind.of(text: sending.text[0]), .rename)
         XCTAssertEqual(EditedObject.of(text: sending.text[0], catalog: nil, media: Self.pool()), .media("Walk-in"))
+        // Made again by a redo, which names the id it had, before the pool has it.
+        let again = #"edit media set:5c1e0000-0000-4000-8000-000000000009 create {"name":"Prelude","tracks":["\#(Self.song(1))"]}"#
+        XCTAssertEqual(EditedObject.of(text: again, catalog: nil, media: Self.pool()), .media("Prelude"))
     }
 
     /// Between the three ends, each way: a clear's own transition stays while Clear does, and nothing of it once another end
@@ -222,6 +225,87 @@ final class AudioSetAppTests: XCTestCase {
         XCTAssertEqual(try entry(.addToSetMenu, in: menu(pool[2], media: [pool[2]])).children.map(\.kind), [.newSet])
     }
 
+    /// "`tracks` names audio items": what isn't sound is refused here, where the engine would refuse the whole Save with it.
+    func test_onlySoundJoinsASet() throws {
+        let rig = try rig()
+        let dawn = try XCTUnwrap(rig.store.media.first { $0.entry.path.hasSuffix("dawn.mp4") }).id
+        var draft = try XCTUnwrap(rig.model.draft(ofSet: Self.walkIn))
+        XCTAssertEqual(rig.model.cannotAdd(song: dawn, to: draft), .notSound)
+        XCTAssertEqual(rig.model.cannotAdd(song: dawn, to: SetDraft()), .notSound, "nor a new one")
+        XCTAssertEqual(EditWording.reason(.notSound), "An audio set is made of sound.")
+        rig.model.add(song: dawn, toSet: Self.walkIn)
+        XCTAssertEqual(rig.model.notices[.pool], .notSent(.notSound))
+        draft.add([dawn])
+        XCTAssertEqual(draft.added, [dawn])
+        XCTAssertEqual(rig.model.save(draft), .notSound)
+        XCTAssertEqual(rig.sent.count, 0)
+        // One that has only just come in, and isn't in the pool's list yet, goes with it.
+        var fresh = SetDraft(songs: ["sha256:new"])
+        fresh.name = "Prelude"
+        XCTAssertNil(rig.model.save(fresh))
+        XCTAssertEqual(rig.sent.count, 1)
+    }
+
+    /// What the engine refuses all the same is told to whoever saved, who still has the draft.
+    func test_aSaveTheEngineRefusesIsToldToThePanel() throws {
+        let rig = try rig()
+        var draft = try XCTUnwrap(rig.model.draft(ofSet: Self.walkIn))
+        draft.name = "Evening"
+        var told: [EngineRejection] = []
+        XCTAssertNil(rig.model.save(draft) { told.append($0) })
+        let rejection = EngineRejection(code: "unknownReference", message: "")
+        rig.answers.last?(.result(CommandOutcome(kind: .rejected, rejection: rejection)))
+        XCTAssertEqual(told, [rejection])
+        XCTAssertNil(rig.model.notices[.pool])
+        XCTAssertNil(rig.model.save(draft))
+        rig.answers.last?(.result(CommandOutcome(kind: .rejected, rejection: rejection)))
+        XCTAssertEqual(rig.model.notices[.pool], .rejected(rejection))
+    }
+
+    /// Two songs added one after the other, before the pool has been read again: the second goes after the first.
+    func test_aSecondSongAddedAtOnceGoesAfterTheFirst() throws {
+        let rig = try rig()
+        func tracks(_ numbers: [Int]) -> [String] { ["edit media \(Self.walkIn) tracks [\(numbers.map { "\"" + Self.song($0) + "\"" }.joined(separator: ", "))]"] }
+        rig.model.add(song: Self.song(1), toSet: Self.walkIn)
+        rig.model.add(song: Self.song(2), toSet: Self.walkIn)
+        XCTAssertEqual(rig.commands, [tracks([1, 2, 3, 1]), tracks([1, 2, 3, 1, 2])])
+        // Refused, it is forgotten; and so it is once the pool has been read.
+        rig.answers.last?(.result(CommandOutcome(kind: .rejected, rejection: EngineRejection(code: "locked", message: ""))))
+        rig.model.add(song: Self.song(3), toSet: Self.walkIn)
+        XCTAssertEqual(rig.commands.last, tracks([1, 2, 3, 3]))
+        rig.store.apply(media: try answer())
+        rig.model.add(song: Self.song(1), toSet: Self.walkIn)
+        XCTAssertEqual(rig.commands.last, tracks([1, 2, 3, 1]))
+    }
+
+    /// The set changed in the library while its panel was open: what wasn't changed here follows it, and neither loses the
+    /// other's songs.
+    func test_aDraftFollowsTheSet() throws {
+        var entry = Self.walkInEntry()
+        var draft = SetDraft(entry)
+        XCTAssertFalse(draft.hasChanges)
+        XCTAssertFalse(draft.follow(entry))
+        entry.tracks?.append(Self.song(1))
+        entry.name = "Evening"
+        XCTAssertTrue(draft.follow(entry))
+        XCTAssertEqual(draft.songs, [1, 2, 3, 1].map(Self.song))
+        XCTAssertEqual(draft.name, "Evening")
+        XCTAssertFalse(draft.hasChanges)
+        // Changed here too: one added there comes at the end, one taken out there goes, and the order here stays.
+        draft.move(from: 2, toSlot: 0)
+        draft.crossfadeMs = 1000
+        XCTAssertTrue(draft.hasChanges)
+        entry.tracks = [2, 3, 1, 4].map(Self.song)
+        entry.crossfadeMs = 9000
+        entry.defaults.gain = -3
+        XCTAssertTrue(draft.follow(entry))
+        XCTAssertEqual(draft.songs, [3, 1, 2, 4].map(Self.song))
+        XCTAssertEqual(draft.crossfadeMs, 1000, "changed here")
+        XCTAssertEqual(draft.gain, -3)
+        XCTAssertEqual(draft.sending?.text.count, 2, "the order and the crossfade, and nothing taken back: \(draft.sending?.text ?? [])")
+        XCTAssertFalse(SetDraft(songs: ["a"]).hasChanges, "a new one as it opened")
+    }
+
     /// "A set's menu has Edit Set… in place of Defaults…"; it has no file to replace or to show.
     func test_aSetsMenu() throws {
         let set = try XCTUnwrap(Self.pool().last)
@@ -234,6 +318,11 @@ final class AudioSetAppTests: XCTestCase {
 
     private func rig() throws -> Rig {
         let rig = try Rig()
+        rig.store.apply(media: try answer())
+        return rig
+    }
+
+    private func answer() throws -> [String: JSONValue] {
         var answer = try RecordedAPI.load("media")
         var items = try XCTUnwrap(answer["media"]?.arrayValue)
         for item in Self.pool() {
@@ -243,8 +332,7 @@ final class AudioSetAppTests: XCTestCase {
             items.append(.object(members))
         }
         answer["media"] = .array(items)
-        rig.store.apply(media: answer)
-        return rig
+        return answer
     }
 
     func test_optimizeAndAddToSetSendTheirCommands() throws {
@@ -276,27 +364,52 @@ final class AudioSetAppTests: XCTestCase {
 
     // MARK: - Songs dropped on the panel's list
 
-    /// "or by dropping files on the list": each joins as it comes in, a folder's too, while the panel is open.
-    func test_songsDroppedOnTheListJoinItAsTheyComeIn() throws {
+    /// "or by dropping files on the list": in the order they were dropped, a folder's songs as the Finder lists them, whichever
+    /// comes in first, and from the place they were let go at.
+    func test_songsDroppedOnTheListJoinItInTheirOrder() throws {
         let test = try MediaImportsTests.Importing()
         test.imports.isFolder = { $0 == "/m/More" }
+        test.imports.folderFiles = { _, _ in ["Two.mp3", "10 Last.mp3", "Disc 2/One.mp3", "9 First.mp3", "cover.jpg"] }
         var came: [String] = []
-        let ticket = test.imports.openSongs { id, name in came.append(name + " " + id.suffix(1)) }
-        XCTAssertNil(test.imports.importSongs(["/m/Tide.m4a", "/m/More"], for: ticket))
-        XCTAssertEqual(test.rig.commands, [["media import \"/staging/Tide.m4a\""], ["media import \"/staging/More\""]])
-        XCTAssertEqual(test.imports.songsComing(for: ticket), 2)
+        let ticket = test.imports.openSongs { id, name, place in came.append("\(name) \(id.suffix(1)) at \(place)") }
+        XCTAssertNil(test.imports.importSongs(["/m/Tide.m4a", "/m/More", "/m/Bad.m4a", "/m/End.m4a"], at: 2, for: ticket))
+        XCTAssertEqual(test.rig.commands.map { $0[0] }, ["Tide.m4a", "9 First.mp3", "10 Last.mp3", "One.mp3", "Two.mp3", "Bad.m4a", "End.m4a"].map { "media import \"/staging/\($0)\"" },
+                       "the folder's cover stays out")
+        XCTAssertEqual(test.imports.songsComing(for: ticket), 7)
         XCTAssertFalse(test.imports.rows[0].canCancel, "there is nothing in the pool's row to cancel")
-        test.accept(job: "j-1", at: 0)
-        test.accept(job: "j-2", at: 1)
-        test.media("j-1", file: "Tide.m4a", state: "done", outcome: "imported", id: "sha256:1")
-        test.media("j-2", file: "More/One.mp3", state: "done", outcome: "known", id: "sha256:2")
-        test.media("j-2", file: "More/Two.mp3", state: "copying", progress: 0.5)
-        XCTAssertEqual(came, ["Tide 1", "One 2"])
-        XCTAssertEqual(test.imports.songsComing(for: ticket), 1)
+        for index in 0..<7 { test.accept(job: "j-\(index + 1)", at: index) }
+        func done(_ job: Int, _ file: String) { test.media("j-\(job)", file: file, state: "done", outcome: "imported", id: "sha256:\(job)") }
+        done(3, "10 Last.mp3")
+        done(7, "End.m4a")
+        XCTAssertEqual(came, [], "those before them are still on their way")
+        done(1, "Tide.m4a")
+        done(2, "9 First.mp3")
+        XCTAssertEqual(came, ["Tide 1 at 2", "9 First 2 at 3", "10 Last 3 at 4"])
+        XCTAssertEqual(test.imports.songsComing(for: ticket), 4)
+        test.media("j-6", file: "Bad.m4a", state: "done", outcome: "refused", reason: "unreadable")
+        done(4, "One.mp3")
         test.imports.closeSongs(ticket)
-        test.media("j-2", file: "More/Two.mp3", state: "done", outcome: "imported", id: "sha256:3")
-        XCTAssertEqual(came.count, 2, "the panel has closed")
-        XCTAssertEqual(test.imports.rows.last?.state, .done(known: false), "the song is in the pool all the same")
-        XCTAssertEqual(test.rig.sent.count, 2)
+        done(5, "Two.mp3")
+        XCTAssertEqual(came.count, 4, "the panel has closed")
+        XCTAssertEqual(test.imports.rows.last { $0.name == "Two.mp3" }?.state, .done(known: false), "the song is in the pool all the same")
+        XCTAssertEqual(test.rig.sent.count, 7)
+    }
+
+    /// A folder with no song in it, and a file that turns out to be something else, leave the list waiting for nothing.
+    func test_whatIsNoSongLeavesTheListWaitingForNothing() throws {
+        let test = try MediaImportsTests.Importing()
+        test.imports.isFolder = { $0 == "/m/Pictures" }
+        test.imports.folderFiles = { _, _ in ["cover.jpg"] }
+        var came = 0
+        let ticket = test.imports.openSongs { _, _, _ in came += 1 }
+        XCTAssertNil(test.imports.importSongs(["/m/Pictures"], at: 0, for: ticket))
+        XCTAssertEqual(test.imports.songsComing(for: ticket), 0)
+        let dawn = try XCTUnwrap(test.rig.store.media.first { $0.entry.kind == .video }).id
+        test.imports.importSongs(["/m/what is this"], at: 0, for: ticket)
+        test.accept(job: "j-1")
+        test.media("j-1", file: "what is this", state: "done", outcome: "known", id: dawn)
+        XCTAssertEqual(came, 0)
+        XCTAssertEqual(test.imports.songsComing(for: ticket), 0)
+        XCTAssertEqual(test.rig.sent.count, 1)
     }
 }

@@ -557,11 +557,14 @@ final class FlatButton: NSControl {
         return leading ? 8 : max(0, (fitting.width - size.width - chevronWidth) / 2)
     }
 
-    var fitting: NSSize {
+    var fitting: NSSize { fitting(compact: isCompact) }
+
+    /// Its size with the room beside its words that a narrow row leaves it, or the usual one.
+    func fitting(compact: Bool) -> NSSize {
         let width = ceil((title as NSString).size(withAttributes: [.font: measuringFont]).width)
         if tagStyle != nil { return NSSize(width: width + 10, height: Kit.Height.tag) }
         // A segment has 12 points either side of its words, or, in a row too narrow for that, the well's 2.
-        let padding: CGFloat = style == .segment ? 2 * (isCompact ? Self.segmentInset : Kit.Space.regular) : (isCompact ? Kit.Space.regular : 22)
+        let padding: CGFloat = style == .segment ? 2 * (compact ? Self.segmentInset : Kit.Space.regular) : (compact ? Kit.Space.regular : 22)
         return NSSize(width: width + padding + (!showsChevron ? 0 : 14), height: max(Kit.Height.small, (textSize?.points ?? fontSize) + 12))
     }
 

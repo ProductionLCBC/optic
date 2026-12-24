@@ -39,6 +39,11 @@ final class ConversionViewTests: XCTestCase {
         }
     }
 
+    /// The view a press would find at a point of `view`, as the window asks for it.
+    private func hit(_ view: NSView, _ point: NSPoint) -> NSView? { view.hitTest(view.superview?.convert(point, from: view) ?? point) }
+
+    private func center(_ button: NSView, in view: NSView) -> NSPoint { view.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), from: button) }
+
     // MARK: - The pool's rows
 
     func test_aConversionsRowHasItsBarItsWordsAndItsTwoButtonsAndStaysWhileItMoves() throws {
@@ -115,6 +120,55 @@ final class ConversionViewTests: XCTestCase {
         say(rig, "j-1", "Baptism.mov", "converting", converting(0.6, left: 9))
         XCTAssertTrue(browser.jobs.contains { $0 === row })
         XCTAssertTrue(row.label.stringValue.hasPrefix("Baptism.mov: converting… 60%"))
+        // 12 from the panel's foot; and more jobs than it lists are counted, with Dismiss All.
+        XCTAssertEqual(browser.jobs.map(\.frame.maxY).max(), browser.bounds.height - Kit.inset)
+        XCTAssertTrue(browser.moreJobs.isHidden)
+        for number in 3...5 { say(rig, "j-\(number)", "\(number).mov", "waiting") }
+        laidOut(rig)
+        XCTAssertEqual(browser.jobs.map(\.row.name), ["Baptism.mov", "3.mov", "notes.txt"])
+        XCTAssertEqual(browser.moreJobs.stringValue, "2 more")
+        XCTAssertEqual(browser.dismissAll.frame.maxY, browser.bounds.height - Kit.inset)
+        XCTAssertEqual(browser.dismissAll.frame.maxX - browser.dismissAll.wordsInset, browser.jobs[0].frame.maxX, "its words end where the rows do")
+        XCTAssertFalse(browser.dismissAll.isHidden)
+        XCTAssertGreaterThan(browser.dismissAll.frame.minY, try XCTUnwrap(browser.jobs.map(\.frame.maxY).max()))
+        rig.model.editing.show(tab: .library)
+        laidOut(rig)
+        XCTAssertTrue(browser.moreJobs.isHidden && browser.dismissAll.isHidden)
+    }
+
+    /// A row that leaves moves the next one up: the press meant for the first isn't the second's.
+    func test_aRowThatTakesAnothersPlaceIsntPressedAtOnce() throws {
+        let rig = try Rig()
+        let pool = rig.view.pool
+        say(rig, "j-1", "One.mov", "converting", converting(0.9))
+        say(rig, "j-2", "Two.mov", "waiting")
+        laidOut(rig)
+        rig.clock.advance(by: 1)
+        let two = pool.jobs[1]
+        let place = center(pool.jobs[0].button, in: pool)
+        XCTAssertTrue(hit(pool, place) === pool.jobs[0].button)
+        // It is done, so what is still under way goes over it.
+        say(rig, "j-1", "One.mov", "done", ["outcome": .string("imported"), "id": .string(fresh)])
+        laidOut(rig)
+        XCTAssertTrue(pool.jobs[0] === two)
+        XCTAssertTrue(hit(pool, place) is PressHold)
+        rig.clock.advance(by: 0.6)
+        XCTAssertTrue(hit(pool, place) === two.button)
+        rig.clock.advance(by: 5)
+        XCTAssertEqual(pool.jobs.count, 1)
+        XCTAssertTrue(hit(pool, place) === two.button, "nothing moved as the one that was done left")
+        // Its Cancel turned into Dismiss under the hand.
+        say(rig, "j-2", "Two.mov", "done", ["outcome": .string("refused"), "reason": .string("convertFailed")])
+        XCTAssertTrue(hit(pool, place) is PressHold)
+        rig.clock.advance(by: 0.6)
+        XCTAssertTrue(hit(pool, place) === two.button)
+        // How far it is doesn't hold anything up.
+        say(rig, "j-3", "Three.mov", "converting", converting(0.1))
+        laidOut(rig)
+        rig.clock.advance(by: 1)
+        say(rig, "j-3", "Three.mov", "converting", converting(0.2))
+        laidOut(rig)
+        XCTAssertTrue(hit(pool, center(pool.jobs[0].button, in: pool)) === pool.jobs[0].button)
     }
 
     // MARK: - A cue's cell
@@ -149,6 +203,30 @@ final class ConversionViewTests: XCTestCase {
         XCTAssertEqual(rig.sent.count, sent + 1, "Cancel on a cell lets go of the file: nothing is sent")
         XCTAssertEqual(verse.dropNote.text, "")
         XCTAssertEqual(rig.view.pool.jobs.count, 1, "it goes on into the pool")
+    }
+
+    /// A second click on Cancel doesn't fire the cue the note stood on; the rest of the cue fires all the while.
+    func test_aSecondClickOnANotesButtonDoesntFireItsCue() throws {
+        let rig = try Rig()
+        let verse = try rig.cell("Verse 1")
+        XCTAssertTrue(verse.accept(.files(["/x/Baptism.mov"])))
+        try XCTUnwrap(rig.view.picker).choose(1)
+        rig.accept(job: "j-1")
+        say(rig, "j-1", "Baptism.mov", "converting", converting(0.42))
+        laidOut(rig)
+        let cancel = center(verse.dropNote.cancel, in: verse), words = center(verse.dropNote.label, in: verse)
+        XCTAssertTrue(hit(verse, cancel) is PressHold, "the buttons have only just come")
+        XCTAssertFalse(hit(verse, words) is PressHold)
+        rig.clock.advance(by: 0.6)
+        XCTAssertTrue(hit(verse, cancel) === verse.dropNote.cancel)
+        verse.dropNote.cancel.press()
+        XCTAssertTrue(hit(verse, cancel) is PressHold)
+        XCTAssertTrue(hit(verse, words) === verse, "the words' place fires the cue again at once")
+        let sent = rig.sent.count
+        hit(verse, cancel)?.mouseDown(with: try press(verse, at: cancel))
+        XCTAssertEqual(rig.sent.count, sent)
+        rig.clock.advance(by: 0.6)
+        XCTAssertTrue(hit(verse, cancel) === verse)
     }
 
     /// How far a file is shows whatever its name's length; and a cue with no picture has one line, with Cancel.
@@ -193,15 +271,32 @@ final class ConversionViewTests: XCTestCase {
         laidOut(rig)
         let cell = try rig.stripCell(2)
         XCTAssertEqual(cell.dropNote.text, "Baptism.mov: converting… 42%")
-        XCTAssertFalse(cell.dropNote.original.isHidden)
-        XCTAssertEqual(clipped([cell.dropNote.original, cell.dropNote.cancel]), [])
-        XCTAssertTrue(cell.buttons.allSatisfy(\.isHidden), "the note takes the buttons' line")
-        XCTAssertTrue(cell.menuNow.items.contains { $0.title == "Clear" && $0.isEnabled }, "and the menu still clears the channel")
+        XCTAssertEqual(cell.dropNote.label.accessibilityLabel(), "Baptism.mov: converting… 42%")
+        XCTAssertFalse(cell.dropNote.cancel.isHidden)
+        XCTAssertTrue(cell.dropNote.original.isHidden, "one line, for the minutes it takes")
+        XCTAssertEqual(clipped([cell.dropNote.label, cell.dropNote.cancel]), [])
+        XCTAssertEqual(cell.buttons.map(\.isHidden), [false], "what is live there keeps its Clear")
+        rig.clock.advance(by: 1)
+        XCTAssertTrue(hit(cell, center(cell.buttons[0], in: cell)) === cell.buttons[0])
+        let original = try XCTUnwrap(cell.menuNow.items.first { $0.title == "Use the Original" }, "the cell's menu has it, as the pool's row does")
+        XCTAssertTrue(original.isEnabled)
+        for dot in cell.dots where dot.isEnabled { XCTAssertTrue(hit(cell, center(dot, in: cell))?.isDescendant(of: dot) == true) }
         say(rig, "j-1", "Baptism.mov", "done", ["outcome": .string("imported"), "id": .string(fresh)])
         laidOut(rig)
         XCTAssertEqual(cell.dropNote.text, "Baptism.mov is ready")
         XCTAssertEqual([cell.dropNote.goLive, cell.dropNote.dismiss].map(\.isHidden), [false, false])
         XCTAssertEqual([cell.dropNote.original, cell.dropNote.cancel].map(\.isHidden), [true, true])
+        XCTAssertFalse(cell.menuNow.items.contains { $0.title == "Use the Original" })
+        // Clear stands after its two buttons, and neither it nor a dot is under the note.
+        let clear = cell.buttons[0], live = center(cell.dropNote.goLive, in: cell)
+        XCTAssertFalse(clear.isHidden)
+        XCTAssertGreaterThan(clear.frame.minX, cell.dropNote.frame.minX + cell.dropNote.dismiss.frame.maxX)
+        // A click aimed at what stood there as the conversion ended puts nothing on air.
+        XCTAssertTrue(hit(cell, live) is PressHold)
+        rig.clock.advance(by: 0.6)
+        XCTAssertTrue(hit(cell, live) === cell.dropNote.goLive)
+        XCTAssertTrue(hit(cell, center(clear, in: cell)) === clear)
+        for dot in cell.dots where dot.isEnabled && !dot.isHidden { XCTAssertTrue(hit(cell, center(dot, in: cell))?.isDescendant(of: dot) == true) }
         XCTAssertEqual(cell.outline, Palette.browsingEdge)
         XCTAssertEqual(rig.sent.count, 1)
         XCTAssertEqual(Audit.unlabeled(in: cell), [])
@@ -209,13 +304,62 @@ final class ConversionViewTests: XCTestCase {
         rig.view.strip.refresh()
         laidOut(rig)
         XCTAssertEqual(cell.dropNote.text, "Baptism.mov is ready")
-        XCTAssertTrue(cell.buttons.allSatisfy(\.isHidden))
         cell.dropNote.goLive.press()
         XCTAssertEqual(rig.commands.last, ["channel 2 write media \(fresh)"])
         laidOut(rig)
         XCTAssertEqual(cell.dropNote.text, "")
         XCTAssertTrue(cell.buttons.allSatisfy { !$0.isHidden })
         XCTAssertNil(cell.outline)
+        // The second click of a double-click on Go Live lands on nothing: not on the Clear that has come back under it.
+        XCTAssertTrue(hit(cell, live) is PressHold)
+        rig.clock.advance(by: 0.6)
+        XCTAssertFalse(hit(cell, live) is PressHold)
+    }
+
+    /// The transport's buttons and the stacks' dots never overlap, in the narrowest column, with a set's Next Song and as many
+    /// as five stacks, while a file waits for Go Live too, and in a longer language.
+    func test_aStripCellsButtonsAndDotsKeepOutOfEachOthersWay() throws {
+        for transform in [nil, Pseudolanguage.longer] as [((String) -> String)?] {
+            Strings.transform = transform
+            defer { Strings.transform = nil }
+            let rig = try Rig()
+            for stacks in 1...5 {
+                for buttons in [[StripCell.Button.clear], [.pause, .stop, .clear], [.pause, .nextSong, .stop, .clear]] {
+                    for ready in [false, true] {
+                        for width in [316.0, 356, 456] {
+                            var made = try rig.stripCell(3).cell
+                            let dot = try XCTUnwrap(made.dots.first)
+                            made.buttons = buttons
+                            made.hasMeter = true
+                            made.dots = (1...stacks).map { number in
+                                var one = dot
+                                one.stack = number
+                                return one
+                            }
+                            let cell = StripCellView(made, model: rig.model)
+                            cell.frame = NSRect(x: 0, y: 0, width: width, height: 78)
+                            cell.show(note: ready ? .ready(name: "Baptism.mov") : nil, hover: nil)
+                            cell.needsLayout = true
+                            cell.layoutSubtreeIfNeeded()
+                            let what = "\(stacks) stacks, \(buttons.count) buttons, \(width) wide, ready \(ready), longer \(transform != nil)"
+                            var taken = (cell.buttons + cell.dots).filter { !$0.isHidden }.map(\.frame)
+                            if ready { taken += [cell.dropNote.goLive, cell.dropNote.dismiss].map { cell.convert($0.frame, from: cell.dropNote) } }
+                            for (index, one) in taken.enumerated() {
+                                XCTAssertTrue(cell.bounds.contains(one), what)
+                                for other in taken.dropFirst(index + 1) { XCTAssertFalse(one.intersects(other), "\(what): \(one) \(other)") }
+                            }
+                            guard transform == nil else { continue }
+                            // Nothing on air is ever without its Clear, nor, but while a file is offered, without its Stop.
+                            func shown(_ button: StripCell.Button) -> Bool { buttons.firstIndex(of: button).map { !cell.buttons[$0].isHidden } ?? true }
+                            XCTAssertTrue(shown(.clear), what)
+                            XCTAssertTrue(ready || (shown(.stop) && shown(.pause)), what)
+                            if !ready { XCTAssertFalse(cell.dots.contains(where: \.isHidden), "\(what): \((cell.buttons + cell.dots).map(\.frame))") }
+                            if !ready, width > 316 || stacks < 4 { XCTAssertTrue(shown(.nextSong), what) }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - A tile's tag
@@ -278,12 +422,17 @@ final class ConversionViewTests: XCTestCase {
         laidOut(rig)
         for row in rig.view.pool.jobs { XCTAssertEqual(clipped([row.label, row.why, row.original, row.button]), []) }
         let cell = try rig.stripCell(2)
-        XCTAssertEqual(clipped([cell.dropNote.original, cell.dropNote.cancel]), [], "the dots give their buttons the room")
-        XCTAssertTrue(cell.dots.filter { !$0.isHidden }.allSatisfy { $0.frame.minX >= cell.dropNote.convert(cell.dropNote.cancel.frame, to: cell).maxX })
+        XCTAssertEqual(clipped([cell.dropNote.label, cell.dropNote.cancel]), [])
         for button in [verse.dropNote.original, verse.dropNote.cancel] { XCTAssertTrue(verse.dropNote.bounds.contains(button.frame)) }
         say(rig, "j-2", "Other.mov", "done", ["outcome": .string("imported"), "id": .string(fresh)])
         laidOut(rig)
         XCTAssertEqual(clipped([cell.dropNote.goLive, cell.dropNote.dismiss]), [])
+        // A cue drawn without its picture has room for how far it is and Cancel, and says that much whole.
+        rig.model.change { $0.showsThumbnails = false }
+        laidOut(rig)
+        let compact = try rig.cell("Verse 1").dropNote
+        XCTAssertEqual(clipped([compact.label, compact.cancel]), [])
+        XCTAssertTrue(compact.label.stringValue.contains("42%"), compact.label.stringValue)
     }
 
     // MARK: - Pictures, for a look

@@ -52,12 +52,15 @@ final class StripCellView: Surface {
     /// 2 Foreground" while one is held over it, an import's progress with
     /// Cancel, or why nothing was sent.
     let dropNote = DropNoteView(overPicture: false)
+    /// Lets go by what is pressed as the note's buttons change under the pointer.
+    let hold: PressHold
 
     init(_ cell: StripCell, model: ShowModel, showsOriginUntil: TimeInterval = 0) {
         self.cell = cell
         self.model = model
         self.showsOriginUntil = showsOriginUntil
         built = Built(cell, model: model)
+        hold = PressHold { [weak model] in model?.now ?? 0 }
         super.init(frame: .zero)
         // It draws nothing but its surface: in the running app its layer draws that (Area 22, the dividers).
         drawnByLayer = true
@@ -92,6 +95,7 @@ final class StripCellView: Surface {
         dropNote.onGoLive = { [weak model] channel in model?.imports.goLive(offerOn: channel) }
         dropNote.onDismiss = { [weak model] channel in model?.imports.withdraw(offerOn: channel) }
         addSubview(dropNote)
+        addSubview(hold)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         show(cell)
@@ -203,7 +207,7 @@ final class StripCellView: Surface {
         }
         meter.isHidden = !cell.hasMeter
         // The parts in one order, whichever were made again: VoiceOver's order within the cell.
-        let ordered: [NSView] = [picture, text, setGlyph, badge, label, kind, detail, remaining, meter, transition] + tags + buttons + dots + [dropNote]
+        let ordered: [NSView] = [picture, text, setGlyph, badge, label, kind, detail, remaining, meter, transition] + tags + buttons + dots + [dropNote, hold]
         if !subviews.elementsEqual(ordered, by: ===) { subviews = ordered }
         // Spec 10 §15 — "Every control has a label and its state ("Channel 2 Foreground, text, "Great is Thy
         // faithfulness", locked, in stacks 1 and 2")."
@@ -235,12 +239,14 @@ final class StripCellView: Surface {
     /// Shows what a drag held over the cell would do, in "the live red", or
     /// what the model says of a drop that landed here.
     func show(note: DropNote?, hover: String?) {
-        if let hover {
-            dropNote.show(hover, live: true)
-        } else {
-            dropNote.show(note, channel: cell.number, model: model)
+        dropNote.change(under: hold, for: model.doubleClickInterval()) {
+            if let hover {
+                dropNote.show(hover, live: true)
+            } else {
+                dropNote.show(note, channel: cell.number, model: model)
+            }
+            placeNote()
         }
-        placeNote()
         if hover != nil {
             outline = Palette.live
             outlineWidth = 2
@@ -254,21 +260,57 @@ final class StripCellView: Surface {
         }
     }
 
-    /// Where the note stands. A line covers the line that says what the channel holds, and the transport's buttons stay in
-    /// reach. A conversion's words and a file's Go Live, with their buttons, take that line and the buttons' (Spec 13 §8, as
-    /// drawn): what they stand on is hidden meanwhile, and stays in the cell's menu and in the Transport tab (G-281).
+    /// Where the note stands. A line, an import's or a conversion's, covers the line that says what the channel holds, and the
+    /// transport's buttons stay in reach. A file's Go Live and Dismiss take that line and the buttons' (Spec 13 §8, as drawn),
+    /// all but Clear, which stands after them: what is on air can always be taken off (G-281).
     private func placeNote() {
-        let takesButtons = dropNote.words?.hasTwoLines ?? false
+        let offers = dropNote.words?.hasTwoLines ?? false
         let left: CGFloat = 114
         let right = bounds.width - 10 - (cell.hasMeter ? 10 : 0)
-        dropNote.frame = takesButtons ? NSRect(x: left, y: 28, width: max(20, right - left), height: 45)
-                                      : NSRect(x: left - 4, y: 28, width: max(20, right - left + 4), height: 20)
-        for view in [detail, remaining] + tags + buttons as [NSView] where view.isHidden != takesButtons { view.isHidden = takesButtons }
-        // The dots stay, but where a longer language's buttons need their place.
-        let reach = left + (takesButtons ? dropNote.buttonsWidth : 0)
-        for dot in dots {
-            let hidden = takesButtons && dot.frame.minX < reach + Kit.Space.tight
-            if dot.isHidden != hidden { dot.isHidden = hidden }
+        dropNote.frame = offers ? NSRect(x: left, y: 28, width: max(20, right - left), height: 45)
+                                : NSRect(x: left - 4, y: 28, width: max(20, right - left + 4), height: 20)
+        for view in [detail, remaining] + tags as [NSView] where view.isHidden != offers { view.isHidden = offers }
+        placeControls(from: left, to: right, offers: offers)
+    }
+
+    /// The transport's buttons from the left and the stacks' dots from the right, on one line. Where a narrow column, a set's
+    /// Next Song or a longer language leaves too little for both, the dots come closer, each still 16 points to press; then
+    /// Clear has less room beside its word; then Next Song goes, which the cell's menu and the Transport tab have too
+    /// (G-284).
+    private func placeControls(from left: CGFloat, to right: CGFloat, offers: Bool) {
+        let tight = Kit.Space.tight
+        var shown = zip(buttonsMade, buttons).filter { !offers || $0.0 == .clear }
+        let start = left + (offers ? dropNote.buttonsWidth + tight : 0)
+        var isCompact = false
+        func width(of button: FlatButton) -> CGFloat { button.symbol == nil ? button.fitting(compact: isCompact).width : Kit.Height.small }
+        /// Where the last of them ends.
+        func end() -> CGFloat { start + shown.map { width(of: $0.1) + tight }.reduce(0, +) - tight }
+        // Spec 10 §7 — each stack dot has "a hit area of at least 16 points".
+        var pitch: CGFloat = 20
+        func fits() -> Bool { end() + 2 <= right - 16 - CGFloat(max(0, dots.count - 1)) * pitch }
+        if !fits() { pitch = 16 }
+        if !fits() { isCompact = true }
+        if !fits() { shown.removeAll { $0.0 == .nextSong } }
+        if offers, end() > right { shown = [] }
+        let last = end()
+        var x = start
+        for (_, button) in shown {
+            button.isCompact = isCompact
+            button.frame = NSRect(x: x, y: 49, width: width(of: button), height: Kit.Height.small)
+            x += button.frame.width + tight
+        }
+        for button in buttons {
+            let hidden = !shown.contains { $0.1 === button }
+            if button.isHidden != hidden { button.isHidden = hidden }
+        }
+        var dx = right
+        for (button, mark) in zip(dots, dotMarks).reversed() {
+            button.frame = NSRect(x: dx - 16, y: 53, width: 16, height: 16)
+            mark.frame = NSRect(x: 4, y: 4, width: 10, height: 10)
+            // One that still has no room of its own isn't left under a button.
+            let hidden = button.frame.minX < last
+            if button.isHidden != hidden { button.isHidden = hidden }
+            dx -= pitch
         }
     }
 
@@ -359,19 +401,7 @@ final class StripCellView: Surface {
             tagRight -= size.width + 4
         }
         detail.frame = NSRect(x: x, y: 31, width: max(20, tagRight - x - 4), height: 14)
-        var bx = x
-        for button in buttons {
-            let width = button.symbol == nil ? button.fitting.width : Kit.Height.small
-            button.frame = NSRect(x: bx, y: 49, width: width, height: Kit.Height.small)
-            bx += width + Kit.Space.tight
-        }
-        var dx = right
-        for (button, mark) in zip(dots, dotMarks).reversed() {
-            // Spec 10 §7 — each stack dot has "a hit area of at least 16 points".
-            button.frame = NSRect(x: dx - 16, y: 53, width: 16, height: 16)
-            mark.frame = NSRect(x: 4, y: 4, width: 10, height: 10)
-            dx -= 20
-        }
+        hold.frame = bounds
         meter.frame = NSRect(x: w - 14, y: 8, width: 6, height: 60)
         transition.frame = NSRect(x: 8, y: bounds.height - 6, width: w - 16, height: 3)
         placeNote()
@@ -413,6 +443,15 @@ final class StripCellView: Surface {
             let line = NSMenuItem(title: ShowWording.origin(origin), action: nil, keyEquivalent: "")
             line.isEnabled = false
             menu.addItem(line)
+            menu.addItem(.separator())
+        }
+        // Spec 13 §8 — a file on its way here that is converted: the button its line has no room for (G-281).
+        if let row = model.imports.row(onChannel: number), row.offersOriginal {
+            let cannot = model.imports.cannotUseOriginal(row: row).map(ImportWording.cannotUseOriginal)
+            let item = ClosureMenuItem(title: Strings.text(.importUseOriginal)) { [weak model] in model?.imports.useOriginal(row: row.id) }
+            item.isEnabled = cannot == nil
+            item.toolTip = cannot
+            menu.addItem(item)
             menu.addItem(.separator())
         }
         // Spec 13 §9 — "its menu, Next Song and Previous Song".

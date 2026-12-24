@@ -29,10 +29,14 @@ final class ImportRowView: Surface {
     /// Whether a row in the list has a bar: then the words of each start after its place, so they line up.
     var leavesRoomForBar = false { didSet { if leavesRoomForBar != oldValue { needsLayout = true } } }
     private weak var model: ShowModel?
+    /// Lets go by what is pressed as the row's buttons change, or as it takes another's place: a click aimed at one file's
+    /// Cancel isn't the next one's.
+    let hold: PressHold
 
     init(_ row: ImportRow, model: ShowModel) {
         self.row = row
         self.model = model
+        hold = PressHold { [weak model] in model?.now ?? 0 }
         super.init(frame: .zero)
         bar.track = Palette.strongPressed
         bar.setAccessibilityElement(false)
@@ -43,8 +47,13 @@ final class ImportRowView: Surface {
             guard let self, let model else { return }
             if self.row.isOver { model.imports.dismiss(row: id) } else { model.imports.cancelFromPool(row: id) }
         }
-        for view in [bar, label, why, original, button] as [NSView] { addSubview(view) }
+        for view in [bar, label, why, original, button, hold] as [NSView] { addSubview(view) }
         show(row)
+    }
+
+    /// The row, or its buttons, have just come where they are.
+    private func settle() {
+        hold.hold([NSRect(x: 0, y: 0, width: 100_000, height: 1000)], for: model?.doubleClickInterval() ?? 0)
     }
 
     @available(*, unavailable)
@@ -63,6 +72,8 @@ final class ImportRowView: Surface {
     /// Takes the row as it stands now, touching only what changed. A refusal is the line to read; what ended well is quiet.
     func show(_ row: ImportRow) {
         self.row = row
+        let had = [original.isHidden ? "" : original.title, button.isHidden ? "" : button.title]
+        defer { if had != [original.isHidden ? "" : original.title, button.isHidden ? "" : button.title] { settle() } }
         let words = ImportWording.row(row)
         setWords(words)
         let reasons = row.isConversion ? ImportWording.reasons(row.reasons, format: row.unplayable) : ""
@@ -143,6 +154,7 @@ final class ImportRowView: Surface {
 
     override func layout() {
         super.layout()
+        hold.frame = bounds
         let gap = Kit.controlGap, small = Kit.Height.small
         let twoLines = takesTwoLines(width: bounds.width), lines = wordLines(width: bounds.width)
         if label.maximumNumberOfLines != lines {
@@ -197,6 +209,7 @@ final class ImportRowView: Surface {
             return view
         }
         kept.values.forEach { $0.removeFromSuperview() }
+        for (place, view) in shown.enumerated() where !views.indices.contains(place) || views[place] !== view { view.settle() }
         return shown
     }
 }

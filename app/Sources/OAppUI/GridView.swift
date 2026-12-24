@@ -317,6 +317,9 @@ final class CueCellView: Surface, NSViewToolTipOwner {
     private var laidOutSize = NSSize.zero
     /// The drop's word, once the cell has had one.
     private var madeNote: DropNoteView?
+    /// Lets go by what is pressed as the note's buttons change under the pointer: a second click on Cancel doesn't fire the
+    /// cue it was over.
+    private(set) var hold: PressHold?
 
     /// Spec 10 §6, "Drops on the grid" — what the cell says about a drop: an
     /// import's progress with Cancel, or why nothing was written. A view of
@@ -327,7 +330,11 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         note.onCancel = { [weak model] row in model?.imports.cancel(row: row) }
         note.onOriginal = { [weak model] row in model?.imports.useOriginal(row: row) }
         addSubview(note)
+        let hold = PressHold { [weak model] in model?.now ?? 0 }
+        hold.frame = bounds
+        addSubview(hold)
         madeNote = note
+        self.hold = hold
         needsLayout = true
         return note
     }
@@ -455,9 +462,13 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         let note = section.listUuid.flatMap { model.imports.cueNotes[MediaImports.key(list: $0, cue: cell.uuid)] }
         guard note != nil || madeNote != nil else { return }
         let hadTwoLines = madeNote?.words?.hasTwoLines ?? false
-        dropNote.show(note, compact: !settings.showsThumbnails, model: model)
-        // A conversion's note takes the picture, a line its foot.
-        if dropNote.words?.hasTwoLines ?? false != hadTwoLines { needsLayout = true }
+        let shown = dropNote
+        guard let hold else { return }
+        shown.change(under: hold, for: model.doubleClickInterval()) {
+            shown.show(note, compact: !settings.showsThumbnails, model: model)
+            // A conversion's note takes the picture, a line its foot.
+            if shown.words?.hasTwoLines ?? false != hadTwoLines { needsLayout = true }
+        }
     }
 
     /// The trigger's words; the armed cue's count down (Spec 10 §6: "Auto 0:08" in amber).

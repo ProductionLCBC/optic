@@ -141,6 +141,12 @@ public enum ImportWording {
         }
     }
 
+    /// How far a conversion is and nothing else, for a cell with no room for a word more.
+    public static func share(_ note: DropNote, locale: Locale = .current) -> String? {
+        guard case .converting(_, _, .converting(let progress?, _, _)) = note else { return nil }
+        return part(progress, locale: locale)
+    }
+
     /// One row of the pool header's jobs: "each file's progress and outcome".
     public static func row(_ row: ImportRow, locale: Locale = .current) -> String {
         switch row.state {
@@ -155,6 +161,7 @@ public enum ImportWording {
         case .notConverted: return Strings.text(.importNotConverted, row.name)
         case .setMade(let known): return Strings.text(known ? .importKnown : .importSetMade, row.name)
         case .refused("canceled"): return Strings.text(.importCanceled, row.name)
+        case .refused(ImportRow.emptyFolder): return Strings.text(.importEmptyFolder, row.name)
         case .refused(let code):
             let why = code == "convertFailed" ? row.unplayable.map { Strings.text(.importCannotPlayOrConvert, format($0)) } : nil
             return Strings.text(row.isOptimize ? .importNotOptimized : .importRefused, row.name, why ?? EditWording.rejection(code: code))

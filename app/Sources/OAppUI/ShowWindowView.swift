@@ -320,7 +320,18 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
     var isShowingKeys: Bool { keysOverlay != nil }
 
     /// Whether a popover of the window's is open (Spec 10 §9, "When bindings fire", 6).
-    var hasPopover: Bool { (outputPopover?.isShown ?? false) || prompt != nil || picker != nil }
+    /// Edit Set… isn't one of them while the window has the keys: it stands beside it (`stayingPanel`).
+    var hasPopover: Bool { (outputPopover?.isShown ?? false) || (prompt != nil && !promptStays) || picker != nil }
+
+    /// The panel that stays open through a click elsewhere, while it is: Edit Set… or its chooser.
+    var stayingPanel: PromptView? { promptStays ? prompt : nil }
+    private var promptStays = false
+
+    /// Escape in the main window: the chooser gives way to its set, and the set is put away, with what was in it kept.
+    func closeStayingPanel() {
+        guard let stayingPanel else { return }
+        if stayingPanel === setEditor?.panel { closePrompt() } else { stayingPanel.onClose?() }
+    }
 
     // MARK: - Fields in place and small panels (Spec 10 §10)
 
@@ -357,6 +368,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         panel.finish()
         panel.onClose = { [weak self] in self?.closePrompt() }
         prompt = panel
+        promptStays = stays
         promptAnchor = anchor
         popUp(panel, at: anchor, rect: rect, focus: panel.firstField, stays: stays)
     }
@@ -365,6 +377,9 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
 
     /// The open set's editor.
     private(set) var setEditor: SetEditor?
+    /// Editors that made way for something else with changes that weren't saved, by their set, a new one's by "": each comes
+    /// back as it was the next time it is opened, so nothing that opens over it has to ask first (G-282).
+    private var keptEditors: [String: SetEditor] = [:]
 
     /// Edit Set…, from a set's menu.
     func editSet(_ id: String, at anchor: NSView?) {
@@ -383,17 +398,37 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
 
     private func openSetEditor(_ draft: SetDraft, at anchor: NSView?) {
         closePrompt()
-        presentSetEditor(SetEditor(draft, model: model), at: anchor)
+        guard let kept = keptEditors.removeValue(forKey: draft.id ?? "") else { return presentSetEditor(SetEditor(draft, model: model), at: anchor) }
+        model.dismissNotice(at: .pool)
+        if draft.id == nil, !draft.songs.isEmpty { kept.add(draft.songs) }
+        presentSetEditor(kept, at: anchor)
     }
 
     /// Hangs the editor where it was asked for, or, once that has gone, from the pool.
     private func presentSetEditor(_ editor: SetEditor, at anchor: NSView?) {
         present(editor.panel, at: editorAnchor(anchor), stays: true)
         setEditor = editor
+        editor.isDone = false
+        // Saved, or canceled: the panel's own ways to close.
+        editor.panel.onClose = { [weak self, weak editor] in
+            editor?.isDone = true
+            self?.closePrompt()
+        }
         editor.onChoose = { [weak self, weak editor, weak anchor] in
             guard let self, let editor else { return }
             self.chooseSongs(for: editor, at: anchor)
         }
+        editor.onRefused = { [weak self, weak anchor] editor, rejection in
+            guard let self else { return }
+            // Something else has been opened since: said beside the pool, as any refusal is, and kept for the next time.
+            guard self.prompt == nil else {
+                self.keptEditors[editor.draft.id ?? ""] = editor
+                return self.model.say(.rejected(rejection), at: .pool)
+            }
+            self.presentSetEditor(editor, at: anchor)
+            editor.panel.show(problem: EditWording.rejection(rejection))
+        }
+        editor.listen()
         editor.show()
     }
 
@@ -407,10 +442,10 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         setEditor = editor
         chooser.onClose = { [weak self] in
             guard let self else { return }
+            // Only out of sight all along: the songs dropped on it are still on their way to it.
             self.keepsSetEditor = true
-            self.closePrompt()
-            self.keepsSetEditor = false
             self.presentSetEditor(editor, at: anchor)
+            self.keepsSetEditor = false
         }
     }
 
@@ -423,9 +458,12 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
     private var keepsSetEditor = false
 
     private func dropSetEditor() {
-        guard !keepsSetEditor else { return }
-        setEditor?.closed()
+        guard !keepsSetEditor, let editor = setEditor else { return }
         setEditor = nil
+        guard !editor.isDone, editor.hasChanges else { return editor.closed() }
+        // Songs still on their way in go on joining it.
+        keptEditors[editor.draft.id ?? ""] = editor
+        model.say(.setKept(name: editor.draft.id == nil ? nil : editor.draft.name), at: .pool)
     }
 
     /// The view the open panel hangs from, for the tests: a popover can't be seen offscreen.
@@ -470,6 +508,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         let open = promptPopover
         promptPopover = nil
         prompt = nil
+        promptStays = false
         picker = nil
         defaultsPanel = nil
         dropSetEditor()
@@ -488,6 +527,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
     func promptPopoverClosed() {
         promptPopover = nil
         prompt = nil
+        promptStays = false
         picker = nil
         defaultsPanel = nil
         dropSetEditor()

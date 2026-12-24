@@ -55,7 +55,17 @@ public struct SetDraft: Equatable, Sendable {
     public var channel: Int?
     /// The names of songs just imported, until the pool lists them.
     public private(set) var names: [String: String] = [:]
-    private let was: MediaEntry?
+    /// The set in the library when the panel opened, or as it has changed there since; nil for a new one.
+    private var was: MediaEntry?
+    /// The songs a new one began with.
+    private let first: [String]
+
+    /// The songs that weren't in the set when the panel opened, each once.
+    public var added: [String] {
+        let held = Set(was?.tracks ?? [])
+        var seen: Set<String> = []
+        return songs.filter { !held.contains($0) && seen.insert($0).inserted }
+    }
 
     /// A new one: "Loop, which a new set has (choice OP-10)", its crossfade "4,000 at first".
     public init(songs: [String] = []) {
@@ -65,6 +75,7 @@ public struct SetDraft: Equatable, Sendable {
         crossfadeMs = AudioSet.defaultCrossfadeMs
         end = .loop
         was = nil
+        first = songs
     }
 
     /// The set as it is now.
@@ -77,6 +88,38 @@ public struct SetDraft: Equatable, Sendable {
         gain = entry.defaults.gain
         channel = entry.defaults.defaultChannel
         was = entry
+        first = []
+    }
+
+    /// Whether anything in it differs from the set it was opened on.
+    public var hasChanges: Bool {
+        let start = was.map { SetDraft($0) } ?? SetDraft(songs: first)
+        return name != start.name || songs != start.songs || crossfadeMs != start.crossfadeMs || end != start.end || gain != start.gain || channel != start.channel
+    }
+
+    /// The set changed in the library while its panel was open, by Add to Set ▸, an undo or another app's edit. What wasn't
+    /// changed here follows it. Where the songs were changed in both places, those added there come at the end here and those
+    /// taken out there go, so Save doesn't undo the one with the other. Says whether anything changed.
+    public mutating func follow(_ entry: MediaEntry) -> Bool {
+        guard let was, entry != was, entry.id == id else { return false }
+        let mine = SetDraft(was), theirs = SetDraft(entry)
+        if name == mine.name { name = theirs.name }
+        if crossfadeMs == mine.crossfadeMs { crossfadeMs = theirs.crossfadeMs }
+        if end == mine.end { end = theirs.end }
+        if gain == mine.gain { gain = theirs.gain }
+        if channel == mine.channel { channel = theirs.channel }
+        if songs == mine.songs {
+            songs = theirs.songs
+        } else {
+            var before = mine.songs, added: [String] = []
+            for song in theirs.songs {
+                if let place = before.firstIndex(of: song) { before.remove(at: place) } else { added.append(song) }
+            }
+            for song in before { if let place = songs.lastIndex(of: song) { songs.remove(at: place) } }
+            songs += added
+        }
+        self.was = entry
+        return true
     }
 
     private static func end(of defaults: MediaDefaults) -> EndBehavior {
@@ -191,16 +234,22 @@ extension ShowModel {
 
     /// "Add to Set ▸, with each set": the song goes at the set's end.
     public func add(song: String, toSet id: String) {
-        guard var draft = draft(ofSet: id), let set = store.media.first(where: { $0.id == id }) else { return }
-        if let cannot = cannotEdit(media: id) ?? Menus.cannotJoin(song: song, set: set, media: store.media) { return say(.notSent(cannot), at: .pool) }
-        draft.add([song])
-        if let sending = draft.sending { edit(sending, at: .pool) }
+        guard let set = store.media.first(where: { $0.id == id }), set.entry.kind == .audioSet else { return }
+        if let cannot = cannotEdit(media: id) ?? Menus.cannotJoin(song: song, set: set, among: SongLookup(store.media)) { return say(.notSent(cannot), at: .pool) }
+        // A second song before the pool has been read again goes after the first, not in its place.
+        let tracks = (tracksSent[id] ?? set.entry.tracks ?? []) + [song]
+        tracksSent[id] = tracks
+        guard store.cannotSend == nil, let transmit, let request = Edits.media(id, path: "tracks", value: .array(tracks.map(JSONValue.string))).request else { return }
+        transmit(request) { [weak self] reply in
+            guard let self, let outcome = reply?.outcome, outcome.kind == .rejected else { return }
+            self.tracksSent[id] = nil
+            self.say(.rejected(outcome.rejection ?? EngineRejection(code: "", message: "")), at: .pool)
+        }
     }
 
     /// Why a song can't go in the set a draft is of: a library set never names one that only this machine has.
     public func cannotAdd(song: String, to draft: SetDraft) -> CannotEdit? {
-        guard let id = draft.id, let set = store.media.first(where: { $0.id == id }) else { return nil }
-        return Menus.cannotJoin(song: song, set: set, media: store.media)
+        Menus.cannotJoin(song: song, set: draft.id.flatMap { id in store.media.first { $0.id == id } }, among: SongLookup(store.media))
     }
 
     /// Why a set can't be saved now, or made: the lock, the engine away, or a library this Mac doesn't write.
@@ -209,10 +258,22 @@ extension ShowModel {
         return cannotEdit(media: id)
     }
 
-    /// Save: one group, so one Undo takes it back.
-    public func save(_ draft: SetDraft) -> CannotEdit? {
+    /// Save: one group, so one Undo takes it back. A song added that the engine would refuse is refused here, since it would
+    /// refuse the rest with it; and what it refuses all the same is told to `refused`, so the panel can come back with what
+    /// was in it.
+    public func save(_ draft: SetDraft, refused: (@MainActor (EngineRejection) -> Void)? = nil) -> CannotEdit? {
         if let cannot = cannotSave(draft) { return cannot }
-        let isMaster = draft.id.map { id in store.media.first { $0.id == id }?.index == "library" } ?? false
-        return commit(draft.sending, master: isMaster, at: .pool)
+        for song in draft.added {
+            // One the pool doesn't list yet has only just come in.
+            if let cannot = cannotAdd(song: song, to: draft), cannot != .missing || store.media.contains(where: { $0.id == song }) { return cannot }
+        }
+        guard let request = draft.sending?.request else { return nil }
+        guard store.cannotSend == nil, let transmit else { return .unavailable(.engineAway) }
+        transmit(request) { [weak self] reply in
+            guard let outcome = reply?.outcome, outcome.kind == .rejected else { return }
+            let rejection = outcome.rejection ?? EngineRejection(code: "", message: "")
+            if let refused { refused(rejection) } else { self?.say(.rejected(rejection), at: .pool) }
+        }
+        return nil
     }
 }

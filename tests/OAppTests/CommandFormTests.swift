@@ -97,6 +97,15 @@ final class CommandFormTests: XCTestCase {
             return XCTFail("Optimize picks its item")
         }
         XCTAssertTrue(videos.allSatisfy { video in context.media.contains { .text($0.id) == video.value && $0.entry.kind == .video } })
+        // Only one it can be asked for: not a converted video, and not one another has replaced.
+        XCTAssertGreaterThan(videos.count, 0)
+        var after = context
+        let first = try XCTUnwrap(after.media.firstIndex { .text($0.id) == videos[0].value })
+        after.media[first].entry.optimized = MediaOptimized(from: "sha256:a", reasons: ["hdr"])
+        guard case .pick(let left)? = CommandForms.rows(CommandForms.start(.mediaOptimize, context: after), context: after).first?.controls.first?.kind else {
+            return XCTFail("Optimize picks its item")
+        }
+        XCTAssertEqual(left.map(\.value), videos.dropFirst().map(\.value))
         XCTAssertTrue(CommandCatalog.leaf(.mediaOptimize, in: CommandCatalog.groups(context: context, scope: .cue))?.canPick != true,
                       "a cue's palette has nothing that changes the library (G-205)")
         XCTAssertTrue(MacroCheck.changesLibrary(.media(.optimize(id: "sha256:a"))), "it ends in a replace (Spec 13 §7)")
@@ -135,7 +144,9 @@ final class CommandFormTests: XCTestCase {
         var write = CommandForms.start(.write, context: context)
         XCTAssertTrue(CommandForms.rows(write, context: context).contains { $0.label == "In" })
         write = CommandForms.set("in", .text("0:05"), in: write, context: context)
-        write = CommandForms.set("media", .text(ids[3]), in: write, context: context)
+        // A write opened with a sync offset, whose field is v1.5's: the set it becomes has none to keep.
+        let synced = Command.channelWrite(ChannelWrite(channel: .number(1), content: .media(MediaContent(ref: ids[0], syncOffsetMs: 40))))
+        write = CommandForms.set("media", .text(ids[3]), in: try XCTUnwrap(CommandForms.open(synced, context: context)), context: context)
         XCTAssertFalse(CommandForms.rows(write, context: context).contains { $0.label == "In" || $0.label == "Sync offset" })
         XCTAssertEqual(CommandForms.build(write, context: context).command.flatMap { CommandText.print($0) }, "channel 1 write media \(ids[3])")
     }

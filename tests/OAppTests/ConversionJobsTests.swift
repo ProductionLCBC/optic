@@ -321,12 +321,23 @@ final class ConversionJobsTests: XCTestCase {
         test.rig.store.apply(event: "channels", ["topic": .string("channels"), "channel": .number(3), "state": .string("empty"), "content": .null], now: test.rig.clock.now)
         XCTAssertNil(test.imports.offers[3])
 
-        // Another file dropped there takes its place.
+        // Another file dropped there takes its place, once it is in: refused, the first is still ready.
         dropped(test, job: "j-3")
         say(test, "j-3", "Baptism.mov", "done", done(fresh))
-        test.imports.importFile("/Users/x/Other.mov", liveOn: 3)
-        XCTAssertNil(test.imports.offers[3])
+        test.imports.importFile("/Users/x/Other.txt", liveOn: 3)
         XCTAssertEqual(test.imports.stripNotes[3], .importing(row: try XCTUnwrap(test.imports.rows.last?.id), progress: nil))
+        test.accept(job: "j-4")
+        say(test, "j-4", "Other.txt", "done", ["outcome": .string("refused"), "reason": .string("unsupported")])
+        XCTAssertEqual(test.imports.stripNotes[3], .refused("unsupported"))
+        test.rig.clock.advance(by: 5.1)
+        XCTAssertEqual(test.imports.stripNotes[3], .ready(name: "Baptism.mov"), "the refusal has had its five seconds")
+        test.imports.importFile("/Users/x/Other.mov", liveOn: 3)
+        test.accept(job: "j-6")
+        let sent = test.rig.sent.count
+        say(test, "j-6", "Other.mov", "done", done("sha256:" + String(repeating: "cd", count: 32)))
+        XCTAssertEqual(test.rig.sent.count, sent + 1, "a plain import goes live by itself")
+        XCTAssertNil(test.imports.offers[3])
+        XCTAssertNil(test.imports.stripNotes[3])
 
         // The channel changed while it was converting: it is said, and nothing is offered.
         dropped(test, on: 1, job: "j-5")
@@ -334,6 +345,134 @@ final class ConversionJobsTests: XCTestCase {
         say(test, "j-5", "Baptism.mov", "done", done(fresh))
         XCTAssertNil(test.imports.offers[1])
         XCTAssertEqual(test.imports.stripNotes[1], .notSent(.channelChanged(channel: 1)))
+    }
+
+    /// What is said of a cell for a few seconds stands over what waits there, and never takes it away.
+    func test_aRefusalLeavesWhatStoodThere() throws {
+        let test = try Importing()
+        dropped(test)
+        say(test, "j-1", "Baptism.mov", "done", done(fresh))
+        test.imports.say(.cannot(.dropOnThePool), onChannel: 3)
+        XCTAssertEqual(test.imports.stripNotes[3], .cannot(.dropOnThePool))
+        test.rig.clock.advance(by: 5.1)
+        XCTAssertEqual(test.imports.stripNotes[3], .ready(name: "Baptism.mov"))
+        test.imports.withdraw(offerOn: 3)
+        XCTAssertNil(test.imports.stripNotes[3])
+
+        let (verse, section) = test.rig.cell(1, 0)
+        let key = MediaImports.key(list: Recorded.list42, cue: verse.uuid)
+        test.imports.importFile("/Users/x/Baptism.mov", intoCue: verse, in: section, channel: 1)
+        test.accept(job: "j-2")
+        say(test, "j-2", "Baptism.mov", "converting", converting(0.4))
+        test.imports.say(.cannot(.dropOnThePool), onCue: key)
+        say(test, "j-2", "Baptism.mov", "converting", converting(0.5))
+        XCTAssertEqual(test.imports.cueNotes[key], .cannot(.dropOnThePool), "it is read for its five seconds")
+        test.rig.clock.advance(by: 5.1)
+        XCTAssertEqual(test.imports.cueNotes[key].map { ImportWording.note($0, locale: american) }, "Baptism.mov: converting… 50%")
+    }
+
+    /// Two files for one place: the newer has it, and the one before goes on into the pool alone.
+    func test_aSecondFileForTheSamePlaceTakesTheFirstsPlace() throws {
+        let test = try Importing()
+        dropped(test)
+        test.imports.importFile("/Users/x/Other.mov", liveOn: 3)
+        test.accept(job: "j-2")
+        say(test, "j-1", "Baptism.mov", "done", done(fresh))
+        XCTAssertNil(test.imports.offers[3], "the first isn't offered over the second")
+        XCTAssertNil(test.imports.rows[0].pending)
+        let other = "sha256:" + String(repeating: "cd", count: 32)
+        say(test, "j-2", "Other.mov", "done", done(other))
+        XCTAssertEqual(test.rig.commands.last, ["channel 3 write media \(other)"])
+
+        let (verse, section) = test.rig.cell(1, 0)
+        let sent = test.rig.sent.count
+        test.imports.importFile("/Users/x/Baptism.mov", intoCue: verse, in: section, channel: 1)
+        test.accept(job: "j-3")
+        test.imports.importFile("/Users/x/Loop.mov", intoCue: verse, in: section, channel: 2)
+        test.accept(job: "j-4")
+        test.imports.importFile("/Users/x/Other.mov", intoCue: verse, in: section, channel: 1)
+        test.accept(job: "j-5")
+        say(test, "j-5", "Other.mov", "done", done(other))
+        say(test, "j-3", "Baptism.mov", "done", done(fresh))
+        say(test, "j-4", "Loop.mov", "done", done(fresh))
+        XCTAssertEqual(test.rig.commands.suffix(2), [["edit list 42 cue \(verse.uuid) channel 1 write media \(other) transition 2 1.0 once"],
+                                                     ["edit list 42 cue \(verse.uuid) channel 2 write media \(fresh)"]],
+                       "the last file for each channel, and not the first one after it")
+        XCTAssertEqual(test.rig.sent.count, sent + 5)
+    }
+
+    /// "The offer goes when anything else is written to the channel": not when the clip there has its end changed, or its file
+    /// goes missing.
+    func test_aChangeOfWhatPlaysThereLeavesTheOffer() throws {
+        let test = try Importing()
+        func clip(loop: Bool, missing: Bool = false, ref: String = "sha256:55c8") {
+            test.rig.store.apply(event: "channels", ["topic": .string("channels"), "channel": .number(3), "state": .string("playing"), "content": .object([
+                "kind": .string("media"), "ref": .string(ref), "label": .string("Ocean.mov"), "missing": .bool(missing), "hasPicture": .bool(true),
+                "hasAudio": .bool(false), "loop": .bool(loop), "endBehavior": .string(loop ? "loop" : "hold"), "durationMs": .number(9000), "positionMs": .number(10)])],
+                                 now: test.rig.clock.now)
+        }
+        clip(loop: true)
+        dropped(test)
+        clip(loop: false)
+        say(test, "j-1", "Baptism.mov", "done", done(fresh))
+        XCTAssertNotNil(test.imports.offers[3])
+        clip(loop: false, missing: true)
+        XCTAssertNotNil(test.imports.offers[3])
+        clip(loop: false, ref: "sha256:0001")
+        XCTAssertNil(test.imports.offers[3])
+    }
+
+    /// Spec 10 §6 — the edit "follows the cue by its uuid", whatever the grid has browsed to while the file was converted.
+    func test_theListACueIsInIsHeldUntilItsFileHasComeIn() throws {
+        let test = try Importing()
+        let (verse, section) = test.rig.cell(1, 0)
+        test.imports.importFile("/Users/x/Baptism.mov", intoCue: verse, in: section, channel: 1)
+        test.accept(job: "j-1")
+        say(test, "j-1", "Baptism.mov", "converting", converting(0.2))
+        XCTAssertEqual(test.imports.awaitedLists, [Recorded.list42])
+        test.rig.model.browse(.list(Recorded.list7))
+        XCTAssertEqual(test.rig.held.last?.contains(Recorded.list42), true)
+        say(test, "j-1", "Baptism.mov", "done", done(fresh))
+        XCTAssertEqual(test.rig.commands.last, ["edit list 42 cue \(verse.uuid) channel 1 write media \(fresh) transition 2 1.0 once"])
+        XCTAssertEqual(test.imports.awaitedLists, [])
+        // Let go of from its cell, it holds nothing.
+        test.imports.importFile("/Users/x/Baptism.mov", intoCue: verse, in: section, channel: 1)
+        XCTAssertEqual(test.imports.awaitedLists, [Recorded.list42])
+        test.imports.cancel(row: try XCTUnwrap(test.imports.rows.last?.id))
+        XCTAssertEqual(test.imports.awaitedLists, [])
+    }
+
+    /// What is under way has the header's first rows, a refusal one of its own, and what ended well what is left.
+    func test_theHeadersRowsAreInTheOrderTheyAreWanted() throws {
+        let test = try Importing()
+        func names(_ limit: Int) -> [String] { test.imports.shown(limit: limit).map(\.name) }
+        for (job, name) in [("j-1", "Bad 1"), ("j-2", "Bad 2"), ("j-3", "Bad 3")] {
+            say(test, job, name, "done", ["outcome": .string("refused"), "reason": .string("unsupported")])
+        }
+        say(test, "j-4", "Fine", "done", done(fresh))
+        XCTAssertEqual(names(3), ["Bad 1", "Bad 2", "Bad 3"])
+        for (job, name) in [("j-5", "One"), ("j-6", "Two"), ("j-7", "Three")] { say(test, job, name, "waiting") }
+        XCTAssertEqual(names(3), ["One", "Two", "Bad 1"])
+        XCTAssertEqual(names(1), ["One"], "a collapsed pool has the one that can still be canceled")
+        XCTAssertEqual(Set(names(20)), ["One", "Two", "Three", "Bad 1", "Bad 2", "Bad 3", "Fine"])
+        XCTAssertEqual(names(20).last, "Fine")
+    }
+
+    /// Spec 13 §9 — a folder is known by its first file that isn't a song: a folder of ten thousand pictures isn't listed on
+    /// the way to that.
+    func test_aFolderIsReadOnlyAsFarAsItMustBe() throws {
+        let test = try Importing()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("songs-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("Disc 2"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent(".hidden"), withIntermediateDirectories: true)
+        for name in ["a.m4a", "Disc 2/b.m4a", ".DS_Store", ".hidden/c.jpg"] { try Data().write(to: folder.appendingPathComponent(name)) }
+        XCTAssertEqual(Set(try XCTUnwrap(test.imports.folderFiles(folder.path) { _ in true })), ["a.m4a", "Disc 2/b.m4a"], "by its path, at any depth, and nothing hidden")
+        XCTAssertEqual(test.imports.songs(inFolder: folder.path), 2)
+        for number in 0..<50 { try Data().write(to: folder.appendingPathComponent("p\(number).jpg")) }
+        XCTAssertNil(test.imports.songs(inFolder: folder.path))
+        XCTAssertEqual(test.imports.folderFiles(folder.path) { _ in false }?.count, 1)
+        XCTAssertNil(test.imports.folderFiles(folder.path + "/gone") { _ in true }, "one that can't be read isn't an empty one")
     }
 
     // MARK: - The original later (Spec 13 §5; OP-6)
@@ -372,7 +511,11 @@ final class ConversionJobsTests: XCTestCase {
 
     private func folders(_ test: Importing, _ files: [String: [String]]) {
         test.imports.isFolder = { files[$0] != nil }
-        test.imports.folderFiles = { files[$0] ?? [] }
+        // As far as the first one that says no, as the disk is read.
+        test.imports.folderFiles = { path, goesOn in
+            let all = files[path] ?? []
+            return Array(all.prefix((all.firstIndex { !goesOn($0) } ?? all.count) + 1))
+        }
     }
 
     /// "asks first: "Walk-in: 12 songs", with One Set, the default, and Separate Files (choice OP-8). One Set sends `media
@@ -417,15 +560,16 @@ final class ConversionJobsTests: XCTestCase {
             answers.append(then)
         }
         test.imports.importFiles(["/m/One", "/m/Two", "/m/Mixed", "/m/Three", "/m/Empty", "/m/song.mp3"])
-        XCTAssertEqual(test.rig.commands, [["media import \"/staging/One\""], ["media import \"/staging/Mixed\""], ["media import \"/staging/Empty\""],
-                                           ["media import \"/staging/song.mp3\""]])
+        XCTAssertEqual(test.rig.commands, [["media import \"/staging/One\""], ["media import \"/staging/Mixed\""], ["media import \"/staging/song.mp3\""]])
+        XCTAssertEqual(test.imports.rows.filter(\.staysUntilDismissed).map { ImportWording.row($0) }, ["Empty: there’s nothing in the folder"],
+                       "nothing would ever be said of it")
         XCTAssertEqual(asked, ["Two"], "one question at a time")
         answers[0](nil)
         XCTAssertEqual(asked, ["Two", "Three"])
         // The lock came on while the question stood: the pool says so.
         try test.lock()
         answers[1](.oneSet)
-        XCTAssertEqual(test.rig.sent.count, 4)
+        XCTAssertEqual(test.rig.sent.count, 3)
         XCTAssertEqual(test.rig.model.notices[.pool], .notSent(.unavailable(.locked)))
     }
 

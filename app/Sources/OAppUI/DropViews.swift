@@ -17,7 +17,8 @@ protocol KeyList: NSView {}
 /// Spec 13 §8 — a file that waits or is converted: "the cell says the same words with the same two buttons", Use the
 /// Original and Cancel, and a strip's cell then ""Baptism.mov is ready" with Go Live, and Dismiss (choice OP-13)". Those
 /// take two lines, the words over the buttons, with a bar between them on a cue's picture, as drawn in
-/// `docs/mockups/optimize-and-sets.mockup.html`.
+/// `docs/mockups/optimize-and-sets.mockup.html`. On a strip's cell a conversion's words take one line, with Cancel: it goes on
+/// for minutes, and what is live there keeps its Play, Stop and Clear (G-281).
 @MainActor
 final class DropNoteView: Surface {
     /// What it says: one line, with Cancel for an import under way; a conversion's two; or a file ready to go live.
@@ -34,6 +35,10 @@ final class DropNoteView: Surface {
         var row: Int?
         /// The file's name, for VoiceOver.
         var name = ""
+        /// The words without the file's name, for a place they don't fit even with it cut short.
+        var short: String?
+        /// How far it is alone, where those don't fit either.
+        var share: String?
         var kind = Kind.line(live: false)
 
         /// Whether it takes two lines.
@@ -102,6 +107,22 @@ final class DropNoteView: Surface {
         }
     }
 
+    /// Where its buttons stand in the cell it is on, with the room a hand misses them by.
+    private var pressPlaces: [NSRect] {
+        guard let superview else { return [] }
+        return shownButtons.map(\.frame).filter { !$0.isEmpty }.map { superview.convert($0, from: self).insetBy(dx: -4, dy: -4) }
+    }
+
+    /// Changes what it shows through `change`. Where that changes its buttons, what is pressed where they were and where they
+    /// are now is let go by for a double-click's time (`PressHold`).
+    func change(under hold: PressHold, for seconds: TimeInterval, _ change: () -> Void) {
+        let was = shownButtons.map(ObjectIdentifier.init), places = pressPlaces
+        change()
+        guard shownButtons.map(ObjectIdentifier.init) != was else { return }
+        superview?.layoutSubtreeIfNeeded()
+        hold.hold(places + pressPlaces, for: seconds)
+    }
+
     /// Shows words, or nothing. What it shows already touches nothing (Spec 10 §18 as corrected 2026-12-05, Area 20).
     func show(_ new: Words?) {
         guard new != words else { return }
@@ -109,6 +130,8 @@ final class DropNoteView: Surface {
         words = new
         label.stringValue = new?.text ?? ""
         label.toolTip = new?.text
+        // Whole to VoiceOver, wherever they are cut short to fit.
+        label.setAccessibilityLabel(new?.text)
         isHidden = new == nil
         var live = false, ready = false
         if let new {
@@ -148,14 +171,15 @@ final class DropNoteView: Surface {
         show(text.map { Words(text: $0, row: row, name: name, kind: .line(live: live)) })
     }
 
-    /// Shows what the model says of a drop here, `channel` being the strip cell's. A cue drawn without its picture has room
-    /// for one line, with Cancel: Use the Original is in the pool's row (G-281).
+    /// Shows what the model says of a drop here, `channel` being the strip cell's. A cue drawn without its picture, and a
+    /// strip's cell, have one line for a conversion, with Cancel: Use the Original is in the pool's row (G-281).
     func show(_ note: DropNote?, channel: Int = 0, compact: Bool = false, model: ShowModel) {
         guard let note else { return show(nil as Words?) }
         let row = note.row.flatMap { id in model.imports.rows.first { $0.id == id } }
-        var words = Words(text: ImportWording.note(note, compact: compact), row: note.row, name: row?.name ?? "")
+        var words = Words(text: ImportWording.note(note, compact: compact), row: note.row, name: row?.name ?? "",
+                          short: ImportWording.note(note, compact: true), share: ImportWording.share(note))
         switch note {
-        case .converting where compact: break
+        case .converting where compact || !isOverPicture: break
         case .converting(_, _, let state):
             var progress: Double?, isPaused = false
             if case .converting(let part, _, let paused) = state { (progress, isPaused) = (part, paused) }
@@ -186,7 +210,15 @@ final class DropNoteView: Surface {
             if !cancel.isHidden, !fits(self.words?.text ?? "", bounds.width - 16 - cancel.fitting.width, lines: 1) { cancel.isCompact = true }
             let cancelWidth = cancel.isHidden ? 0 : cancel.fitting.width
             cancel.frame = NSRect(x: bounds.width - cancelWidth - 3, y: max(0, (bounds.height - 18) / 2), width: cancelWidth, height: 18)
-            label.frame = NSRect(x: 6, y: max(0, (bounds.height - 14) / 2), width: max(0, bounds.width - 12 - cancelWidth - (cancelWidth > 0 ? 4 : 0)), height: 14)
+            // 6 from the left, and 4 from Cancel or 6 from the right.
+            let width = max(0, (cancelWidth > 0 ? cancel.frame.minX - 4 : bounds.width - 6) - 6)
+            label.maximumNumberOfLines = 1
+            label.cell?.wraps = false
+            if let words = self.words {
+                let shown = shortened(words, width, lines: 1)
+                if label.stringValue != shown { label.stringValue = shown }
+            }
+            label.frame = NSRect(x: 6, y: max(0, (bounds.height - 14) / 2), width: width, height: 14)
             return
         }
         let pad: CGFloat = isOverPicture ? 8 : 0, tight = Kit.Space.tight
@@ -238,7 +270,10 @@ final class DropNoteView: Surface {
 
     /// The words, the file's name in them cut in its middle until they fit: "Bapt….mov: converting… 42%".
     private func shortened(_ words: Words, _ width: CGFloat, lines: Int) -> String {
-        guard !words.name.isEmpty, words.text.contains(words.name), !fits(words.text, width, lines: lines) else { return words.text }
+        guard !words.text.isEmpty, !fits(words.text, width, lines: lines) else { return words.text }
+        let least = [words.short, words.share].compactMap { $0 }
+        let shorter = least.first { fits($0, width, lines: lines) } ?? least.last ?? words.text
+        guard !words.name.isEmpty, words.text.contains(words.name) else { return shorter }
         let name = Array(words.name)
         var kept = name.count - 2
         while kept > 6 {
@@ -247,7 +282,13 @@ final class DropNoteView: Surface {
             if fits(text, width, lines: lines) { return text }
             kept -= 2
         }
-        return words.text
+        return shorter
+    }
+
+    /// On the strip nothing but its buttons takes a press: the stacks' dots and Clear stay in reach beside them.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return isOverPicture || hit is FlatButton ? hit : nil
     }
 
     /// A press beside its buttons isn't one on the cell under it: a cue isn't fired by a finger that missed Cancel. The

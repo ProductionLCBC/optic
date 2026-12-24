@@ -35,12 +35,30 @@ public enum FileKind {
 /// reached the channel since the drop" (Spec 10 §7): its content and what
 /// put it there. A refire that writes the same content from the same cue
 /// leaves the channel as it was, and isn't told apart (Area 13 reading).
+///
+/// What it holds is told by what was written: a clip whose end action the operator changes, or whose file goes missing, is
+/// the clip it was.
 public struct ChannelStamp: Equatable, Sendable {
-    var content: ChannelContent.Kind?
-    var provenance: Provenance?
+    private enum Held: Equatable, Sendable {
+        case text([String: String])
+        case media(String)
+        case slide(String)
+        case input(Int)
+        case other(String)
+    }
+
+    private var content: Held?
+    private var provenance: Provenance?
 
     public init(_ status: ChannelStatus?) {
-        content = status?.content?.kind
+        switch status?.content?.kind {
+        case nil: content = nil
+        case .text(let fields)?: content = .text(fields)
+        case .media(let ref, _, _, _)?: content = .media(ref)
+        case .slide(let ref)?: content = .slide(ref)
+        case .input(let number)?: content = .input(number)
+        case .other(let kind)?: content = .other(kind)
+        }
         provenance = status?.provenance
     }
 }
@@ -169,6 +187,9 @@ public struct ImportRow: Equatable, Sendable {
         }
     }
 
+    /// The app's own reason for a folder it didn't send, there being nothing in it.
+    static let emptyFolder = "emptyFolder"
+
     /// Whether the app gave it up when the connection closed: an engine still there may have gone on with it.
     var wasLost: Bool { state == .engineAway || state == .notSent(.engineEnded) }
 }
@@ -245,14 +266,23 @@ public final class MediaImports {
         var folder: ObjCBool = false
         return FileManager.default.fileExists(atPath: path, isDirectory: &folder) && folder.boolValue
     }
-    /// The files a dropped folder holds, at any depth, by name; a test says so itself. Hidden files aren't among them.
-    public var folderFiles: (String) -> [String] = { path in
-        let folder = URL(fileURLWithPath: path)
-        guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) else { return [] }
-        return walker.compactMap { item in
-            guard let url = item as? URL, (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { return nil }
-            return url.lastPathComponent
+    /// The files a dropped folder holds, at any depth, by their paths from it, as far as the first one `goesOn` says no to,
+    /// so a folder of anything else is known by its first file; nil for one that can't be read, whose copy then says why. A
+    /// test says so itself. Hidden files aren't among them.
+    public var folderFiles: (_ path: String, _ goesOn: (String) -> Bool) -> [String]? = { path, goesOn in
+        guard FileManager.default.isReadableFile(atPath: path), let walker = FileManager.default.enumerator(atPath: path) else { return nil }
+        var files: [String] = []
+        while let item = walker.nextObject() as? String {
+            let name = (item as NSString).lastPathComponent
+            if name.hasPrefix(".") {
+                walker.skipDescendants()
+                continue
+            }
+            guard walker.fileAttributes?[.type] as? FileAttributeType == .typeRegular else { continue }
+            files.append(item)
+            guard goesOn(item) else { break }
         }
+        return files
     }
     /// How the window asks "Walk-in: 12 songs", One Set or Separate Files; nil is Cancel. With no window, its files come
     /// in as files.
@@ -266,11 +296,36 @@ public final class MediaImports {
     private var nextID = 0
     /// What a job said before a result of ours could name it, in the order the jobs were first heard of.
     private var early: [(job: String, events: [MediaEvent])] = []
-    private var noteTasks: [String: any ClockTask] = [:]
+    /// What a cell is told for a few seconds: a refusal, over what stands there meanwhile.
+    private var said: [Place: DropNote] = [:]
+    private var noteTasks: [Place: any ClockTask] = [:]
 
-    /// The set editors waiting for songs dropped on them, by ticket, and the jobs that bring those songs.
-    private var songTakers: [Int: @MainActor (_ id: String, _ name: String) -> Void] = [:]
-    private var songJobs: [String: Int] = [:]
+    /// Where a note stands: a cue's cell, by its list's and its own uuid, or a channel's.
+    private enum Place: Hashable {
+        case cue(String)
+        case channel(Int)
+    }
+
+    /// The set editors waiting for songs dropped on them, by ticket; and each drop's songs still to be handed over, in the
+    /// order they were dropped, whichever comes in first.
+    private var songTakers: [Int: SongTaker] = [:]
+    private var songDrops: [SongDrop] = []
+
+    /// Takes a song that has come in: its id, its name, and its place in the list.
+    public typealias SongTaker = @MainActor (_ id: String, _ name: String, _ place: Int) -> Void
+
+    private struct SongDrop {
+        struct Slot {
+            var row: Int
+            var isOver = false
+            var song: (id: String, name: String)?
+        }
+
+        var ticket: Int
+        /// Where in the list its next song goes.
+        var place: Int
+        var slots: [Slot]
+    }
 
     /// How long a cell's last word stays, and a row that ended well.
     public static let seconds: TimeInterval = 5
@@ -279,13 +334,32 @@ public final class MediaImports {
         self.model = model
     }
 
-    public static func key(list: String, cue: String) -> String { list + "/" + cue }
+    public nonisolated static func key(list: String, cue: String) -> String { list + "/" + cue }
 
-    /// The jobs the header has room for: what must be read first, then what
-    /// is under way, then what ended well.
+    /// The jobs the header has room for: what is under way, whose Cancel and Use the Original are wanted now, then what must
+    /// be read, which has a place of its own where there are several, then what ended well (G-285).
     public func shown(limit: Int) -> [ImportRow] {
-        let ordered = rows.filter(\.staysUntilDismissed) + rows.filter { !$0.isOver } + rows.filter { $0.isOver && !$0.staysUntilDismissed }
+        let underWay = rows.filter { !$0.isOver }, toRead = rows.filter(\.staysUntilDismissed)
+        let first = underWay.prefix(limit > 1 && !toRead.isEmpty ? limit - 1 : limit)
+        let ordered = first + toRead + underWay.dropFirst(first.count) + rows.filter { $0.isOver && !$0.staysUntilDismissed }
         return Array(ordered.prefix(limit))
+    }
+
+    /// The file on its way to a channel, dropped on its cell.
+    public func row(onChannel channel: Int) -> ImportRow? {
+        rows.last { row in
+            guard case .live(channel, _)? = row.pending else { return false }
+            return !row.isOver
+        }
+    }
+
+    /// The lists whose cues wait for a file: held while they do, whatever the grid browses to meanwhile, so the edit "follows
+    /// the cue by its uuid" (Spec 10 §6) through a conversion of minutes.
+    var awaitedLists: Set<String> {
+        Set(rows.compactMap { row in
+            guard case .cue(let list, _, _, _)? = row.pending, !row.isOver else { return nil }
+            return list
+        })
     }
 
     // MARK: - Starting an import
@@ -302,7 +376,16 @@ public final class MediaImports {
         if let cannot = cannotImport { return .unavailable(cannot) }
         var folders: [(path: String, songs: Int)] = []
         for path in paths {
-            if askFolder != nil, let songs = songs(inFolder: path) { folders.append((path, songs)) } else { start(path, pending: nil) }
+            if askFolder != nil, let songs = songs(inFolder: path) {
+                folders.append((path, songs))
+            } else if isFolder(path), folderFiles(path, { _ in false })?.isEmpty == true {
+                // Nothing in it to send, and so nothing the engine would ever say of it.
+                nextID += 1
+                rows.append(ImportRow(id: nextID, name: (path as NSString).lastPathComponent, state: .copying))
+                finish(nextID, .refused(ImportRow.emptyFolder))
+            } else {
+                start(path, pending: nil)
+            }
         }
         ask(folders[...])
         return nil
@@ -311,10 +394,11 @@ public final class MediaImports {
     /// How many songs a folder of nothing else holds, by the files' names, or nil when it isn't one to ask about.
     func songs(inFolder path: String) -> Int? {
         guard isFolder(path) else { return nil }
-        let files = folderFiles(path)
-        guard files.count >= 2, files.allSatisfy({ FileKind.suggested(forPath: $0) == .audio }) else { return nil }
+        guard let files = folderFiles(path, Self.isSound), files.count >= 2, files.allSatisfy(Self.isSound) else { return nil }
         return files.count
     }
+
+    private nonisolated static func isSound(_ path: String) -> Bool { FileKind.suggested(forPath: path) == .audio }
 
     private func ask(_ folders: ArraySlice<(path: String, songs: Int)>) {
         guard let folder = folders.first, let askFolder else { return }
@@ -360,30 +444,78 @@ public final class MediaImports {
         return nil
     }
 
-    /// Spec 13 §9 — files dropped on Edit Set…'s list: imported as any are, a folder's too, and each handed over as it comes
-    /// in, in the order the engine takes them. The ticket ends it, and counts what is on its way.
-    public func openSongs(_ take: @escaping @MainActor (_ id: String, _ name: String) -> Void) -> Int {
+    /// Spec 13 §9 — files dropped on Edit Set…'s list: imported as any are, and handed over in the order they were dropped, a
+    /// folder's songs as the Finder lists them. The ticket ends it, and counts what is on its way.
+    public func openSongs(_ take: @escaping SongTaker) -> Int {
         nextID += 1
         songTakers[nextID] = take
         return nextID
     }
 
+    /// `place` is where in the list they were let go. A folder's songs are sent one by one, and what else it holds, its cover
+    /// among them, stays out: a set is made of sound.
     @discardableResult
-    public func importSongs(_ paths: [String], for ticket: Int) -> CannotEdit? {
+    public func importSongs(_ paths: [String], at place: Int, for ticket: Int) -> CannotEdit? {
         if let cannot = cannotImport { return .unavailable(cannot) }
-        for path in paths { start(path, pending: .song(ticket: ticket)) }
+        let files = paths.flatMap { path in
+            isFolder(path) ? (folderFiles(path) { _ in true } ?? []).filter(Self.isSound).sorted(by: Self.finderOrder).map { path + "/" + $0 } : [path]
+        }
+        // The drop is known before its files start: one refused at once ends its place in it.
+        songDrops.append(SongDrop(ticket: ticket, place: place, slots: files.indices.map { SongDrop.Slot(row: nextID + 1 + $0) }))
+        for file in files { start(file, pending: .song(ticket: ticket)) }
+        handOver(ticket)
         return nil
+    }
+
+    /// Spec 13 §9 — "in the order the Finder lists them", a folder's own among its files, as the engine has it for One Set.
+    private nonisolated static func finderOrder(_ a: String, _ b: String) -> Bool {
+        let one = a.split(separator: "/"), other = b.split(separator: "/")
+        for (x, y) in zip(one, other) where x != y {
+            switch String(x).localizedStandardCompare(String(y)) {
+            case .orderedAscending: return true
+            case .orderedDescending: return false
+            case .orderedSame: return x < y
+            }
+        }
+        return one.count < other.count
     }
 
     /// How many of a ticket's songs are still on their way in.
     public func songsComing(for ticket: Int) -> Int {
-        rows.filter { $0.pending == .song(ticket: ticket) && !$0.isOver }.count
+        songDrops.filter { $0.ticket == ticket }.map(\.slots.count).reduce(0, +)
+    }
+
+    /// One of a drop's files has come in, or won't: the songs at the drop's front go to its list, in their order.
+    private func songEnded(row id: Int, _ song: (id: String, name: String)?) {
+        for drop in songDrops.indices {
+            guard let slot = songDrops[drop].slots.firstIndex(where: { $0.row == id && !$0.isOver }) else { continue }
+            songDrops[drop].slots[slot].isOver = true
+            songDrops[drop].slots[slot].song = song
+            handOver(songDrops[drop].ticket)
+            // How many are still on their way has changed, whether this one joined or not.
+            return model.changed([.jobs])
+        }
+    }
+
+    private func handOver(_ ticket: Int) {
+        var ready: [(id: String, name: String, place: Int)] = []
+        for drop in songDrops.indices where songDrops[drop].ticket == ticket {
+            while let first = songDrops[drop].slots.first, first.isOver {
+                songDrops[drop].slots.removeFirst()
+                guard let song = first.song else { continue }
+                ready.append((song.id, song.name, songDrops[drop].place))
+                songDrops[drop].place += 1
+            }
+        }
+        songDrops.removeAll { $0.slots.isEmpty }
+        // Told once the drops are as they should be: whoever takes a song may close its list, or drop more.
+        for song in ready { songTakers[ticket]?(song.id, song.name, song.place) }
     }
 
     /// The editor closed: what was dropped on it still comes into the pool, with nothing waiting on it.
     public func closeSongs(_ ticket: Int) {
         songTakers[ticket] = nil
-        songJobs = songJobs.filter { $0.value != ticket }
+        songDrops.removeAll { $0.ticket == ticket }
         for index in rows.indices where rows[index].pending == .song(ticket: ticket) { rows[index].pending = nil }
         model.changed([.jobs])
     }
@@ -394,9 +526,27 @@ public final class MediaImports {
         row.path = path
         row.importAs = importAs
         rows.append(row)
-        // Another file for the same channel takes the place of one that was ready to go live there.
-        if case .live(let channel, _)? = pending { offers[channel] = nil }
+        supersede(pending, by: row.id)
         stage(row.id, path)
+    }
+
+    /// Another file for the same place takes that place from one still on its way there, which goes on into the pool. One
+    /// that is ready to go live stays offered until the new one is in, and is offered again if that isn't taken.
+    private func supersede(_ pending: PendingImport?, by id: Int) {
+        guard let pending, let place = Self.place(of: pending) else { return }
+        for index in rows.indices where rows[index].id != id && !rows[index].isOver && rows[index].pending.map({ Self.isSameTarget($0, pending) }) == true {
+            rows[index].pending = nil
+        }
+        said[place] = nil
+    }
+
+    private nonisolated static func isSameTarget(_ a: PendingImport, _ b: PendingImport) -> Bool {
+        switch (a, b) {
+        case (.live(let one, _), .live(let other, _)): return one == other
+        case (.cue(let list, let cue, let channel, _), .cue(let otherList, let otherCue, let otherChannel, _)):
+            return list == otherList && cue == otherCue && channel == otherChannel
+        default: return false
+        }
     }
 
     private func stage(_ id: Int, _ path: String) {
@@ -430,7 +580,6 @@ public final class MediaImports {
             if outcome.kind == .rejected { return self.finish(id, .refused(outcome.rejection?.code ?? "")) }
             guard let job = outcome.job else { return }
             self.rows[index].job = job
-            if case .song(let ticket)? = self.rows[index].pending { self.songJobs[job] = ticket }
             // What the job said before its result named it.
             if let place = self.early.firstIndex(where: { $0.job == job }) {
                 for event in self.early.remove(at: place).events { self.event(event) }
@@ -480,8 +629,6 @@ public final class MediaImports {
             nextID += 1
             var row = ImportRow(id: nextID, name: file, state: .importing(progress: nil), job: job, isNamed: true)
             row.isOptimize = event.op == "optimize"
-            // The rest of a folder dropped on a set's list.
-            row.pending = songJobs[job].map { .song(ticket: $0) }
             rows.append(row)
             index = rows.count - 1
         }
@@ -543,6 +690,7 @@ public final class MediaImports {
                 // Spec 13 §8 — "never goes live by itself after a conversion, which may take minutes".
                 offers[channel] = LiveOffer(media: media, name: rows[index].name, was: was)
             } else {
+                offers[channel] = nil
                 model.goLive(imported: media, on: channel, defaultGrade: grade)
             }
         case .replace(let old)?:
@@ -557,8 +705,10 @@ public final class MediaImports {
             }
             // The item itself, chosen to replace itself: there is nothing to replace.
             if media != old { model.edit(Edits.replaceMedia(old: old, new: media), at: .pool) }
-        case .song(let ticket)?:
-            songTakers[ticket]?(media, ((rows[index].name as NSString).lastPathComponent as NSString).deletingPathExtension)
+        case .song?:
+            // What the pool already knows to be something else isn't a song; Save checks what it doesn't know yet.
+            let isSound = model.store.media.first { $0.id == media }.map { $0.entry.kind == .audio } ?? true
+            songEnded(row: id, isSound ? (media, ((rows[index].name as NSString).lastPathComponent as NSString).deletingPathExtension) : nil)
         }
         if let failure { return finish(id, .notSent(failure)) }
         if media.hasPrefix(MediaID.setPrefix) { return finish(id, .setMade(known: known)) }
@@ -607,8 +757,7 @@ public final class MediaImports {
     /// Dismiss: the file stays in the pool, and the cell has nothing more to say.
     public func withdraw(offerOn channel: Int) {
         guard offers.removeValue(forKey: channel) != nil else { return }
-        if case .ready? = stripNotes[channel] { stripNotes[channel] = nil }
-        model.changed([.dropNotes])
+        show(.channel(channel))
     }
 
     /// "The offer goes when anything else is written to the channel, or it is cleared", and when its item is deleted.
@@ -627,7 +776,11 @@ public final class MediaImports {
         rows[index].state = state
         rows[index].awaitsResult = false
         tell(id)
+        let pending = rows[index].pending
         rows[index].pending = nil
+        if case .song? = pending { songEnded(row: id, nil) }
+        // The list its cue is in was held for it.
+        if case .cue? = pending { model.holdListsAgain() }
         if !rows[index].staysUntilDismissed {
             // A row that ended well leaves by itself.
             model.later(Self.seconds) { [weak self] in
@@ -639,10 +792,11 @@ public final class MediaImports {
 
     /// "Cancel drops the pending edit, and the import still finishes into the pool".
     public func cancel(row id: Int) {
-        guard let index = index(id), rows[index].pending != nil else { return }
-        clearNote(for: rows[index].pending)
+        guard let index = index(id), let pending = rows[index].pending else { return }
         rows[index].pending = nil
-        model.changed([.jobs, .dropNotes])
+        if let place = Self.place(of: pending) { show(place) }
+        if case .cue = pending { model.holdListsAgain() }
+        model.changed([.jobs])
     }
 
     /// A refusal is dismissed.
@@ -671,80 +825,65 @@ public final class MediaImports {
     // MARK: - What the cells say
 
     /// Says something on a cue's cell that isn't about an import: a refusal of the drop itself.
-    public func say(_ note: DropNote, onCue key: String) {
-        cueNotes[key] = note
-        expire("cue:" + key) { [weak self] in self?.cueNotes[key] = nil }
-        model.changed([.dropNotes])
-    }
+    public func say(_ note: DropNote, onCue key: String) { say(note, at: .cue(key)) }
 
-    public func say(_ note: DropNote, onChannel channel: Int) {
-        stripNotes[channel] = note
-        expire("strip:\(channel)") { [weak self] in self?.stripNotes[channel] = nil }
-        model.changed([.dropNotes])
-    }
+    public func say(_ note: DropNote, onChannel channel: Int) { say(note, at: .channel(channel)) }
 
-    private func expire(_ name: String, _ clear: @escaping @MainActor () -> Void) {
-        noteTasks[name]?.cancel()
-        noteTasks[name] = model.later(Self.seconds) { [weak self] in
-            clear()
-            self?.noteTasks[name] = nil
-            self?.model.changed([.dropNotes])
+    /// For its few seconds; then the cell says again what stands there, a file on its way or one ready to go live.
+    private func say(_ note: DropNote, at place: Place) {
+        said[place] = note
+        noteTasks[place]?.cancel()
+        noteTasks[place] = model.later(Self.seconds) { [weak self] in
+            self?.said[place] = nil
+            self?.noteTasks[place] = nil
+            self?.show(place)
         }
+        show(place)
     }
 
-    private func clearNote(for pending: PendingImport?) {
+    private nonisolated static func place(of pending: PendingImport) -> Place? {
         switch pending {
-        case .cue(let list, let cue, _, _)?:
-            let key = Self.key(list: list, cue: cue)
-            cueNotes[key] = nil
-            noteTasks["cue:" + key]?.cancel()
-        case .live(let channel, _)?:
-            stripNotes[channel] = nil
-            noteTasks["strip:\(channel)"]?.cancel()
-        default:
-            break
+        case .cue(let list, let cue, _, _): return .cue(key(list: list, cue: cue))
+        case .live(let channel, _): return .channel(channel)
+        case .replace, .song: return nil
         }
+    }
+
+    /// Brings a cell's note up to date: what it was told a moment ago, or else what stands there.
+    private func show(_ place: Place) {
+        let note = said[place] ?? standing(at: place)
+        switch place {
+        case .cue(let key): cueNotes[key] = note
+        case .channel(let channel): stripNotes[channel] = note
+        }
+        model.changed([.dropNotes])
+    }
+
+    /// The last file on its way to the place, or on a channel the one ready to go live there.
+    private func standing(at place: Place) -> DropNote? {
+        if let row = rows.last(where: { !$0.isOver && $0.pending.flatMap(Self.place) == place }) {
+            switch row.state {
+            case .copying: return .copying(row: row.id)
+            case .importing(let progress): return .importing(row: row.id, progress: progress)
+            default: return .converting(row: row.id, name: row.name, state: row.state)
+            }
+        }
+        if case .channel(let channel) = place { return offers[channel].map { .ready(name: $0.name) } }
+        return nil
     }
 
     /// Brings the pool's header, and the cell the row's drop landed on, up to date with the row.
     private func tell(_ id: Int) {
         guard let index = index(id) else { return }
         let row = rows[index]
-        var note: DropNote?
-        var lasts = false
+        model.changed([.jobs])
+        guard let place = row.pending.flatMap(Self.place) else { return }
         switch row.state {
-        case .copying: note = .copying(row: id)
-        case .importing(let progress): note = .importing(row: id, progress: progress)
-        case .waiting, .converting: note = .converting(row: id, name: row.name, state: row.state)
-        case .done, .notConverted, .setMade: note = nil
-        case .refused(let reason):
-            note = .refused(reason)
-            lasts = true
-        case .copyFailed(let message):
-            note = .copyFailed(message)
-            lasts = true
-        case .engineAway:
-            note = .notSent(.engineEnded)
-            lasts = true
-        case .notSent(let why):
-            note = .notSent(why)
-            lasts = true
+        case .refused(let reason): say(.refused(reason), at: place)
+        case .copyFailed(let message): say(.copyFailed(message), at: place)
+        case .engineAway: say(.notSent(.engineEnded), at: place)
+        case .notSent(let why): say(.notSent(why), at: place)
+        default: show(place)
         }
-        switch row.pending {
-        case .cue(let list, let cue, _, _)?:
-            let key = Self.key(list: list, cue: cue)
-            cueNotes[key] = note
-            noteTasks["cue:" + key]?.cancel()
-            if lasts { expire("cue:" + key) { [weak self] in self?.cueNotes[key] = nil } }
-        case .live(let channel, _)?:
-            // What came in after a wait stays with the cell until it goes live or is dismissed (Spec 13 §8).
-            if note == nil, let offer = offers[channel] { note = .ready(name: offer.name) }
-            stripNotes[channel] = note
-            noteTasks["strip:\(channel)"]?.cancel()
-            if lasts { expire("strip:\(channel)") { [weak self] in self?.stripNotes[channel] = nil } }
-        default:
-            break
-        }
-        model.changed([.jobs, .dropNotes])
     }
 }

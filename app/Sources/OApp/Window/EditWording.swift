@@ -94,6 +94,7 @@ public enum EditWording {
         case .nothingToJoin: return Strings.text(.cannotNothingToJoin)
         case .replaced: return Strings.text(.cannotReplaced)
         case .onlyOnThisMac: return Strings.text(.cannotOnlyOnThisMac)
+        case .notSound: return Strings.text(.setOnlySound)
         }
     }
 
@@ -134,6 +135,8 @@ public enum EditWording {
         case .done(let undo, let kind, let object): return done(undo: undo, kind: kind, object: object)
         case .notSent(let reason): return Strings.text(.noticeNotSent, self.reason(reason))
         case .snapshotTaken: return Strings.text(.noticeSnapshotTaken)
+        case .setKept(let name?): return Strings.text(.setKept, name)
+        case .setKept(nil): return Strings.text(.setKeptNew)
         }
     }
 

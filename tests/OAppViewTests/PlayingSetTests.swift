@@ -136,6 +136,7 @@ final class PlayingSetTests: XCTestCase {
         let tab = try transport(rig)
         XCTAssertTrue(tab.song.stringValue.hasPrefix("Great Is"), tab.song.stringValue)
         XCTAssertTrue(tab.song.stringValue.hasSuffix("… · 3 of 12 · −1:52"), tab.song.stringValue)
+        XCTAssertEqual(tab.song.accessibilityLabel(), "Great Is Thy Faithfulness (Instrumental, Extended Piano Version) · 3 of 12 · −1:52", "whole to VoiceOver")
         XCTAssertFalse(Audit.isCutOff(tab.song))
         XCTAssertGreaterThan(tab.header.frame.width, 100)
         rig.store.apply(event: "channels", ["topic": .string("channels"), "channel": .number(3), "state": .string("playing"), "content": .object([
@@ -189,6 +190,27 @@ final class PlayingSetTests: XCTestCase {
         let again = try popover(held)
         XCTAssertEqual(Audit.all(PickerPopUp.self, in: again).first?.titleOfSelectedItem, "Clear")
         XCTAssertEqual(Audit.all(UnitFieldRow.self, in: again).first?.field.stringValue, "3")
+    }
+
+    /// Switched to Text and back, the popover has what was chosen in it, as any other item's has.
+    func test_theContentPopoverOfASetKeepsWhatWasChosen() throws {
+        let rig = try SetEditorTests.rig()
+        rig.view.enterEdit()
+        rig.model.editing.click(cue: 1, row: .channel(1))
+        let draft = ContentDraft(kind: .media, fields: [("body", "")], media: MediaContent(ref: SetEditorTests.walkIn, gain: -2))
+        var shown: [PromptView] = []
+        let panel = EditPopovers.content(model: rig.model, machineRoot: nil, draft: draft) { shown.append($0) }
+        try XCTUnwrap(Audit.all(PickerPopUp.self, in: panel).first).selectItem(at: 2)
+        let gain = try XCTUnwrap(Audit.all(UnitFieldRow.self, in: panel).first)
+        gain.field.stringValue = "-9"
+        try XCTUnwrap(Audit.all(SegmentedView.self, in: panel).first).onSelect?(0)
+        XCTAssertEqual(draft.kind, .text)
+        XCTAssertEqual(draft.media?.gain, -9)
+        XCTAssertEqual(draft.media?.end?.action, .hold)
+        try XCTUnwrap(Audit.all(SegmentedView.self, in: try XCTUnwrap(shown.last)).first).onSelect?(1)
+        let back = try XCTUnwrap(shown.last)
+        XCTAssertEqual(Audit.all(PickerPopUp.self, in: back).first?.titleOfSelectedItem, "Hold")
+        XCTAssertEqual(Audit.all(UnitFieldRow.self, in: back).first?.field.stringValue, "-9")
     }
 
     // MARK: - The folder's question (Spec 13 §9; OP-8)

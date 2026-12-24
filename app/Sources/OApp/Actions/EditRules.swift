@@ -44,6 +44,8 @@ public enum CannotEdit: Equatable, Sendable {
     case replaced
     /// Spec 13 §9 — "A library set never names such a song, since other campuses don't have it".
     case onlyOnThisMac
+    /// Spec 13 §9 — "`tracks` names audio items".
+    case notSound
 }
 
 /// Spec 10 §10, "Undo and redo" — "Their names come from the `history`
@@ -129,7 +131,7 @@ public enum EditedObject: Equatable, Sendable {
             case .folder(let path): return .folder(path)
             case .media(let id):
                 let named = media.first { $0.id == id }.map { MediaPool.name(of: $0.entry) }
-                return .media(named ?? id ?? edit.action.createdName ?? "")
+                return .media(named ?? edit.action.createdName ?? id ?? "")
             case .numbered(let type, let number?): return .numbered(type, number)
             case .slot(let stack, let channel): return .slot(stack: stack, channel: channel)
             case .machine: return .machine
@@ -450,17 +452,19 @@ public enum Menus {
 
     /// Spec 13 §9 — why a song can't go in a set: "adding one [that is only on this machine to a library set] is refused with
     /// `unknownReference`".
-    public static func cannotJoin(song: String, set: MediaItem, media: [MediaItem]) -> CannotEdit? {
-        guard let item = SongLookup(media).item(song), !item.isDeleted else { return .missing }
-        return set.index == "library" && item.index == "machine" ? .onlyOnThisMac : nil
+    public static func cannotJoin(song: String, set: MediaItem?, among songs: SongLookup) -> CannotEdit? {
+        guard let item = songs.item(song), !item.isDeleted else { return .missing }
+        guard item.entry.kind == .audio else { return .notSound }
+        return set?.index == "library" && item.index == "machine" ? .onlyOnThisMac : nil
     }
 
     /// "Add to Set ▸, with each set and New Set…" (Spec 13 §9), the sets in the Finder's order.
     private static func addToSet(_ song: MediaItem, gone: CannotEdit?, media: [MediaItem], cannotEditMasters: Unavailable?, cannotEditMachine: Unavailable?) -> MenuEntry {
         let sets = media.filter { $0.entry.kind == .audioSet && !$0.isDeleted }.sorted { finderOrder(MediaPool.name(of: $0.entry), MediaPool.name(of: $1.entry)) }
+        let songs = SongLookup(sets.isEmpty ? [] : media)
         let entries = sets.map { set in
             let cannot = reason(set.index == "library" ? cannotEditMasters : cannotEditMachine)
-            return MenuEntry(.addToSet(set.id), reason: gone ?? cannot ?? cannotJoin(song: song.id, set: set, media: media), name: MediaPool.name(of: set.entry))
+            return MenuEntry(.addToSet(set.id), reason: gone ?? cannot ?? cannotJoin(song: song.id, set: set, among: songs), name: MediaPool.name(of: set.entry))
         }
         let new = MenuEntry(.newSet, reason: gone ?? reason(cannotEditMachine))
         return MenuEntry(.addToSetMenu, reason: gone, children: entries + (entries.isEmpty ? [] : [.separator]) + [new])

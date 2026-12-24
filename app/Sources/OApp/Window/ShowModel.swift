@@ -134,6 +134,8 @@ public final class ShowModel {
     var noticeTasks: [NoticePlace: any ClockTask] = [:]
     /// Spec 10 §6, "Importing" — the files on their way in, and what waits on each.
     public private(set) lazy var imports = MediaImports(model: self)
+    /// Spec 13 §9 — the songs a set was last sent with by Add to Set ▸, until the pool has been read again.
+    var tracksSent: [String: [String]] = [:]
     /// Spec 10 §14 — what the app saw of the engine that ended: its last `live` event and its timers.
     public internal(set) var lastSeen: RestoreBanner.LastSeen?
     /// Spec 10 §14 — since when, on the app's clock, the engine has counted documents waiting to be written.
@@ -236,7 +238,10 @@ public final class ShowModel {
         let thumbnailOnly = changes.contains(.thumbnails) && changes.isDisjoint(with: Self.gridChanges) ? thumbnailPatch : nil
         thumbnailPatch = nil
         if changes.contains(.thumbnails), thumbnailOnly != false { out.insert(.grid) }
-        if changes.contains(.media) { out.formUnion([.grid, .pool, .strip]) }
+        if changes.contains(.media) {
+            tracksSent = [:]
+            out.formUnion([.grid, .pool, .strip])
+        }
         if !changes.isDisjoint(with: [.channels, .stacks]) { out.formUnion([.strip, .right, .top]) }
         // "an output that stops presenting" is announced (Spec 10 §15).
         if !changes.isDisjoint(with: [.outputs, .stacks, .catalog]), store.hasState, store.catalog != nil {
@@ -367,11 +372,18 @@ public final class ShowModel {
             needed.formUnion(GridModel.listsNeeded(shown: editing.source, live: store.live, catalog: store.catalog))
             if let list = editing.listUuid { needed.insert(list) }
         }
+        // Spec 10 §6 — a file dropped on a cue is written there when it has come in, wherever the grid has gone meanwhile.
+        needed.formUnion(imports.awaitedLists)
         hold?(needed)
     }
 
     /// Edit mode chose another list: the app holds it.
     func holdEditLists() {
+        holdLists()
+    }
+
+    /// No cue of a list waits for a file any more: the list is held only for what shows it.
+    func holdListsAgain() {
         holdLists()
     }
 

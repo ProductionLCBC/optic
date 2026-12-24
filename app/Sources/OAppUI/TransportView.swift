@@ -345,6 +345,8 @@ final class TransportView: Surface {
             set(song, ShowWording.song(playing, label: String(name).trimmingCharacters(in: .whitespaces) + "…", leftMs: left))
         }
         song.toolTip = playing.label
+        // Whole to VoiceOver, wherever the name is cut short.
+        song.setAccessibilityLabel(songWords)
         let songWidth = min(room, Kit.width(of: song))
         song.frame = NSRect(x: width - songWidth, y: Self.titleY + 2, width: songWidth, height: 16)
         header.frame = NSRect(x: 0, y: Self.titleY, width: max(0, width - songWidth - Kit.rowGap), height: 20)

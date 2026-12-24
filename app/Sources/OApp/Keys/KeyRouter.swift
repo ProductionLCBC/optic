@@ -95,6 +95,9 @@ public struct KeyContext: Equatable, Sendable {
     public var inspector = false
     /// 7. A sheet or popover is open.
     public var sheet = false
+    /// Spec 13 §9 — Edit Set… stands open beside the main window, which has the keys: they do what they always do there, but
+    /// for plain Escape, which closes it (G-282).
+    public var panel = false
     /// The keys overlay is up.
     public var overlay = false
     /// Digits are waiting in the go-to field.
@@ -104,8 +107,9 @@ public struct KeyContext: Equatable, Sendable {
 
     public init(recorder: Bool = false, menu: Bool = false, dialog: Bool = false, field: FieldKind? = nil, editFocus: Bool = false,
                 sheet: Bool = false, inspector: Bool = false, overlay: Bool = false, digitsWaiting: Bool = false, goToEnabled: Bool = true,
-                editMode: Bool = false) {
+                editMode: Bool = false, panel: Bool = false) {
         self.editMode = editMode
+        self.panel = panel
         self.inspector = inspector
         self.recorder = recorder
         self.menu = menu
@@ -141,6 +145,8 @@ public enum KeyRoute: Equatable, Sendable {
         case digits
         /// It closes the keys overlay.
         case overlay
+        /// It closes the panel that stands open beside the window.
+        case panel
         /// Spec 11 §2 — with nothing else to close, it leaves edit mode.
         case editMode
     }
@@ -211,6 +217,7 @@ public enum KeyRouter {
         if isEscape(name) {
             if context.digitsWaiting { return .escape(.digits) }
             if context.overlay { return .escape(.overlay) }
+            if context.panel { return .escape(.panel) }
             // Spec 11 §2 — "Escape leaves a field first, then closes a popover, a sheet or the keys overlay, then
             // clears waiting digits, then leaves edit mode."
             if context.editMode { return .escape(.editMode) }

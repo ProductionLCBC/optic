@@ -671,6 +671,9 @@ public struct MediaEvent: Equatable, Sendable {
     public var note: String?
     /// The format the engine can't play, as it names it ("av01 video"): of a file that waits or converts (G-279), and of a refusal.
     public var format: String?
+    /// Spec 13 §8 — on the walk's `done`, how many videos' facts it read: the pool's tags may have changed with no edit of
+    /// the library (G-287).
+    public var read: Int
 
     public init?(event: [String: JSONValue]) {
         guard event.text("topic") == "media", let op = event.text("op") else { return nil }
@@ -679,6 +682,7 @@ public struct MediaEvent: Equatable, Sendable {
         paused = event.flag("paused") ?? false
         note = event.text("note")
         format = event.text("format")
+        read = event.integer("read") ?? 0
         self.op = op
         job = event.text("job")
         file = event.text("file")
