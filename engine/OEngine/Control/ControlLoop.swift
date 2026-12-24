@@ -1864,8 +1864,8 @@ public final class ControlLoop: @unchecked Sendable {
         guard rings > 0 else { return nil }
         let decoder = makeDecoder(for: runtime, url: url, rings: rings, channel: channel, startMs: position)
         decoder.start()
-        let gain = (channelGainDb ?? model.channels[channel]?.gainDb ?? model.state.channels[channel]?.attributes.gain.value ?? 0)
-            + (runtime.gainOverride ?? 0)
+        let channelGain: Double = channelGainDb ?? model.channels[channel]?.gainDb ?? model.state.channels[channel]?.attributes.gain.value ?? 0
+        let gain = channelGain + (runtime.gainOverride ?? 0)
         guard let attachment = audio.attach(handle: handle, rings: decoder.rings, outputs: outputs, inMs: runtime.set != nil ? 0 : position,
                                             syncOffsetMs: runtime.syncOffsetMs, gainDb: gain, playing: playing, channel: channel) else {
             decoder.stop()

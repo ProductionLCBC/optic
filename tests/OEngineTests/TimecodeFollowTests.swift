@@ -207,7 +207,8 @@ final class TimecodeFollowTests: XCTestCase {
         XCTAssertEqual(rig.state(), "following")
         rig.seconds(10)
         rig.assertOnSpot()
-        XCTAssertEqual(rig.opened.map { ($0.request.startMs ?? 0) - 21_000 }.first ?? 0, 500 + 1000.0 * 21 / 60, accuracy: 20)
+        let opened: Double = rig.opened.first?.request.startMs ?? 0
+        XCTAssertEqual(opened, 21_850, accuracy: 20)
         XCTAssertEqual(rig.opened.count, 1)
         XCTAssertEqual(rig.posters, 0)
     }
