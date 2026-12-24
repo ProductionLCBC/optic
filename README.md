@@ -1,8 +1,8 @@
-# Project O
+# Optic
 
-Project O is a presentation app for live church services, built for macOS. It handles lyrics, video and graphics and sends them to displays and DeckLink SDI outputs. A service runs from a playlist of cues.
+Optic is a presentation app for live church services, built for macOS. It handles lyrics, video and graphics and sends them to displays and DeckLink SDI outputs. A service runs from a playlist of cues.
 
-We're building it at LCBC Church to run services at our campuses. Project O is a working name for now.
+We're building it at LCBC Church to run services at our campuses.
 
 It's still in development. It hasn't been used in a service yet and there's no download. The first real test will be a Sunday at one of our campuses.
 
@@ -64,7 +64,7 @@ swift test
 To build the app with the engine bundled inside it:
 
 ```sh
-xcodebuild -project app/ProjectO.xcodeproj -scheme "Project O" -configuration Release -derivedDataPath .build/xcode build
+xcodebuild -project app/Optic.xcodeproj -scheme "Optic" -configuration Release -derivedDataPath .build/xcode build
 ```
 
 Builds are signed ad hoc for now. SDI output needs Blackmagic's DeckLink SDK, which isn't included in the repo (see `vendor/README.md` for how to get it). Everything else builds and runs without it.
