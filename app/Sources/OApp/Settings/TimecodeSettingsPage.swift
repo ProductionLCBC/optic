@@ -8,6 +8,10 @@ import OCore
 /// the first song's hour; and macOS's permission ... The rows keep their places: with MTC there is no level, and Microphone
 /// says "Not needed for MTC"; with None all but the first song's hour are disabled."
 public struct TimecodeSettingsPage: Equatable, Sendable {
+    /// Spec 12 §7 as corrected 2026-12-24 — "Until Area 34 is built, LTC is disabled ..., None shows the MIDI source's row, and
+    /// the row for macOS's permission isn't there".
+    public static let readsLTC = false
+
     public enum Kind: Equatable, Sendable, CaseIterable {
         case none, ltc, mtc
     }
@@ -25,6 +29,8 @@ public struct TimecodeSettingsPage: Equatable, Sendable {
     }
 
     public var kind: Kind
+    /// Whether this version reads LTC.
+    public var readsLTC: Bool
     /// The devices for the kind that is set; one the document names that isn't here now is among them, as written.
     public var devices: [Device]
     public var device: String?
@@ -38,7 +44,7 @@ public struct TimecodeSettingsPage: Equatable, Sendable {
     public var level: Double?
     public var levelDb: Double?
 
-    public static func make(clocks: Clocks, status: TimecodeStatus, devices: DetectedDevices?) -> TimecodeSettingsPage {
+    public static func make(clocks: Clocks, status: TimecodeStatus, devices: DetectedDevices?, readsLTC: Bool = readsLTC) -> TimecodeSettingsPage {
         let input = clocks.timecode.input
         let number: Int? = { if case .ltc(let channel)? = input?.kind { return channel }; return nil }()
         let kind: Kind = { switch input?.kind { case .ltc?: return .ltc; case .mtc?: return .mtc; default: return .none } }()
@@ -55,10 +61,13 @@ public struct TimecodeSettingsPage: Equatable, Sendable {
         case (.ltc, _): microphone = .notKnown
         }
         let db = kind == .ltc && status.on ? status.levelDb : nil
-        return TimecodeSettingsPage(kind: kind, devices: choices, device: input?.device, channel: number,
+        return TimecodeSettingsPage(kind: kind, readsLTC: readsLTC, devices: choices, device: input?.device, channel: number,
                                     channelChoices: kind == .ltc && channels > 0 ? Array(1...channels) : [], offsetMs: clocks.timecode.offsetMs,
                                     firstHour: clocks.timecode.firstHour, microphone: microphone, level: db.map { min(1, max(0, 1 + $0 / 60)) }, levelDb: db)
     }
+
+    /// The device row is the MIDI source's: with MTC, and with None where MTC is all there is to choose.
+    public var asksMIDI: Bool { kind == .mtc || (kind == .none && !readsLTC) }
 
     private static func choices(_ kind: Kind, _ devices: DetectedDevices?) -> [Device] {
         switch kind {

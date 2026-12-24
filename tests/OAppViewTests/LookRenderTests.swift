@@ -611,10 +611,14 @@ final class LookRenderTests: XCTestCase {
         let observer = SettingsObserver(model: rig.model, clock: SystemAppClock())
         observer.page = .timecode
         let size = NSSize(width: 920, height: 640)
+        // LTC as Area 34 will switch it on, then as it is until then: one a command has set.
+        let ltc = VStack(alignment: .leading, spacing: 0) { TimecodePage(observer: observer, readsLTC: true) }.padding(16).background(Palette.ui(Palette.panel))
         rig.timecode("running", "01:02:11:08", rate: .fps2997Drop, levelDb: -12.4)
-        try swiftUI(SettingsView(observer: observer), size: size, "timecode-settings-ltc")
+        try swiftUI(ltc, size: NSSize(width: 712, height: 300), "timecode-settings-ltc")
         rig.timecode("notAllowed")
-        try swiftUI(SettingsView(observer: observer), size: size, "timecode-settings-not-allowed")
+        try swiftUI(ltc, size: NSSize(width: 712, height: 300), "timecode-settings-not-allowed")
+        rig.timecode("absent")
+        try swiftUI(SettingsView(observer: observer), size: size, "timecode-settings-ltc-later")
         let mtc: JSONValue = .object(["kind": .string("mtc"), "device": .string("midi:1234")])
         try rig.input(mtc)
         rig.timecode("stopped", "00:59:58:00", rate: .fps25, input: mtc)

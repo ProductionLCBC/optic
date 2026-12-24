@@ -53,21 +53,24 @@ private struct KitButtonBody<Label: View>: View {
 struct KitSegments<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(value: Value, title: String)]
+    /// The segments that can't be chosen, each with the reason (Spec 10 §4: disabled, not hidden).
+    let reasons: [Value: String]
 
-    init(selection: Binding<Value>, options: [(value: Value, title: String)]) {
+    init(selection: Binding<Value>, options: [(value: Value, title: String)], reasons: [Value: String] = [:]) {
         _selection = selection
         self.options = options
+        self.reasons = reasons
     }
 
     /// A segment's look, chosen or not: the AppKit control's.
     @MainActor
-    static func look(chosen: Bool) -> FlatButton.Drawn { FlatButton.drawn(.segment, .rest, isOn: chosen) }
+    static func look(chosen: Bool, disabled: Bool = false) -> FlatButton.Drawn { FlatButton.drawn(.segment, disabled ? .disabled : .rest, isOn: chosen) }
 
     var body: some View {
         HStack(spacing: Kit.Space.well) {
             ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                let chosen = option.value == selection
-                let look = Self.look(chosen: chosen)
+                let chosen = option.value == selection, reason = reasons[option.value]
+                let look = Self.look(chosen: chosen, disabled: reason != nil)
                 Button { selection = option.value } label: {
                     Text(option.title)
                         .font(AppFonts.ui(.body, look.weight))
@@ -78,7 +81,10 @@ struct KitSegments<Value: Hashable>: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .disabled(reason != nil)
+                .help(reason ?? "")
                 .accessibilityLabel(option.title)
+                .accessibilityHint(reason ?? "")
                 .accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }

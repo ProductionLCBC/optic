@@ -2155,6 +2155,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case settingsTimecodeInput = "settings.timecode.input"
     case settingsTimecodeNone = "settings.timecode.none"
     case settingsTimecodeLtc = "settings.timecode.ltc"
+    case settingsTimecodeLtcLater = "settings.timecode.ltc.later"
     case settingsTimecodeMtc = "settings.timecode.mtc"
     case settingsTimecodeAudioDevice = "settings.timecode.audioDevice"
     case settingsTimecodeMidiSource = "settings.timecode.midiSource"

@@ -18,10 +18,23 @@ final class TimecodeSettingsPageTests: XCTestCase {
         """.utf8)))
     }
 
-    private func page(_ input: TimecodeInput?, _ state: TimecodeStatus.State = .running, on: Bool = true, db: Double? = nil, devices: DetectedDevices? = nil) -> TimecodeSettingsPage {
+    private func page(_ input: TimecodeInput?, _ state: TimecodeStatus.State = .running, on: Bool = true, db: Double? = nil, devices: DetectedDevices? = nil,
+                      readsLTC: Bool = true) -> TimecodeSettingsPage {
         var clocks = Clocks()
         clocks.timecode.input = input
-        return TimecodeSettingsPage.make(clocks: clocks, status: TimecodeStatus(on: on, state: state, input: input, levelDb: db), devices: devices)
+        return TimecodeSettingsPage.make(clocks: clocks, status: TimecodeStatus(on: on, state: state, input: input, levelDb: db), devices: devices, readsLTC: readsLTC)
+    }
+
+    /// "Until Area 34 is built ... None shows the MIDI source's row", and an input of LTC a command has set stays as it is.
+    func test_beforeLTCIsBuilt() throws {
+        XCTAssertFalse(TimecodeSettingsPage.readsLTC)
+        XCTAssertTrue(page(nil, .noInput, readsLTC: false).asksMIDI)
+        XCTAssertFalse(page(nil, .noInput).asksMIDI, "with LTC, the audio device's comes first")
+        XCTAssertTrue(page(.mtc(device: "1"), readsLTC: false).asksMIDI)
+        let set = page(.ltc(device: "2i2", channel: 2), .absent, devices: try devices(), readsLTC: false)
+        XCTAssertEqual(set.kind, .ltc)
+        XCTAssertFalse(set.asksMIDI)
+        XCTAssertEqual(Strings.text(.settingsTimecodeLtcLater), "LTC comes in a later version")
     }
 
     func test_eachInputsDevicesAndChannels() throws {

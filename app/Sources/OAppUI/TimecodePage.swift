@@ -13,25 +13,29 @@ struct TimecodePage: View {
 
     static let microphoneSettings = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
 
+    var readsLTC = TimecodeSettingsPage.readsLTC
+
     private var page: TimecodeSettingsPage {
-        TimecodeSettingsPage.make(clocks: observer.catalog?.clocks ?? Clocks(), status: observer.model.store.timecode, devices: observer.model.store.devices)
+        TimecodeSettingsPage.make(clocks: observer.catalog?.clocks ?? Clocks(), status: observer.model.store.timecode, devices: observer.model.store.devices,
+                                  readsLTC: readsLTC)
     }
 
     var body: some View {
         let page = self.page, locked = observer.editsDisabled, has = page.kind != .none
-        SettingsRow(Strings.text(.settingsTimecodeInput), refusal: observer.refusals["timecode.input"]) {
+        let later = page.readsLTC ? nil : Strings.text(.settingsTimecodeLtcLater)
+        SettingsRow(Strings.text(.settingsTimecodeInput), refusal: observer.refusals["timecode.input"] ?? (page.kind == .ltc ? later : nil)) {
             KitSegments(selection: Binding(get: { page.kind }, set: { choose($0) }), options: [
                 (.none, Strings.text(.settingsTimecodeNone)), (.ltc, Strings.text(.settingsTimecodeLtc)), (.mtc, Strings.text(.settingsTimecodeMtc)),
-            ]).frame(width: 210)
+            ], reasons: later.map { [.ltc: $0] } ?? [:]).frame(width: 210)
         }
         .disabled(locked)
-        SettingsRow(Strings.text(page.kind == .mtc ? .settingsTimecodeMidiSource : .settingsTimecodeAudioDevice)) {
+        SettingsRow(Strings.text(page.asksMIDI ? .settingsTimecodeMidiSource : .settingsTimecodeAudioDevice)) {
             HStack(spacing: Kit.controlGap) {
                 Picker("", selection: Binding(get: { page.device ?? "" }, set: { set(device: $0) })) {
                     if !has { Text(Strings.text(.settingsNone)).tag("") }
                     ForEach(page.devices, id: \.id) { Text($0.name).tag($0.id) }
                 }.labelsHidden().frame(width: 260)
-                if page.kind != .mtc {
+                if !page.asksMIDI {
                     dim(Strings.text(.settingsTimecodeChannel))
                     Picker("", selection: Binding(get: { page.channel ?? 0 }, set: { set(channel: $0) })) {
                         if page.channel == nil { Text("–").tag(0) }
@@ -56,7 +60,7 @@ struct TimecodePage: View {
             }
         }
         .disabled(locked)
-        SettingsRow(Strings.text(.settingsTimecodeMicrophone)) { microphone(page) }
+        if page.readsLTC { SettingsRow(Strings.text(.settingsTimecodeMicrophone)) { microphone(page) } }
     }
 
     // MARK: - The rows

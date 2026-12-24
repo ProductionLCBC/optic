@@ -23041,6 +23041,18 @@
         }
       }
     },
+    "settings.timecode.ltc.later" : {
+      "comment" : "Settings ▸ Timecode: the tooltip of the disabled LTC, and under the row when a command has set it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LTC comes in a later version"
+          }
+        }
+      }
+    },
     "settings.timecode.microphone" : {
       "comment" : "Settings ▸ Timecode: whether macOS lets the timecode reader hear its audio device.",
       "extractionState" : "manual",

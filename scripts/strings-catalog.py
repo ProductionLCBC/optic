@@ -2258,6 +2258,7 @@ ENTRIES = [
     ("settings.timecode.input", "Input", "Settings ▸ Timecode: where timecode comes in."),
     ("settings.timecode.none", "None", "A choice of timecode input: this Mac has none."),
     ("settings.timecode.ltc", "LTC", "A choice of timecode input: linear timecode, on an audio input."),
+    ("settings.timecode.ltc.later", "LTC comes in a later version", "Settings ▸ Timecode: the tooltip of the disabled LTC, and under the row when a command has set it."),
     ("settings.timecode.mtc", "MTC", "A choice of timecode input: MIDI timecode."),
     ("settings.timecode.audioDevice", "Audio device", "Settings ▸ Timecode: the audio device LTC comes in on."),
     ("settings.timecode.midiSource", "MIDI source", "Settings ▸ Timecode: the MIDI source MTC comes from."),
