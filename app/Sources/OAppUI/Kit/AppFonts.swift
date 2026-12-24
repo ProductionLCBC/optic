@@ -76,7 +76,7 @@ enum AppFonts {
     }
     /// Where the engine's resource bundle keeps its fonts inside the app: in Resources, and beside the engine in Helpers.
     static func folders(in app: URL) -> [URL] {
-        ["Contents/Resources/ProjectO_OEngine.bundle/Fonts", "Contents/Helpers/ProjectO_OEngine.bundle/Fonts"].map {
+        ["Contents/Resources/Optic_OEngine.bundle/Fonts", "Contents/Helpers/Optic_OEngine.bundle/Fonts"].map {
             app.appendingPathComponent($0, isDirectory: true)
         }
     }

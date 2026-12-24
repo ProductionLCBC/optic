@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Project O — the hosted macOS CI, run on this Mac against a commit.
+# Optic — the hosted macOS CI, run on this Mac against a commit.
 #
 # Usage: scripts/ci-local.sh [--hosted] [--no-app] [<commit>]
 #
@@ -27,7 +27,7 @@
 #
 # The whole log goes to <dir>/logs/<commit>-<time>.log, and the exit status is
 # the failing step's. O_CI_LOCAL_DIR names the folder
-# (~/Library/Caches/ProjectO/ci-local by default).
+# (~/Library/Caches/Optic/ci-local by default).
 set -euo pipefail
 
 hosted=0
@@ -47,7 +47,7 @@ done
 repo="$(git rev-parse --show-toplevel)"
 sha="$(git rev-parse --verify --quiet "$rev^{commit}")" || { echo "ci-local.sh: no commit $rev" >&2; exit 2; }
 short="${sha:0:7}"
-dir="${O_CI_LOCAL_DIR:-$HOME/Library/Caches/ProjectO/ci-local}"
+dir="${O_CI_LOCAL_DIR:-$HOME/Library/Caches/Optic/ci-local}"
 if [[ $hosted -eq 1 ]]; then checkout="$dir/checkout-hosted"; else checkout="$dir/checkout-full"; fi
 main_checkout="$(dirname "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)")"
 sdk="$main_checkout/vendor/DeckLinkSDK"
@@ -111,12 +111,12 @@ step() {
 # Called from step's `||`, where bash ignores set -e, so each command is
 # chained: the first failure is the step's.
 app_build() {
-  local bundle=".build/xcode/Build/Products/Debug/Project O.app"
-  plutil -lint app/ProjectO.xcodeproj/project.pbxproj &&
-    xcodebuild -project app/ProjectO.xcodeproj -scheme "Project O" -configuration Debug \
+  local bundle=".build/xcode/Build/Products/Debug/Optic.app"
+  plutil -lint app/Optic.xcodeproj/project.pbxproj &&
+    xcodebuild -project app/Optic.xcodeproj -scheme "Optic" -configuration Debug \
       -derivedDataPath .build/xcode OENGINE_CONFIGURATION=debug build &&
     test -x "$bundle/Contents/Helpers/oengine" &&
-    test -d "$bundle/Contents/Resources/ProjectO_OEngine.bundle" &&
+    test -d "$bundle/Contents/Resources/Optic_OEngine.bundle" &&
     codesign --verify --deep --strict --verbose=2 "$bundle"
 }
 
@@ -130,7 +130,7 @@ else
 fi
 tests="$(grep -E "Executed [0-9]+ tests?, with" "$log" | tail -n 1 | sed -E 's/^[[:space:]]+//' || true)"
 if [[ $app -eq 1 ]]; then
-  step "Build Project O.app" app_build
+  step "Build Optic.app" app_build
 fi
 
 printf 'ci-local: %s green — %s\n' "$short" "$(IFS=';'; echo "${summary[*]}" | sed 's/;/, /g')"

@@ -19,7 +19,7 @@ final class FirstRunCheckTests: XCTestCase {
         FirstRunCheck.problems(with: choice, places: places) { holding[$0.path] }
     }
 
-    func test_theDefaultPutsBothRootsInProjectOInTheHomeFolder() {
+    func test_theDefaultPutsBothRootsInOpticInTheHomeFolder() {
         let choice = FirstRunChoice(campus: "Manheim", place: .new(folder: FirstRunChoice.defaultFolder(home: home)))
         XCTAssertEqual(choice.roots.library.path, "/Users/operator/Project O/library")
         XCTAssertEqual(choice.roots.machine.path, "/Users/operator/Project O/machine")

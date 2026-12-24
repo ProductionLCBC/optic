@@ -13,14 +13,14 @@ The app's code is targets of the package at the repository root, so `swift build
 | `OApp` | `Sources/OApp/` | What the app does, with no AppKit and no SwiftUI: the connection to the engine's local socket, the supervisor that finds, starts and restarts the engine, the store that keeps what the engine reported, the models each topic and query feeds, first run's checks, the strings. Every wait goes through a clock a test can move. |
 | `OAppUI` | `Sources/OAppUI/` | The views: AppKit for the window, the grid, the strip and the trees, SwiftUI for simple panels (Spec 10 §1). Thin adapters over `OApp`. |
 | `OAppScripted` | `Sources/OAppScripted/` | The scripted engine on a local socket that the tests drive (Spec 10 §16). It shares no code with `OApp`, and plays back the engine's own answers as `tests/fixtures/api-v1/` records them. |
-| `Project O.app` | `ProjectO.xcodeproj`, `Shell/`, `Info.plist`, `Config/` | `main.swift` (one call), the string catalog, the settings, and the build phase that embeds the engine. |
+| `Optic.app` | `Optic.xcodeproj`, `Shell/`, `Info.plist`, `Config/` | `main.swift` (one call), the string catalog, the settings, and the build phase that embeds the engine. |
 
 Tests are in `tests/OAppTests` (behavior, and the contract suite that holds the app's client to the real API hub) and `tests/OAppViewTests` (the views, laid out offscreen).
 
 ## Building the app
 
 ```
-xcodebuild -project app/ProjectO.xcodeproj -scheme "Project O" -configuration Debug -derivedDataPath .build/xcode build
+xcodebuild -project app/Optic.xcodeproj -scheme "Optic" -configuration Debug -derivedDataPath .build/xcode build
 ```
 
 The "Embed the engine" phase runs `scripts/embed-engine.sh`, which builds `oengine` with the package's own build (never through Xcode) and puts it at `Contents/Helpers/oengine`, signed ad hoc (ADR 0007), with its shaders and fonts in `Contents/Resources` and a link to them beside the engine. `OENGINE_CONFIGURATION=debug` on the `xcodebuild` line embeds the debug engine already in `.build`.

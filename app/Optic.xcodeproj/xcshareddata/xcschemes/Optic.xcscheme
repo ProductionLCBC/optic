@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "0A0000000000000000000701"
-               BuildableName = "Project O.app"
-               BlueprintName = "ProjectO"
-               ReferencedContainer = "container:ProjectO.xcodeproj">
+               BuildableName = "Optic.app"
+               BlueprintName = "Optic"
+               ReferencedContainer = "container:Optic.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -43,9 +43,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "0A0000000000000000000701"
-            BuildableName = "Project O.app"
-            BlueprintName = "ProjectO"
-            ReferencedContainer = "container:ProjectO.xcodeproj">
+            BuildableName = "Optic.app"
+            BlueprintName = "Optic"
+            ReferencedContainer = "container:Optic.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -60,9 +60,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "0A0000000000000000000701"
-            BuildableName = "Project O.app"
-            BlueprintName = "ProjectO"
-            ReferencedContainer = "container:ProjectO.xcodeproj">
+            BuildableName = "Optic.app"
+            BlueprintName = "Optic"
+            ReferencedContainer = "container:Optic.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

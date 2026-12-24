@@ -15,7 +15,7 @@ final class AppFontsTests: XCTestCase {
         let app = FileManager.default.temporaryDirectory.appendingPathComponent("app-fonts-\(UUID().uuidString).app")
         defer { try? FileManager.default.removeItem(at: app) }
         XCTAssertEqual(AppFonts.files(in: app), [], "no engine bundle, nothing to register")
-        let folder = app.appendingPathComponent("Contents/Resources/ProjectO_OEngine.bundle/Fonts")
+        let folder = app.appendingPathComponent("Contents/Resources/Optic_OEngine.bundle/Fonts")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for name in names { try FileManager.default.copyItem(at: fonts.appendingPathComponent(name), to: folder.appendingPathComponent(name)) }
         try Data("not a font".utf8).write(to: folder.appendingPathComponent("README.txt"))

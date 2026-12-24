@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Project O — source timestamps carried across a cached .build, for CI.
+"""Optic — source timestamps carried across a cached .build, for CI.
 
 A fresh checkout stamps every file with the moment of the checkout, so
 Swift's incremental build sees every source as changed and compiles the
