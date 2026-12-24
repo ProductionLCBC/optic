@@ -42,11 +42,16 @@ final class SongFileReader: SongReading, @unchecked Sendable {
     private let lock = NSLock()
     private var stands = SongStanding.opening
     private var closed = false
+    /// When one that hasn't opened by itself is given up: a volume that answers nothing holds an open for as long as it likes.
+    private let givenUp: TimeInterval
 
     // The opening queue's until it is ready, then the mixing thread's.
     private var reader: AVAssetReader?
     private var output: AVAssetReaderTrackOutput?
     private var held: [Float] = []
+    /// A gap in the file still to be given as silence, and what stands after it.
+    private var gap = 0
+    private var after: [Float] = []
     /// Frames given so far, and frames read of the file so far, both from `offset`.
     private var given = 0
     private var read = 0
@@ -54,19 +59,26 @@ final class SongFileReader: SongReading, @unchecked Sendable {
     /// `find` gives where the song's file may be, best first, each time it is
     /// asked: "Each file is found by its id when its turn comes, so a song moved
     /// in the Finder meanwhile still plays". It is tried again for `patience`
-    /// seconds before it counts as one that can't be read.
-    init(song: AudioSet.Song, from offset: Int, length: Int, channels: Int, patience: TimeInterval, find: @escaping @Sendable (String) -> [URL]) {
+    /// seconds before it counts as one that can't be read, and an open that
+    /// doesn't come back in `limit`, or a second past that, does too.
+    init(song: AudioSet.Song, from offset: Int, length: Int, channels: Int, patience: TimeInterval, limit: TimeInterval = 4, find: @escaping @Sendable (String) -> [URL]) {
         self.song = song
         self.offset = max(0, offset)
         self.length = length
         self.channels = channels
         self.find = find
-        Self.queue.async { [weak self] in self?.open(until: ProcessInfo.processInfo.systemUptime + patience) }
+        let now = ProcessInfo.processInfo.systemUptime
+        givenUp = now + max(patience + 1, limit)
+        Self.queue.async { [weak self] in self?.open(until: now + patience) }
     }
 
     var standing: SongStanding {
         lock.lock()
         defer { lock.unlock() }
+        if stands == .opening, ProcessInfo.processInfo.systemUptime > givenUp {
+            stands = .failed
+            closed = true
+        }
         return stands
     }
 
@@ -101,7 +113,7 @@ final class SongFileReader: SongReading, @unchecked Sendable {
 
     private func settle(_ standing: SongStanding) {
         lock.lock()
-        stands = standing
+        if stands == .opening { stands = standing }
         lock.unlock()
     }
 
@@ -124,10 +136,13 @@ final class SongFileReader: SongReading, @unchecked Sendable {
         self.output = output
         held = []
         read = 0
+        gap = 0
+        after = []
     }
 
-    /// The frame of the file its first frame is.
-    private var first: Int { song.inMs * AudioSetTimeline.samplesPerMs + offset }
+    /// The frame of the file its first frame is. An in-point is held to eleven days, past any sound there is, whatever a
+    /// damaged entry says.
+    private var first: Int { min(max(0, song.inMs), 1_000_000_000) * AudioSetTimeline.samplesPerMs + offset }
 
     private func prime() -> Bool {
         while held.count < min(Self.primed, length - offset) * channels { if !more() { return false } }
@@ -146,6 +161,17 @@ final class SongFileReader: SongReading, @unchecked Sendable {
             held.append(contentsOf: frames[..<count])
             read += count / channels
         }
+        // However long a gap is, it is given a piece at a time.
+        if gap > 0 {
+            let piece = min(gap, Self.primed)
+            gap -= piece
+            add([Float](repeating: 0, count: piece * channels))
+            if gap == 0 {
+                add(after)
+                after = []
+            }
+            return true
+        }
         guard let sample = autoreleasepool(invoking: { output?.copyNextSampleBuffer() }) else {
             guard reader?.status == .completed else { return false }
             add([Float](repeating: 0, count: min(left, Self.primed) * channels))
@@ -154,10 +180,15 @@ final class SongFileReader: SongReading, @unchecked Sendable {
         let samples = autoreleasepool { AudioFileDecoder.samples(of: sample) }
         guard !samples.isEmpty else { return true }
         // A buffer's own time says where it belongs; a file whose rate isn't 48 kHz says so only this closely.
-        let at = Int((CMSampleBufferGetPresentationTimeStamp(sample).seconds * 48_000).rounded()) - first
-        if at > read + 48 {
-            add([Float](repeating: 0, count: min(left, at - read) * channels))
+        let time = CMSampleBufferGetPresentationTimeStamp(sample)
+        guard time.isNumeric, abs(time.seconds) < 1e9 else {
             add(samples)
+            return true
+        }
+        let at = Int((time.seconds * 48_000).rounded()) - first
+        if at > read + 48 {
+            gap = min(left, at - read)
+            after = samples
         } else if at < read - 48 {
             add(Array(samples.dropFirst((read - at) * channels)))
         } else {

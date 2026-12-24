@@ -513,7 +513,7 @@ final class ProjectionTableTests: XCTestCase {
         before.channels[3]?.content = media(AudioSetSample.walkIn, startedAt: 100, transport: .stopped)
         let (state, effects) = run(before, [.channelTrack(channel: .number(3), direction: .skip)], frame: 300, library: libraryWithASet())
         XCTAssertEqual(channel(3, in: state).content, media(AudioSetSample.walkIn, startedAt: 100, transport: .paused))
-        XCTAssertEqual(effects, [.track(channel: 3, direction: .skip)])
+        XCTAssertEqual(effects, [.track(channel: 3, direction: .skip, fromStart: true)], "from its beginning, wherever it had played to")
     }
 
     /// Row 54 — Channel 1 playing video A, channel 2 text, channel 4 empty: `channel all skip`. `noop` on each. And with a

@@ -220,7 +220,8 @@ final class AudioSetEngineTests: XCTestCase {
         XCTAssertEqual(position(engine), 4.5, accuracy: 0.01)
         var heard = play(engine, 1.5)
         XCTAssertEqual(heard.last ?? 0, 0.2, accuracy: 0.001)
-        XCTAssertEqual(position(engine), 6, accuracy: 0.12)
+        // The file opens in real time while the test's device takes sound as fast as it comes.
+        XCTAssertEqual(position(engine), 6, accuracy: 0.25)
         XCTAssertGreaterThan(heard.map { abs($0) }.min() ?? 0, 0.09, "never silent between them")
         // Not three seconds in: the one before. More than three: its own beginning.
         run(engine, "channel 1 back")
@@ -278,6 +279,29 @@ final class AudioSetEngineTests: XCTestCase {
         XCTAssertEqual(position(engine), 0, accuracy: 0.001)
         run(engine, "channel 1 play")
         XCTAssertEqual(play(engine, 0.5).last ?? 0, 0.1, accuracy: 0.001)
+    }
+
+    /// `stop` then `skip` goes on from the first song, in one group too; and `play` after a `skip` that had nowhere to go still
+    /// sounds.
+    func test_stopThenSkip() throws {
+        let engine = try engine(songs: [5, 5, 5])
+        run(engine, "channel 1 write media \(Self.set)")
+        play(engine, 5.5)
+        XCTAssertEqual(song(engine), "Tide")
+        XCTAssertNil(engine.send(group: ["channel 1 stop", "channel 1 skip"], source: .ui))
+        engine.tick()
+        XCTAssertEqual(song(engine), "Tide", "the second, not the third")
+        XCTAssertEqual(position(engine), 4.5, accuracy: 0.001)
+        XCTAssertEqual(engine.state.channels[1]?.content.media?.transport, .paused)
+        let one = try self.engine(songs: [5])
+        run(one, "channel 1 write media \(Self.set) end hold")
+        play(one, 1)
+        run(one, "channel 1 stop")
+        run(one, "channel 1 skip")
+        XCTAssertEqual(position(one), 0)
+        run(one, "channel 1 play")
+        XCTAssertEqual(play(one, 0.5).last ?? 0, 0.1, accuracy: 0.001)
+        XCTAssertEqual(position(one), 0.5, accuracy: 0.06)
     }
 
     func test_pauseAndStop() throws {

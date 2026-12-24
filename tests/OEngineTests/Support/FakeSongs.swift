@@ -44,6 +44,8 @@ final class FakeSongs: @unchecked Sendable {
     /// Songs that can't be read, and ones that open only when `ready` says.
     var refuses: Set<Int> { get { locked { refusing } } set { locked { refusing = newValue } } }
     var opensSlowly: Set<Int> { get { locked { slow } } set { locked { slow = newValue } } }
+    /// The songs' lengths, when each is to begin and end softly, over 10 ms, as music does.
+    var softEdges: [Int] = []
     /// The offset a song's file breaks off at.
     var breaksOff: [Int: Int] { get { locked { breaks } } set { locked { breaks = newValue } } }
     var opened: [(song: Int, offset: Int, patience: TimeInterval)] { locked { log } }
@@ -54,7 +56,7 @@ final class FakeSongs: @unchecked Sendable {
 
     func opener(channels: Int = 1) -> AudioSetMixer.Opener {
         { [self] song, offset, patience in
-            let reader = Reader(song: song, offset: offset, channels: channels, breaksAt: breaksOff[song],
+            let reader = Reader(song: song, offset: offset, channels: channels, breaksAt: breaksOff[song], soft: softEdges.indices.contains(song) ? softEdges[song] : nil,
                                 standing: opensSlowly.contains(song) ? .opening : refuses.contains(song) ? .failed : .ready)
             locked {
                 log.append((song, offset, patience))
@@ -69,11 +71,13 @@ final class FakeSongs: @unchecked Sendable {
         private var at: Int
         private let channels: Int
         private let breaksAt: Int?
+        private let soft: Int?
         private let lock = NSLock()
         private var stands: SongStanding
         private var closed = false
 
-        init(song: Int, offset: Int, channels: Int, breaksAt: Int?, standing: SongStanding) {
+        init(song: Int, offset: Int, channels: Int, breaksAt: Int?, soft: Int?, standing: SongStanding) {
+            self.soft = soft
             self.song = song
             at = offset
             self.channels = channels
@@ -92,7 +96,8 @@ final class FakeSongs: @unchecked Sendable {
                 count = min(count, breaksAt - at)
                 if count <= 0 { return nil }
             }
-            let mono = FakeSongs.samples(song, at, count)
+            var mono = FakeSongs.samples(song, at, count)
+            if let soft { for i in 0..<count where at + i < 480 || at + i >= soft - 480 { mono[i] *= max(0, min(1, Float(min(at + i, soft - 1 - at - i)) / 480)) } }
             at += count
             guard channels > 1 else { return mono }
             return mono.flatMap { [Float](repeating: $0, count: channels) }

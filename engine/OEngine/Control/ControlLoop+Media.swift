@@ -261,14 +261,35 @@ extension ControlLoop {
         var came: [String: String?] = [:]
         /// The files that wait to be converted, which are no songs: the set doesn't wait for them.
         var converting: Set<String> = []
+        /// When something last came of it.
+        var heard: MonotonicTime?
 
-        var isDone: Bool { files.allSatisfy { came.keys.contains($0) || converting.contains($0) } }
+        var left: [String] { files.filter { !came.keys.contains($0) && !converting.contains($0) } }
+    }
+
+    /// How long a set waits for a file in the library that doesn't open: past any walk that follows one being copied there.
+    static let setPatience: Int64 = 10_000_000_000
+
+    /// Spec 13 §9 — "A file that is refused is left out": so is one that lies in
+    /// the library and doesn't open, which the walk leaves for later (Spec 8 §4)
+    /// and may be damaged for good.
+    private func leaveOutWhatNeverOpens(_ job: String, now: MonotonicTime) {
+        guard let coming = setImports[job], !coming.left.isEmpty else { return }
+        guard let heard = coming.heard else {
+            setImports[job]?.heard = now
+            return
+        }
+        let here = Set(waitingInPlace.filter { $0.job == job }.map(\.file))
+        guard now - heard >= Self.setPatience, coming.left.allSatisfy(here.contains) else { return }
+        waitingInPlace.removeAll { $0.job == job && coming.left.contains($0.file) }
+        for file in coming.left { done(job: job, file: file, .refused(.unsupported, "a file that doesn't open as a kind v1 takes")) }
     }
 
     /// Spec 13 §9 — "The songs come in as any import does; then the set is made
     /// ... The set's own `done` event names its id."
     private func makeSetIfDone(_ job: String, now: MonotonicTime) {
-        guard let coming = setImports[job], coming.isDone else { return }
+        leaveOutWhatNeverOpens(job, now: now)
+        guard let coming = setImports[job], coming.left.isEmpty else { return }
         setImports[job] = nil
         let before = (library: library, machine: machine)
         var index = library.mediaIndex
@@ -397,6 +418,7 @@ extension ControlLoop {
             case "done": setImports[job]?.came[file] = fields["id"]?.stringValue
             default: break
             }
+            setImports[job]?.heard = nil
         }
         // Spec 13 §8 — "`jobs`, the events of the jobs under way, so an app that connects in the middle shows them".
         if let job = fields["job"]?.stringValue, let file = fields["file"]?.stringValue {

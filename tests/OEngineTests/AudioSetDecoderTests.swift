@@ -208,6 +208,17 @@ final class AudioSetDecoderTests: XCTestCase {
         XCTAssertEqual(songs.opened.count, 3, "each tried once")
     }
 
+    /// A stop is heard whatever the set is doing.
+    func test_itStopsAfterItsLastSongHasBrokenOff() {
+        let set = FakeSongs.set([2, 10], crossfadeMs: 1000), songs = FakeSongs()
+        songs.breaksOff = [1: s(0.5)]
+        let decoder = decoder(set, songs, loops: false)
+        XCTAssertEqual(Double(hear(decoder.rings, s(20))[0].count) / 48_000, 2, accuracy: 0.05)
+        XCTAssertTrue(waitUntil(5) { decoder.rings[0].isEnded })
+        decoder.stop()
+        XCTAssertTrue(waitUntil(5) { songs.open == 0 })
+    }
+
     /// A stop lets go of every file.
     func test_stoppedItLetsGo() {
         let set = FakeSongs.set([20, 3]), songs = FakeSongs(), decoder = decoder(set, songs)
@@ -305,7 +316,27 @@ final class SongFileReaderTests: XCTestCase {
         XCTAssertNotNil(read(reader, 48_000))
         let gone = SongFileReader(song: song(inMs: 0, outMs: 1000), from: 0, length: 48_000, channels: 2, patience: 0) { _ in [url] }
         XCTAssertTrue(waitUntil(5) { gone.standing == .failed })
+        // One whose volume answers nothing is given up too, though its open never comes back.
+        let asleep = SongFileReader(song: song(inMs: 0, outMs: 1000), from: 0, length: 48_000, channels: 2, patience: 0, limit: 0.3) { _ in Thread.sleep(forTimeInterval: 2); return [moved] }
+        XCTAssertEqual(asleep.standing, .opening)
+        XCTAssertTrue(waitUntil(1) { asleep.standing == .failed })
+        Thread.sleep(forTimeInterval: 2.2)
+        XCTAssertEqual(asleep.standing, .failed, "and stays so")
         let nowhere = SongFileReader(song: song(inMs: 0, outMs: 1000), from: 0, length: 48_000, channels: 2, patience: 0) { _ in [] }
         XCTAssertTrue(waitUntil(5) { nowhere.standing == .failed })
+    }
+
+    /// Numbers no song has, from a damaged file or a hand edit: a song that can't be read, never a stop of the engine.
+    func test_absurdNumbers() throws {
+        let url = try file("a.wav", seconds: 1, rate: 48_000)
+        for (inMs, outMs) in [(Int.max / 2, Int.max), (0, Int.max), (900, 1_000_000_000)] {
+            let set = AudioSet(MediaEntry(id: "set:x", path: "", kind: .audioSet, size: 0, tracks: ["sha256:a"]),
+                               library: MediaIndex(entries: [MediaEntry(id: "sha256:a", path: "a.wav", kind: .audio, size: 1, durationMs: outMs,
+                                                                        defaults: MediaDefaults(trimInMs: inMs, trimOutMs: outMs))]), machine: nil) { _ in true }
+            guard let one = set.songs.first else { continue }
+            let reader = SongFileReader(song: one, from: 0, length: set.timeline.lengths[0], channels: 2, patience: 0) { _ in [url] }
+            XCTAssertTrue(waitUntil(5) { reader.standing != .opening })
+            if reader.standing == .ready { XCTAssertNotNil(reader.next(4_800)) }
+        }
     }
 }

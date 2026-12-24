@@ -42,6 +42,10 @@ final class AudioSetMixer {
     static let history = 24_000
     /// A splice whose two sides differ is mixed over this: 5 ms.
     static let blendFrames = 240
+    /// A song that opened after its turn comes in over this: 10 ms.
+    static let lateFrames = 480
+    /// The most files open at once: a set of songs of a few milliseconds would open them faster than they can be let go.
+    static let mostOpen = 16
 
     /// One playing of a song: which, in which pass since which turn. A turn is known by its frame, so going back over one
     /// comes to the same playings.
@@ -58,6 +62,9 @@ final class AudioSetMixer {
         var offset: Int
         var from: Int64
         var gain: Float
+        /// A second, or what is left of the song: it is never cut off at its end.
+        var length: Int
+        var end: Int64 { from + Int64(length) }
     }
 
     /// Everything that says what sounds from a frame on; a value, so going back is keeping an old one.
@@ -82,6 +89,9 @@ final class AudioSetMixer {
         var start: Int
         var samples: [Float] = []
         var used: Int64 = 0
+        /// Whether its turn came before it had opened, and the frame it was first heard from.
+        var waited = false
+        var began: Int64?
         let channels: Int
 
         init(_ reader: any SongReading, from start: Int, channels: Int) {
@@ -153,7 +163,14 @@ final class AudioSetMixer {
     }
 
     private func opened(_ song: Int, from offset: Int, patience: TimeInterval) -> Voice {
-        Voice(open(song, offset, patience), from: offset, channels: channels)
+        Voice(voices.count + ahead.count < Self.mostOpen ? open(song, offset, patience) : Unopened(), from: offset, channels: channels)
+    }
+
+    /// A song that isn't opened, there being too many open: silent for its few milliseconds.
+    private final class Unopened: SongReading {
+        var standing: SongStanding { .opening }
+        func next(_ most: Int) -> [Float]? { nil }
+        func close() {}
     }
 
     func close() {
@@ -195,10 +212,7 @@ final class AudioSetMixer {
         }
         func until(_ frame: Int64) { if frame > s.frame { next.append(Int(frame - s.frame)) } }
         if let rise = s.rise { until(rise + Int64(Self.moveFrames)) }
-        for one in s.leaving {
-            until(one.from + Int64(Self.moveFrames))
-            until(one.from + Int64(timeline.lengths[one.key.song] - one.offset))
-        }
+        for one in s.leaving { until(one.end) }
         return next.min() ?? 0
     }
 
@@ -213,7 +227,7 @@ final class AudioSetMixer {
         s.frame += Int64(count)
         s.cursor.position = min(max(timeline.end, s.cursor.position), s.cursor.position + count)
         if let rise = s.rise, s.frame >= rise + Int64(Self.moveFrames) { s.rise = nil }
-        s.leaving.removeAll { s.frame >= $0.from + Int64(min(Self.moveFrames, timeline.lengths[$0.key.song] - $0.offset)) }
+        s.leaving.removeAll { s.frame >= $0.end }
     }
 
     /// What happens where a state stands: a pass begins, a song's turn comes.
@@ -267,7 +281,9 @@ final class AudioSetMixer {
         guard let to else {
             if unreadable.count >= count { hasFailed = true }
             let start = timeline.starts[song], p = s.cursor.position
-            s.endsAt = song > 0 && p < start + timeline.overlaps[song - 1] ? start + timeline.overlaps[song - 1] : p
+            // After a move nothing of the song before it sounds.
+            let crosses = song > 0 && s.cursor.movedTo != song && p < start + timeline.overlaps[song - 1]
+            s.endsAt = crosses ? start + timeline.overlaps[song - 1] : p
             return
         }
         turn(to: Cursor(position: timeline.starts[to], movedTo: to), in: &s, isMove: false, without: song)
@@ -285,11 +301,12 @@ final class AudioSetMixer {
     private func turn(to cursor: Cursor, in s: inout State, isMove: Bool, voice: Voice? = nil, without broken: Int? = nil) {
         for one in sounding(s) where one.key.song != broken {
             guard voices[one.key]?.reader.standing == .ready else { continue }
-            let gain = level(one, in: s, at: s.frame)
-            if gain > 0 { s.leaving.append(Leaving(key: one.key, offset: one.offset, from: s.frame, gain: gain)) }
+            let gain = level(one, in: s, at: s.frame), length = min(Self.moveFrames, timeline.lengths[one.key.song] - one.offset)
+            if gain > 0, length > 0 { s.leaving.append(Leaving(key: one.key, offset: one.offset, from: s.frame, gain: gain, length: length)) }
         }
-        // Presses in quick succession: the quietest of what is going out is let go.
-        if s.leaving.count > 6 { s.leaving.removeFirst(s.leaving.count - 6) }
+        // More presses in a second than anyone makes: the quietest of what is going out is let go.
+        func left(_ one: Leaving) -> Double { Double(one.gain) * cos(Double(s.frame - one.from) / Double(one.length) * .pi / 2) }
+        while s.leaving.count > 12, let quietest = s.leaving.indices.min(by: { left(s.leaving[$0]) < left(s.leaving[$1]) }) { s.leaving.remove(at: quietest) }
         s.move = s.frame + 1
         s.pass = 0
         s.cursor = cursor
@@ -298,6 +315,8 @@ final class AudioSetMixer {
         s.marks.append(Mark(frame: s.frame, cursor: cursor, loops: s.loops, isMove: isMove))
         if let song = cursor.movedTo {
             let key = Key(move: s.move, pass: 0, song: song)
+            // Moved to twice at one frame: the one opened first is heard no more.
+            if let voice, let there = voices[key] { there.reader.close() }
             voices[key] = voice ?? voices[key] ?? ahead.removeValue(forKey: song) ?? opened(song, from: 0, patience: 0)
             voices[key]?.used = s.frame
         }
@@ -335,18 +354,24 @@ final class AudioSetMixer {
     /// The next `count` frames, interleaved; fewer once the set has ended.
     func render(_ count: Int) -> [Float] {
         prepare()
+        // One state for a frame: a set that has ended stays at its last, however often it is asked.
+        if past.last?.frame == state.frame { past.removeLast() }
         past.append(state)
         past.removeAll { $0.frame < state.frame - Int64(Self.history) }
         var out = [Float](repeating: 0, count: count * channels)
-        var made = 0
+        var made = 0, skipped = 0
         while made < count, !hasFailed {
             guard arrive(&state) else { break }
             let span = min(count - made, max(1, self.span(state)))
             // One that breaks off, or has failed since it was opened, is skipped before anything of this is made.
             if let broken = broken(within: span) {
                 skip(broken, in: &state)
+                // Each song is skipped once in a place: this goes on whatever the files do.
+                skipped += 1
+                if skipped > set.songs.count { hasFailed = true }
                 continue
             }
+            skipped = 0
             mix(span, into: &out, at: made)
             step(&state, by: span)
             made += span
@@ -366,12 +391,16 @@ final class AudioSetMixer {
             voice.used = state.frame + Int64(count)
             switch voice.reader.standing {
             // Silent, and in its place once it is ready.
-            case .opening: return true
+            case .opening:
+                voice.waited = true
+                return true
             case .failed: return false
             case .ready: return offset < voice.start || voice.load(offset, count)
             }
         }
         for one in sounding(state) where !reads(one.key, from: one.offset) {
+            // One found out already, the set ending where it would have come in, is only silent.
+            if state.endsAt != nil, unreadable.contains(one.key.song) { continue }
             if one.key.song == playing(state), one.key.pass == state.pass { broken = one.key.song }
         }
         for one in state.leaving { _ = reads(one.key, from: one.offset + Int(state.frame - one.from)) }
@@ -406,7 +435,7 @@ final class AudioSetMixer {
             guard let voice = voices[one.key], voice.reader.standing == .ready else { continue }
             let into = Int(state.frame - one.from)
             var gain = [Float](repeating: gains[one.key.song] * one.gain, count: count)
-            quarter(&gain, from: Double(into) / Double(Self.moveFrames), by: 1 / Double(Self.moveFrames), count: count, falling: true)
+            quarter(&gain, from: Double(into) / Double(one.length), by: 1 / Double(one.length), count: count, falling: true)
             add(voice, from: one.offset + into, count, gain, into: &out, at: made)
         }
     }
@@ -418,6 +447,13 @@ final class AudioSetMixer {
 
     private func add(_ voice: Voice, from offset: Int, _ count: Int, _ gain: [Float], into out: inout [Float], at made: Int) {
         guard voice.has(offset, count) else { return }
+        var gain = gain
+        if voice.waited {
+            let began = voice.began ?? state.frame
+            voice.began = began
+            let into = state.frame - began
+            if into < Int64(Self.lateFrames) { for i in 0..<count { gain[i] *= min(1, max(0, Float(into + Int64(i)) / Float(Self.lateFrames))) } }
+        }
         let first = (offset - voice.start) * channels
         voice.samples.withUnsafeBufferPointer { samples in
             out.withUnsafeMutableBufferPointer { out in
@@ -432,24 +468,39 @@ final class AudioSetMixer {
 
     /// The songs to come opened before their turn, and one that can't be read found out in time for the one after it.
     private func prepare() {
+        let wanted = wantedNext()
+        // One opened for a turn that a move has taken away.
+        for (song, voice) in ahead where song != wanted {
+            voice.reader.close()
+            ahead[song] = nil
+        }
+    }
+
+    /// The song to have open now for its turn, opened if it wasn't; nil while its turn is further off.
+    private func wantedNext() -> Int? {
         let count = set.songs.count
-        guard count > 0, !hasFailed, state.endsAt == nil else { return }
-        let p = state.cursor.position, last = timeline.starts.lastIndex { $0 <= p } ?? 0
+        guard count > 0, !hasFailed, state.endsAt == nil else { return nil }
+        let p = state.cursor.position
+        // The last song whose turn has been taken: one that stands exactly at its turn is still to come.
+        let last = timeline.starts.indices.last { i in
+            timeline.starts[i] < p || (timeline.starts[i] == p && voices[Key(move: state.move, pass: state.pass, song: i)] != nil)
+        } ?? 0
         // Hold may still become Loop: the first song waits for that too.
         for i in 1...count {
             let song = (last + i) % count
             guard !unreadable.contains(song) else { continue }
             let start = last + 1 < count ? timeline.starts[last + 1] : timeline.loopPoint
-            guard start - p <= Self.aheadFrames else { return }
+            guard start - p <= Self.aheadFrames else { return nil }
             if let voice = ahead[song] {
-                guard voice.reader.standing == .failed else { return }
+                guard voice.reader.standing == .failed else { return song }
                 // Only its own turn makes it one that is skipped: found out now, so the one after it opens in time.
                 lose(song)
                 continue
             }
             ahead[song] = opened(song, from: 0, patience: Double(max(0, start - p - Self.givingUpFrames)) / 48_000)
-            return
+            return song
         }
+        return nil
     }
 
     /// Lets go of what can't be asked for again.
@@ -466,6 +517,8 @@ final class AudioSetMixer {
 
     /// The state at a frame made lately, worked out from one kept.
     private func state(at frame: Int64) -> State {
+        // What was asked a moment ago is in the state now, and in no kept one yet.
+        guard frame < state.frame else { return state }
         var s = past.last { $0.frame <= frame } ?? past.first ?? state
         advance(&s, to: frame)
         return s
@@ -495,15 +548,26 @@ final class AudioSetMixer {
         s.marks.append(Mark(frame: heard, cursor: s.cursor, loops: loops))
         advance(&s, to: frame)
         let before = state(at: frame)
-        back(to: s)
+        resume(from: s)
         return (frame, before.cursor != s.cursor)
     }
 
     /// Spec 13 §9 — `skip` and `back`, from `frame` on, once the song moved to
-    /// has opened (`opening`); one that can't be read is skipped in its turn.
-    func move(to cursor: Cursor, _ opening: Opening, from frame: Int64) -> Int64 {
+    /// has opened (`opening`). One that can't be read is skipped the way the
+    /// move was going, so `back` is never held up by it.
+    func move(to cursor: Cursor, _ opening: Opening, from frame: Int64, back: Bool = false) -> Int64 {
         let frame = earliest(frame)
         var s = state(at: frame)
+        if opening.voice.reader.standing == .failed, back, let song = cursor.movedTo {
+            opening.close()
+            lose(song)
+            if let before = (0..<song).last(where: { !unreadable.contains($0) }) {
+                turn(to: Cursor(position: timeline.starts[before], movedTo: before), in: &s, isMove: true)
+                resume(from: s)
+                letGo(s)
+                return frame
+            }
+        }
         turn(to: cursor, in: &s, isMove: true, voice: opening.voice)
         if opening.voice.reader.standing == .failed, let song = cursor.movedTo {
             skip(song, in: &s)
@@ -513,11 +577,25 @@ final class AudioSetMixer {
                 s.marks.append(mark)
             }
         }
-        back(to: s)
+        resume(from: s)
+        letGo(s)
         return frame
     }
 
-    private func back(to s: State) {
+    /// After a move nothing goes back to before it, so what isn't heard from it on is let go of: presses in quick succession
+    /// leave no files open behind them.
+    private func letGo(_ s: State) {
+        let heard = Set(sounding(s).map(\.key) + s.leaving.map(\.key))
+        for (key, voice) in voices where !heard.contains(key) {
+            voice.reader.close()
+            voices[key] = nil
+        }
+    }
+
+    /// How many states it keeps to go back to.
+    var remembered: Int { past.count }
+
+    private func resume(from s: State) {
         state = s
         past.removeAll { $0.frame >= s.frame }
     }
@@ -529,5 +607,5 @@ final class AudioSetMixer {
         func close() { voice.reader.close() }
     }
 
-    func opening(for cursor: Cursor) -> Opening { Opening(voice: opened(cursor.movedTo ?? 0, from: 0, patience: 0)) }
+    func opening(for cursor: Cursor) -> Opening { Opening(voice: Voice(open(cursor.movedTo ?? 0, 0, 0), from: 0, channels: channels)) }
 }

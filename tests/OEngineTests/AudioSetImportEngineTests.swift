@@ -82,6 +82,20 @@ final class AudioSetImportEngineTests: XCTestCase {
         XCTAssertEqual(after.folder, "songs/After")
     }
 
+    /// A file in the library that doesn't open is left out in time: it may be one still being written, which the walk leaves.
+    func test_aFileInTheLibraryThatNeverOpens() throws {
+        let media = try MediaFixture()
+        try media.write(.mediaRoot, "songs/Mixed/1.mp3", "one")
+        try media.write(.mediaRoot, "songs/Mixed/2.mp3", "NOT YET")
+        XCTAssertNil(importSet(media, media.url(.mediaRoot, "songs/Mixed")))
+        XCTAssertEqual(sets(media).count, 0, "it waits a while for it")
+        media.engine.tick(count: 60 * 11)
+        media.settle()
+        XCTAssertEqual(sets(media).first?.tracks, [MediaFixture.id("one")])
+        XCTAssertEqual(outcome(media, "Mixed")?["outcome"], .string("imported"))
+        XCTAssertEqual(media.control.setImports.count, 0)
+    }
+
     /// "into the machine index when any of its songs is only on this machine", as every import of a read-only one's is.
     func test_onAReadOnlyMachine() throws {
         let media = try MediaFixture(writable: false)

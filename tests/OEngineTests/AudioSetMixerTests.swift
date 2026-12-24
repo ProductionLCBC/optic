@@ -90,7 +90,7 @@ final class AudioSetMixerTests: XCTestCase {
             cursor = set.timeline.advanced(cursor, by: piece, loops: true)
         }
         XCTAssertLessThanOrEqual(songs.open, 3, "one playing, one to come, one just gone")
-        XCTAssertTrue(songs.opened.dropFirst().allSatisfy { $0.patience > 4 }, "each opened with time to try again")
+        XCTAssertTrue(songs.opened.dropFirst().allSatisfy { $0.patience > 4 }, "each opened with time to try again: \(songs.opened.filter { $0.patience <= 4 })")
     }
 
     /// "each song's gain follows a quarter of a sine, both at −3 dB in the middle", so two different songs keep one level.
@@ -301,6 +301,130 @@ final class AudioSetMixerTests: XCTestCase {
         XCTAssertFalse(mixer.hasFailed)
     }
 
+    private final class Box<T>: @unchecked Sendable { var value: T? }
+
+    /// `work` on a thread of its own, so one that never comes back is a failure and not a test that never ends.
+    private func within<T: Sendable>(_ seconds: Double = 20, line: UInt = #line, _ work: @escaping @Sendable () -> T) -> T? {
+        let box = Box<T>(), done = DispatchSemaphore(value: 0)
+        Thread { box.value = work(); done.signal() }.start()
+        guard done.wait(timeout: .now() + seconds) == .success else {
+            XCTFail("it never came back", line: line)
+            return nil
+        }
+        return box.value
+    }
+
+    /// Found by the review of 2026-12-24: the last song of a set that holds failing once it had begun to come in, which was
+    /// skipped over and over for good.
+    func test_theLastSongOfASetThatHoldsBreaksOffAsItComesIn() {
+        for at in [0.0, 1, 3.9, 5] {
+            let out = within { () -> (Int, [Int], Float) in
+                let set = FakeSongs.set([10, 60]), songs = FakeSongs()
+                songs.breaksOff = [1: Int(at * 48_000)]
+                let mixer = AudioSetMixer(set: set, from: Cursor(position: 0), loops: false, channels: 1, open: songs.opener())
+                var out: [Float] = []
+                while case let piece = mixer.render(2_400), !piece.isEmpty { out += piece }
+                return (out.count, mixer.takeFailures(), out[7 * 48_000])
+            }
+            guard let out else { return }
+            XCTAssertEqual(Double(out.0) / 48_000, max(10, 6 + at), accuracy: 0.051, "the song before it goes out as it always does, and the set has ended")
+            XCTAssertEqual(out.1, [1])
+            XCTAssertGreaterThan(out.2, 0.05)
+        }
+    }
+
+    /// The same by `skip`, and every song but the first gone at once, as a drive that is pulled out takes them.
+    func test_aMoveToALastSongThatCantBeRead() {
+        let out = within { () -> (Int, Bool) in
+            let set = FakeSongs.set([20, 20, 20]), songs = FakeSongs()
+            let mixer = AudioSetMixer(set: set, from: Cursor(position: 0), loops: false, channels: 1, open: songs.opener())
+            _ = mixer.render(48_000)
+            songs.refuses = [1, 2]
+            let to = Cursor(position: set.timeline.starts[1], movedTo: 1)
+            _ = mixer.move(to: to, mixer.opening(for: to), from: 48_000)
+            var made = 0
+            while case let piece = mixer.render(2_400), !piece.isEmpty { made += piece.count }
+            return (made, mixer.hasFailed)
+        }
+        guard let out else { return }
+        XCTAssertLessThanOrEqual(out.0, s(1.1), "what played goes out over its second, and the set has ended")
+        XCTAssertFalse(out.1)
+    }
+
+    /// Walk-in music left on its channel through a service: a set that has ended costs nothing more.
+    func test_aSetThatHasEndedKeepsNothingMore() {
+        let mixer = mixer(FakeSongs.set([1]), FakeSongs(), loops: false)
+        _ = render(mixer, s(2))
+        for _ in 0..<5_000 { XCTAssertEqual(mixer.render(2_400), []) }
+        XCTAssertLessThan(mixer.remembered, 40)
+    }
+
+    /// An end action and a move that come in one breath: the move goes on from the set as the end action left it.
+    func test_theEndActionThenAMove() throws {
+        let set = FakeSongs.set([10, 10], crossfadeMs: 1000), mixer = mixer(set, FakeSongs())
+        _ = render(mixer, s(3))
+        _ = try XCTUnwrap(mixer.setLoop(false, heard: mixer.frame, from: mixer.frame))
+        _ = move(mixer, to: Cursor(position: s(9), movedTo: 1), from: mixer.frame)
+        XCTAssertEqual(mixer.marks.last?.loops, false)
+        XCTAssertEqual(render(mixer, s(60)).count, s(10), "it plays out, and ends")
+    }
+
+    /// `back` onto a song that can't be read goes on to the one before it, so it is never in the way.
+    func test_backPastASongThatCantBeRead() {
+        let set = FakeSongs.set([10, 10, 10]), songs = FakeSongs(), mixer = mixer(set, songs, from: Cursor(position: s(12.5)))
+        _ = render(mixer, s(1))
+        songs.refuses = [1]
+        let to = Cursor(position: s(6), movedTo: 1), opening = mixer.opening(for: to)
+        _ = mixer.move(to: to, opening, from: mixer.frame, back: true)
+        XCTAssertEqual(mixer.marks.last?.cursor, Cursor(position: 0, movedTo: 0))
+        XCTAssertEqual(mixer.marks.last?.isMove, true)
+        songs.refuses = [0, 1]
+        let first = Cursor(position: 0, movedTo: 0)
+        _ = render(mixer, s(2))
+        _ = mixer.move(to: first, mixer.opening(for: first), from: mixer.frame, back: true)
+        XCTAssertEqual(mixer.marks.last?.cursor.movedTo, 2, "with none before it, the next that can")
+    }
+
+    /// Songs opened for a turn that a move took away are let go of.
+    func test_nothingStaysOpenThatWontBePlayed() throws {
+        let set = FakeSongs.set([20, 20, 20, 20, 20]), songs = FakeSongs(), mixer = mixer(set, songs)
+        for _ in 0..<12 {
+            _ = render(mixer, s(8))
+            let to = try XCTUnwrap(set.timeline.moved(.skip, from: try XCTUnwrap(mixer.marks.last).cursor, loops: true))
+            _ = move(mixer, to: to, from: mixer.frame)
+            _ = render(mixer, s(2))
+            XCTAssertLessThanOrEqual(songs.open, 3)
+        }
+    }
+
+    /// A piece that ends exactly at a song's turn, the song's own start being the next one's.
+    func test_aPieceThatEndsAtASongsTurn() {
+        let set = FakeSongs.set([11, 11, 11]), songs = FakeSongs(), mixer = mixer(set, songs)
+        same(render(mixer, s(40)), expected(set, at: Cursor(position: 0), s(40), loops: true))
+        XCTAssertEqual(set.timeline.starts[1] % 2_400, 0)
+        XCTAssertEqual(songs.opened.filter { $0.patience == 0 }.count, 1, "only the first is opened as it is needed")
+    }
+
+    /// Songs of a few milliseconds, round and round: only so many files open at once.
+    func test_aSetOfHardlyAnything() {
+        let songs = FakeSongs(), mixer = mixer(FakeSongs.set([0.01], crossfadeMs: 0), songs)
+        XCTAssertEqual(render(mixer, s(3)).count, s(3))
+        XCTAssertLessThanOrEqual(songs.open, 16)
+    }
+
+    /// One that opens after its turn comes in without a click.
+    func test_aSongThatOpensLateComesInSoftly() {
+        let set = FakeSongs.set([10, 10], crossfadeMs: 0), songs = FakeSongs()
+        songs.opensSlowly = [1]
+        let mixer = mixer(set, songs)
+        _ = render(mixer, s(10.2))
+        songs.ready(1)
+        let out = render(mixer, s(1))
+        XCTAssertLessThan(out[0], 0.002)
+        for (a, b) in zip(out[..<s(0.5)], out[1...]) where abs(a - b) > 0.001 { return XCTFail("a step of \(abs(a - b))") }
+        XCTAssertEqual(out[s(0.5)], FakeSongs.sample(1, s(0.7)), accuracy: 1e-6)
+    }
+
     /// "when none of a playing set's songs can be read each is tried once, then silent with the badge".
     func test_noneCanBeRead() {
         for loops in [true, false] {
@@ -332,7 +456,95 @@ final class AudioSetMixerTests: XCTestCase {
         let out = render(mixer, s(8))
         XCTAssertEqual(out[s(7)], FakeSongs.sample(0, s(7)) * Float(cos(0.25 * .pi / 2)), accuracy: 1e-5, "the song before it alone")
         songs.ready(1)
-        same(render(mixer, s(4)), expected(set, at: Cursor(position: s(8)), s(4), loops: true))
+        same(Array(render(mixer, s(4))[480...]), expected(set, at: Cursor(position: s(8) + 480), s(4) - 480, loops: true))
+    }
+
+    /// Whatever is asked of it, in whatever order: next, back, Loop and Hold, heard up to a quarter of a second behind what is
+    /// made, with songs that can't be read or open late. It always comes back; a level never jumps; what is heard is the song
+    /// it says, at the place it says; and nothing is left open. The numbers are the same every run.
+    func test_anythingInAnyOrder() {
+        struct Dice: RandomNumberGenerator {
+            var state: UInt64
+            mutating func next() -> UInt64 {
+                state &+= 0x9E37_79B9_7F4A_7C15
+                var z = state
+                z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+                z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+                return z ^ (z >> 31)
+            }
+        }
+        // `O_SET_SEEDS=100-400` for more of it.
+        let asked = (ProcessInfo.processInfo.environment["O_SET_SEEDS"] ?? "0-30").split(separator: "-").compactMap { Int($0) }
+        let wrong = within(600) { () -> [String] in
+            var wrong: [String] = []
+            for seed in (asked.first ?? 0)..<max(asked.first ?? 0, asked.last ?? 30) {
+                var dice = Dice(state: UInt64(seed))
+                let lengths = (0..<Int.random(in: 1...5, using: &dice)).map { _ in Double.random(in: 1.5...9, using: &dice) }
+                let set = FakeSongs.set(lengths, crossfadeMs: [200, 1000, 4000].randomElement(using: &dice) ?? 1000), songs = FakeSongs(), t = set.timeline
+                if Int.random(in: 0..<3, using: &dice) == 0 { songs.refuses = Swift.Set(set.songs.indices.filter { _ in Int.random(in: 0..<3, using: &dice) == 0 }) }
+                if Int.random(in: 0..<3, using: &dice) == 0 { songs.opensSlowly = [0, 1] }
+                songs.softEdges = t.lengths
+                let start = Cursor(position: Int.random(in: 0..<t.end, using: &dice))
+                let mixer = AudioSetMixer(set: set, from: start, loops: Bool.random(using: &dice), channels: 1, open: songs.opener())
+                for song in set.songs.indices { songs.ready(song) }
+                var out: [Float] = [], calm = 48_000, said: [String] = ["\(t.starts.map { Double($0) / 48_000 }) to \(Double(t.end) / 48_000), without \(songs.refuses.sorted()), from \(Double(start.position) / 48_000)"]
+                var stood: [Float] = []
+                func note(_ what: String) { if wrong.count < 12 { wrong.append("seed \(seed) at \(Double(out.count) / 48_000): \(what); \(said)") } }
+                for _ in 0..<240 where !mixer.hasFailed {
+                    var piece = mixer.render(2_400)
+                    // As the decoder's thread does: what stood where an end action changed goes out under what comes.
+                    for (i, old) in stood.enumerated() where i < piece.count {
+                        let part = Float(i + 1) / Float(stood.count + 1)
+                        piece[i] = old * (1 - part) + piece[i] * part
+                    }
+                    stood = []
+                    out += piece
+                    for song in [0, 1] where Int.random(in: 0..<6, using: &dice) == 0 { songs.ready(song) }
+                    let heard = max(0, mixer.frame - Int64.random(in: 2_400...12_000, using: &dice)), soon = heard + 2_400
+                    func cursor(_ frame: Int64) -> Cursor {
+                        let mark = mixer.marks.last { $0.isMove || $0.frame <= frame } ?? mixer.marks[0]
+                        return t.advanced(mark.cursor, by: Int(max(0, frame - mark.frame)), loops: mark.loops)
+                    }
+                    let loops = mixer.marks.last?.loops ?? true
+                    switch Int.random(in: 0..<24, using: &dice) {
+                    case 0, 1, 2:
+                        let direction: TrackDirection = Bool.random(using: &dice) ? .skip : .back
+                        guard let to = t.moved(direction, from: cursor(heard), loops: loops) else { continue }
+                        let opening = mixer.opening(for: to)
+                        for song in set.songs.indices { songs.ready(song) }
+                        let at = mixer.move(to: to, opening, from: soon, back: direction == .back)
+                        out.removeLast(max(0, out.count - Int(at)))
+                        stood = []
+                        said.append("\(direction) to \(to.movedTo ?? -1) at \(Double(at) / 48_000)")
+                        calm = out.count + 50_000
+                    case 3:
+                        if let made = mixer.setLoop(!loops, heard: heard, from: soon) {
+                            if made.blends { stood = Array(out.dropFirst(Int(made.frame)).prefix(AudioSetMixer.blendFrames)) }
+                            out.removeLast(max(0, out.count - Int(made.frame)))
+                            said.append("\(loops ? "hold" : "loop") at \(Double(made.frame) / 48_000)\(made.blends ? " blending" : "")")
+                            if made.blends { calm = max(calm, out.count + 500) }
+                        }
+                    default:
+                        guard !piece.isEmpty, out.count > calm, let last = mixer.marks.last, Int(last.frame) + 50_000 < out.count else { continue }
+                        // Calm: the last frame made is the song and the place it is said to be.
+                        let voices = t.voices(at: cursor(mixer.frame - 1))
+                        guard voices.count == 1, songs.opensSlowly.isEmpty, songs.refuses.isEmpty,
+                              voices[0].offset > 480, voices[0].offset < t.lengths[voices[0].song] - 480 else { continue }
+                        if abs((out.last ?? 0) - FakeSongs.sample(voices[0].song, voices[0].offset)) > 2e-5 { note("heard \(out.last ?? 0), said song \(voices[0].song) at \(voices[0].offset)") }
+                    }
+                    if songs.open > 16 { note("\(songs.open) files open") }
+                }
+                var steps = 0
+                for (i, (a, b)) in zip(out, out.dropFirst()).enumerated() where abs(a - b) > 0.0605 && steps < 2 {
+                    steps += 1
+                    note("a step of \(a) to \(b) at \(Double(i) / 48_000)")
+                }
+                mixer.close()
+                if songs.open != 0 { note("\(songs.open) left open") }
+            }
+            return wrong
+        }
+        XCTAssertEqual(wrong ?? [], [])
     }
 
     func test_aSetWithNothingInItIsSilent() {

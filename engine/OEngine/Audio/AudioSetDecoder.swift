@@ -18,8 +18,12 @@ import Synchronization
 public final class AudioSetDecoder: SoundDecoder, @unchecked Sendable {
     typealias Cursor = AudioSetTimeline.Cursor
 
-    /// The frames left alone in front of the device when something is written again: 50 ms, over any device's buffer.
+    /// The frames left alone in front of the device when something is written again: 50 ms, or what the device has been seen to
+    /// take at once and 20 ms more where that is longer, as a wireless one's 4,096 frames are.
     static let margin: Int64 = 2_400
+    static let spare: Int64 = 960
+    /// How far a device's clock may run on past the last frame it was given and still be believed: 50 ms.
+    static let beyond: Int64 = 2_400
     /// Made at a time: 50 ms.
     static let piece = 2_400
 
@@ -39,7 +43,7 @@ public final class AudioSetDecoder: SoundDecoder, @unchecked Sendable {
     /// The place `skip` or `back` goes to, from when it is asked to when it is made.
     private var going: Cursor?
     private var asked = 0
-    private var wanted: (cursor: Cursor, number: Int)?
+    private var wanted: (cursor: Cursor, back: Bool, number: Int)?
     private var loops: (loops: Bool, heard: Int64)?
 
     init(set: AudioSet, from start: Cursor, loops: Bool, channels: Int = 2, ringCount: Int = 1, open: @escaping AudioSetMixer.Opener,
@@ -91,24 +95,24 @@ public final class AudioSetDecoder: SoundDecoder, @unchecked Sendable {
         locked {
             if let going { return going }
             // A device's clock runs on past the last frame it was given: nothing past what it took is heard.
-            let heard = min(max(0, frame), rings[0].framesRead + Self.margin)
+            let heard = min(max(0, frame), rings[0].framesRead + Self.beyond)
             let mark = marks.last { $0.isMove || $0.frame <= heard } ?? marks[0]
             return set.timeline.advanced(mark.cursor, by: Int(max(0, heard - mark.frame)), loops: mark.loops)
         }
     }
 
     /// Spec 13 §9, `skip` and `back`.
-    func move(to cursor: Cursor) {
+    func move(to cursor: Cursor, back: Bool = false) {
         locked {
             asked += 1
             going = cursor
-            wanted = (cursor, asked)
+            wanted = (cursor, back, asked)
         }
     }
 
     /// Spec 13 §9, At the end — the end action as it is from `frame`, the frame heard now.
     func setLoop(_ loop: Bool, heard frame: Int64) {
-        locked { loops = (loop, min(max(0, frame), rings[0].framesRead + Self.margin)) }
+        locked { loops = (loop, min(max(0, frame), rings[0].framesRead + Self.beyond)) }
     }
 
     // MARK: - Its thread
@@ -117,7 +121,7 @@ public final class AudioSetDecoder: SoundDecoder, @unchecked Sendable {
         let mixer = AudioSetMixer(set: set, from: first, loops: startLoops, channels: channels, open: open)
         defer { mixer.close() }
         while running.load(ordering: .relaxed), !mixer.isPrimed { Thread.sleep(forTimeInterval: 0.002) }
-        var opening: (move: AudioSetMixer.Opening, cursor: Cursor, number: Int)?
+        var opening: (move: AudioSetMixer.Opening, cursor: Cursor, back: Bool, number: Int)?
         defer { opening?.move.close() }
         // What is made and not in every ring yet, and the frame it starts at.
         var pending: [Float] = []
@@ -135,10 +139,17 @@ public final class AudioSetDecoder: SoundDecoder, @unchecked Sendable {
             let kept = max(0, Int(frame - pendingStart)) * channels
             if kept < pending.count { pending.removeLast(pending.count - kept) }
         }
+        // What each device had taken when last looked at, and the most any took between two looks.
+        var taken = rings.map(\.framesRead), most: Int64 = 0
         /// The first frame that may be written again.
-        func soonest() -> Int64 { (rings.map(\.framesRead).max() ?? 0) + Self.margin }
+        func soonest() -> Int64 { (rings.map(\.framesRead).max() ?? 0) + max(Self.margin, most + Self.spare) }
 
         while running.load(ordering: .relaxed) {
+            for (i, ring) in rings.enumerated() {
+                let now = ring.framesRead
+                most = max(most, now - taken[i])
+                taken[i] = now
+            }
             let (change, move) = locked {
                 defer { loops = nil; wanted = nil }
                 return (loops, wanted)
@@ -146,10 +157,10 @@ public final class AudioSetDecoder: SoundDecoder, @unchecked Sendable {
             if let change, let made = mixer.setLoop(change.loops, heard: change.heard, from: soonest()) { takeBack(to: made.frame, blending: made.blends) }
             if let move {
                 opening?.move.close()
-                opening = (mixer.opening(for: move.cursor), move.cursor, move.number)
+                opening = (mixer.opening(for: move.cursor), move.cursor, move.back, move.number)
             }
             if let next = opening, next.move.isDone {
-                takeBack(to: mixer.move(to: next.cursor, next.move, from: soonest()), blending: false)
+                takeBack(to: mixer.move(to: next.cursor, next.move, from: soonest(), back: next.back), blending: false)
                 opening = nil
                 locked {
                     marks = mixer.marks

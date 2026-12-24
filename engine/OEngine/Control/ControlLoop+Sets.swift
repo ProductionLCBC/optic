@@ -29,8 +29,9 @@ extension ControlLoop {
 
     /// Spec 13 §9 — a set's sound from a place in it. "Each file is found by its
     /// id when its turn comes, so a song moved in the Finder meanwhile still
-    /// plays": where the last build had it, else where it was as the write
-    /// landed, asked for off this thread.
+    /// plays": where the last build had it, asked for off this thread; where it
+    /// was as the write landed while no build has named it yet. A file that is
+    /// known to hold something else now isn't it.
     func setDecoder(_ m: MediaRuntime, _ playing: SetRuntime, from cursor: AudioSetTimeline.Cursor, rings: Int, channel: Int) -> AudioSetDecoder {
         let then = Dictionary(playing.set.songs.compactMap { song in
             songURL(song.ref, library: library, machine: machine, folders: media).map { (song.ref, $0) }
@@ -38,13 +39,11 @@ extension ControlLoop {
         let log = self.log
         let name = m.entry?.fileTitle ?? m.ref
         return AudioSetDecoder(set: playing.set, from: cursor, loops: m.endBehavior == .loop, ringCount: rings, find: { [weak self] id in
-            var places: [URL] = []
-            if let self {
-                let roots = publishedRoots
-                if let now = songURL(id, library: roots.library, machine: roots.machine, folders: publishedMedia.folders) { places.append(now) }
-            }
-            if let was = then[id], !places.contains(was) { places.append(was) }
-            return places
+            guard let self else { return [] }
+            let roots = publishedRoots, known = publishedMedia
+            guard MediaResolver.entry(for: id, library: roots.library.mediaIndex, machine: roots.machine.mediaLocal) != nil else { return then[id].map { [$0] } ?? [] }
+            guard MediaResolver.ownPresence(of: id, library: roots.library.mediaIndex, machine: roots.machine.mediaLocal, state: { known.files[$0] ?? .absent }) == .ok else { return [] }
+            return songURL(id, library: roots.library, machine: roots.machine, folders: known.folders).map { [$0] } ?? []
         }, unreadable: { song in
             // Spec 13 §9 — "the channel's `errors` badge names it" (Spec 10 §3: the engine's errors, as it logs them).
             log.error("channel \(channel): the song \(song.label) of \(name) can't be read, so it is skipped")
@@ -115,18 +114,19 @@ extension ControlLoop {
     /// Spec 13 §9 — "`channel N skip` and `back` move between songs": over one
     /// second while the set plays; paused or stopped, "The same place, paused",
     /// where a seek would put it but with nothing of the song before. Nothing
-    /// where there is no song to go to.
-    func track(channel: Int, direction: TrackDirection, frame: Int64) {
+    /// where there is no song to go to; one that was stopped is at its
+    /// beginning, and paused there.
+    func track(channel: Int, direction: TrackDirection, fromStart: Bool, frame: Int64) {
         guard var rt = model.channels[channel], case .media(var m) = rt.live, let playing = m.set, !m.missing, !m.parkedOpen,
-              let instance = model.state.channels[channel]?.content.media, instance.ref == m.ref,
-              let to = playing.timeline.moved(direction, from: setCursor(m, playing, at: frame), loops: m.loops) else { return }
-        // A Clear that came at its end has cleared the channel; one that is to come counts from the new place.
+              let instance = model.state.channels[channel]?.content.media, instance.ref == m.ref else { return }
+        let start = AudioSetTimeline.Cursor(position: 0)
+        guard let to = playing.timeline.moved(direction, from: fromStart ? start : setCursor(m, playing, at: frame), loops: m.loops) ?? (fromStart ? start : nil) else { return }
         guard m.transport == .playing, instance.transport == .playing, m.pendingSeek == nil else {
             beginSeek(channel: channel, targetMs: Self.milliseconds(to), holdsPoster: false, frame: frame, cursor: to)
             return
         }
         anchor(&m, at: to, frame: frame)
-        (m.audioDecoder as? AudioSetDecoder)?.move(to: to)
+        (m.audioDecoder as? AudioSetDecoder)?.move(to: to, back: direction == .back)
         rt.live = .media(m)
         model.channels[channel] = rt
     }

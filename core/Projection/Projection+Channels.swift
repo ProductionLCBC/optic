@@ -378,12 +378,13 @@ extension Fold {
     mutating func track(_ number: Int, _ direction: TrackDirection) -> Bool {
         guard var channel = state.channels[number], var media = channel.content.media, !media.missing,
               MediaResolver.resolve(media.ref, library: context.library, machine: context.machine)?.entry.kind == .audioSet else { return false }
-        if media.transport == .stopped {
+        let stopped = media.transport == .stopped
+        if stopped {
             media.transport = .paused
             channel.content = .media(media)
             state.channels[number] = channel
         }
-        effects.append(.track(channel: number, direction: direction))
+        effects.append(.track(channel: number, direction: direction, fromStart: stopped))
         return true
     }
 
