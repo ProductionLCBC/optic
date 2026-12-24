@@ -1220,6 +1220,9 @@ public final class ControlLoop: @unchecked Sendable {
             handleTransition(e, frame: frame)
         case .seek(let channel, let ms):
             seek(channel: channel, positionMs: Double(ms), frame: frame)
+        case .track:
+            // Spec 13 §9 — the engine plays audio sets, and moves in them, with Area 33's third stage.
+            break
         case .steppedOn(let channel, let dropped):
             // Spec 3 §4 — "the engine cuts that content out immediately".
             guard var rt = model.channels[channel] else { return }
