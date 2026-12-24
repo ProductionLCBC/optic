@@ -99,6 +99,50 @@
     "transition": { "audioMs": 0, "audioOffsetMs": 0, "ms": 0 },
     "type": "event"
   },
+  "channels.waits": {
+    "attributes": {
+      "audioTransition": {
+        "origin": "default",
+        "value": { "ref": 1 }
+      },
+      "chase": { "origin": "default", "value": false },
+      "gain": { "origin": "default", "value": 0 },
+      "grade": { "origin": "default", "value": 0 },
+      "transition": {
+        "origin": "default",
+        "value": { "ref": 1 }
+      }
+    },
+    "channel": 3,
+    "content": {
+      "durationMs": 2000,
+      "endBehavior": "hold",
+      "endOffsetMs": null,
+      "endStartMs": 2000,
+      "endTransition": null,
+      "hasAudio": false,
+      "hasPicture": true,
+      "kind": "media",
+      "label": "dawn.mp4",
+      "loop": false,
+      "missing": false,
+      "positionMs": 0,
+      "ref": "sha256:55c84469c37e1e6a72a9b8938422cd6536b302b583a5c127241c8304246f3527",
+      "timecode": {
+        "drop": true,
+        "rate": { "den": 1001, "num": 30000 },
+        "startTc": "05:00:00:00",
+        "state": "waiting"
+      }
+    },
+    "lock": false,
+    "provenance": { "kind": "source", "source": "ui" },
+    "seq": 0,
+    "state": "held",
+    "topic": "channels",
+    "transition": { "audioMs": 0, "audioOffsetMs": 0, "ms": 0 },
+    "type": "event"
+  },
   "commands.fire": {
     "command": {
       "channel": 1,

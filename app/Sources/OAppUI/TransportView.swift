@@ -131,6 +131,7 @@ final class TransportView: Surface {
         for view in [header, scrubber, elapsed, remaining, start, back, playPause, ahead, stop, atEnd, ending, clearLine, play, pause, none] as [NSView] {
             addSubview(view)
         }
+        timecodeState.alignment = .right
         timecodeState.isHidden = true
         keepPlaying.isHidden = true
         addSubview(timecodeState, positioned: .above, relativeTo: header)

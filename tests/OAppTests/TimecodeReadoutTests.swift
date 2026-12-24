@@ -123,4 +123,16 @@ final class TimecodeReadoutTests: XCTestCase {
         XCTAssertEqual(off.remaining.map(ShowWording.remaining), "Timecode off")
         XCTAssertEqual(off.buttons.first, .play, "held while it is off: Play, as for anything that isn't playing")
     }
+
+    /// The `channels` event of a file that follows, as the engine itself sends it (`EngineContractTests` records it).
+    func test_theEnginesOwnEventIsRead() throws {
+        let store = ShowStore()
+        store.connected(.test())
+        store.apply(state: try RecordedAPI.load("state"), now: 0)
+        store.apply(event: "channels", try RecordedAPI.event("channels.waits"), now: 0)
+        let code = try XCTUnwrap(store.channels[3]?.content?.timecode)
+        XCTAssertEqual(code.state, .waiting)
+        XCTAssertEqual(code.start.tc, "05:00:00:00")
+        XCTAssertEqual(code.start.typedRate, .fps2997Drop)
+    }
 }

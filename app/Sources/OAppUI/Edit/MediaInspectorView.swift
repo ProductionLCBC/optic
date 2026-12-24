@@ -258,6 +258,9 @@ final class MediaInspectorView: Surface {
     static let endTags: [(tag: Int, choice: InOutInspector.EndChoice?)] = [(-1, nil), (0, .loop), (1, .hold), (2, .clear)]
     /// The Clear with pop-up's tags besides each transition's number.
     static let itemsDefaultTag = -2, channelsTag = -1
+    private static let separatorTag = -100
+    /// The width the Timecode rows' own choices need, whichever is chosen, so the rows stand still.
+    private var timecodeChoices: CGFloat = 0
     /// "its reason in red where the length stands for three seconds" (G-97).
     static let refusalSeconds: TimeInterval = 3
 
@@ -574,9 +577,16 @@ final class MediaInspectorView: Surface {
         func add(_ popup: NSPopUpButton, _ title: String, tag: Int) {
             popup.menu?.addItem(withTitle: title, action: nil, keyEquivalent: "").tag = tag
         }
+        // A line between the default and the choices holds a tag of its own: at 0 it would be Loop's, Off's or Freeze's, and
+        // the pop-up would show nothing for them.
+        func separate(_ popup: NSPopUpButton) {
+            let line = NSMenuItem.separator()
+            line.tag = Self.separatorTag
+            popup.menu?.addItem(line)
+        }
         if inspector.purpose == .write {
             add(endAction, Strings.text(.inspectorAtEndItemsDefault, Self.words(inspector.itemEnd)), tag: -1)
-            endAction.menu?.addItem(.separator())
+            separate(endAction)
         }
         for (tag, choice) in Self.endTags {
             if let choice { add(endAction, Self.words(choice), tag: tag) }
@@ -585,20 +595,22 @@ final class MediaInspectorView: Surface {
         if inspector.purpose == .write {
             add(follow, Strings.text(.inspectorAtEndItemsDefault, Self.words(inspector.itemFollow, short: true)), tag: -1)
             add(stop, Strings.text(.inspectorAtEndItemsDefault, Self.words(inspector.itemStop, short: true)), tag: -1)
-            for popup in [follow, stop] { popup.menu?.addItem(.separator()) }
+            for popup in [follow, stop] { separate(popup) }
         }
         for (tag, choice) in Self.followTags { if let choice { add(follow, Self.words(choice), tag: tag) } }
         for (tag, choice) in Self.stopTags { if let choice { add(stop, Self.words(choice), tag: tag) } }
+        timecodeChoices = (InOutInspector.FollowChoice.allCases.map { Self.words($0) } + InOutInspector.StopChoice.allCases.map { Self.words($0) })
+            .map { PickerPopUp.width(of: $0) }.max() ?? 0
         if inspector.purpose == .write {
             add(clearTransition, Strings.text(.inspectorItemsDefault), tag: Self.itemsDefaultTag)
-            clearTransition.menu?.addItem(.separator())
+            separate(clearTransition)
         }
         add(clearTransition, Strings.text(.inspectorChannelsTransition), tag: Self.channelsTag)
         if !inspector.choosesChannelsTransition, let channels = clearTransition.menu?.item(withTag: Self.channelsTag) {
             channels.isEnabled = false
             channels.toolTip = Strings.text(.inspectorItemNamesTransition)
         }
-        clearTransition.menu?.addItem(.separator())
+        separate(clearTransition)
         let pixels = transitions.filter { $0.type.appliesToPixels }.sorted { $0.number < $1.number }
         for transition in pixels { add(clearTransition, Self.name(transition), tag: transition.number) }
         if case .own(let own) = inspector.clearTransition, !pixels.contains(where: { $0.number == own.ref }) {
@@ -906,7 +918,7 @@ final class MediaInspectorView: Surface {
         if follow.selectedItem?.tag != followTag { follow.selectItem(withTag: followTag) }
         follow.dimsTitle = inspector.followIsItems
         follow.isEnabled = inspector.takesTimecode
-        follow.toolTip = never
+        follow.toolTip = never ?? (inspector.followIsItems ? follow.titleOfSelectedItem : nil)
         follow.setAccessibilityHelp(never)
         let without = inspector.followsTimecode ? nil : never ?? Strings.text(.inspectorDoesntFollow)
         followField.isEnabled = inspector.followsTimecode
@@ -920,7 +932,7 @@ final class MediaInspectorView: Surface {
         if stop.selectedItem?.tag != stopTag { stop.selectItem(withTag: stopTag) }
         stop.dimsTitle = inspector.stopIsItems
         stop.isEnabled = inspector.followsTimecode
-        stop.toolTip = without
+        stop.toolTip = without ?? (inspector.stopIsItems ? stop.titleOfSelectedItem : nil)
         stop.setAccessibilityHelp(without)
         stopField.isEnabled = inspector.takesRunOn
         stopField.toolTip = without
@@ -978,10 +990,12 @@ final class MediaInspectorView: Surface {
         startsField.frame = NSRect(x: labelColumn, y: y, width: startsWidth, height: row)
         let wordsX = startsField.frame.maxX + gap
         beforeEnd.frame = NSRect(x: wordsX, y: y + (row - 16) / 2, width: max(0, min(Kit.width(of: beforeEnd), w - wordsX)), height: 16)
-        // Timecode and When it stops: the pop-up, its field, its words; the pop-ups give way where a language's words or
-        // labels need the room.
-        let words = max(Kit.width(of: afterStart), Kit.width(of: thenFreezes))
-        let pop = max(120, min(Self.timecodeWidth, w - labelColumn - Self.fieldWidth - 2 * gap - words))
+        // Timecode and When it stops: the pop-up, its field, its words. In a language whose choices are longer the pop-ups
+        // widen to them, and the words, which the fields' labels say too, go where there is no room for them whole.
+        let most = w - labelColumn - Self.fieldWidth - gap
+        let pop = min(most, max(Self.timecodeWidth, timecodeChoices))
+        let words = max(Kit.width(of: afterStart), Kit.width(of: thenFreezes)), left = most - pop - gap
+        for each in [afterStart, thenFreezes] { each.alphaValue = words <= left ? 1 : 0 }
         for (label, popup, field, after) in [(followLabel, follow, followField, afterStart), (stopLabel, stop, stopField, thenFreezes)] {
             y += row + Kit.rowGap
             label.frame = NSRect(x: 0, y: y + (row - 16) / 2, width: labelColumn - gap, height: 16)

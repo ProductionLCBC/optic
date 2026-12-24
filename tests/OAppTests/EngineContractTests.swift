@@ -90,6 +90,8 @@ final class EngineContractTests: XCTestCase {
         try RecordedAPI.check("versions-42", try answer("versions", ["list": .number(42)]))
         try RecordedAPI.check("snapshots", try answer("snapshots"))
         try RecordedAPI.check("thumbnails-42", try answer("thumbnails", ["list": .number(42)]))
+        // Spec 10 §3 as corrected 2026-12-23 (Area 30) — where a playlist's songs start.
+        try RecordedAPI.check("timecodeStarts", try answer("timecodeStarts", ["playlist": .string(Recorded.sunday)]))
         // Spec 10 §3 as corrected 2026-12-08 (Area 28) — the `commands` query: the lines kept, as the topic sent them.
         try RecordedAPI.check("commands", try answer("commands"))
     }
@@ -163,6 +165,10 @@ final class EngineContractTests: XCTestCase {
         try run(#"edit clocks timecode.input {"channel": 1, "device": "BlackHole2ch_UID", "kind": "ltc"}"#)
         engine.headless.timecode.play("01:02:11:00")
         try keep("timecode.running", "timecode") { $0["state"] == .string("running") }
+        // A file set to follow, waiting for its start.
+        let video = try XCTUnwrap(try answer("media")["media"]?.arrayValue?.compactMap(\.objectValue).first { $0["kind"] == .string("video") }?["id"]?.stringValue)
+        try run("channel 3 write media \(video) timecode at 05:00:00:00 rate 29.97df onstop runon 0:05")
+        try keep("channels.waits", "channels") { $0["channel"] == .number(3) && $0["content"]?["timecode"] != nil }
 
         try RecordedAPI.check("events", events)
     }

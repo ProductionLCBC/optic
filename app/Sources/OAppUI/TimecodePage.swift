@@ -82,7 +82,7 @@ struct TimecodePage: View {
                         Capsule().fill(Palette.ui(Palette.outputting)).frame(width: 96 * level)
                     }
                     .frame(width: 96, height: 4).padding(.leading, 4).accessibilityHidden(true)
-                    Text(Strings.text(.settingsTimecodeLevel, Int(db.rounded()).formatted())).font(AppFonts.ui(.body, digits: .tabular)).foregroundColor(Palette.ui(Palette.dimText))
+                    Text(Strings.text(.settingsTimecodeLevel, Int(db.rounded()).formatted().replacingOccurrences(of: "-", with: "−"))).font(AppFonts.ui(.body, digits: .tabular)).foregroundColor(Palette.ui(Palette.dimText))
                 }
             }
             .frame(height: Kit.Height.regular)

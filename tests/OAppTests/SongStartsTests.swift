@@ -23,11 +23,16 @@ final class SongStartsTests: XCTestCase {
         ])]
     }
 
-    func test_theAnswerIsReadByItem() {
+    func test_theAnswerIsReadByItem() throws {
         let songs = SongStart.all(answer: answer("a"))
         XCTAssertEqual(songs["a"], SongStart(uses: true, start: TimecodeStart(tc: "02:00:00:00"), hour: 2))
         XCTAssertEqual(songs["gone"], SongStart(uses: false))
         XCTAssertEqual(SongStart.all(answer: [:]), [:])
+        // As the engine itself answers (`EngineContractTests` records it): every item but the headers, in order.
+        let recorded = SongStart.all(answer: try RecordedAPI.load("timecodeStarts"))
+        let songs42 = try playlist().items.filter { if case .header = $0.kind { return false } else { return true } }
+        XCTAssertEqual(Set(recorded.keys), Set(songs42.map { $0.uuid.uuidString.lowercased() }))
+        XCTAssertEqual(recorded[songs42[0].uuid.uuidString.lowercased()]?.start?.tc, "01:00:00:00")
     }
 
     /// "A playlist item whose song uses timecode shows its start, dim, at its row's right."

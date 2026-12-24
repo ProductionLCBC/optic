@@ -191,6 +191,11 @@ class PickerPopUp: NSPopUpButton {
     /// Auto layout and `fittingSize` read what it draws: Spec 10 §4's picker button.
     override var intrinsicContentSize: NSSize { fitting }
 
+    /// The width a title at the picker's own size needs, with its chevron.
+    static func width(of title: String) -> CGFloat {
+        ceil((title as NSString).size(withAttributes: [.font: AppFonts.font(.secondary, .medium)]).width) + 10 + 22
+    }
+
     /// The width its chosen value and chevron need.
     var fitting: NSSize {
         var words = (ownTitle as NSString).size(withAttributes: [.font: AppFonts.font(textSize, .medium)]).width
