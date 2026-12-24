@@ -39,7 +39,7 @@ final class EngineSessionTests: XCTestCase {
         XCTAssertEqual(transport.sent.map { $0["type"]?.stringValue }, ["subscribe", "query", "query", "query", "query"])
         XCTAssertEqual(transport.sent.first?["topics"]?.arrayValue?.compactMap(\.stringValue), EngineSession.topics)
         XCTAssertEqual(transport.queries, ["state", "catalog", "media", "commands"])
-        for topic in ["live", "channels", "outputs", "audio", "popups", "timers", "library", "media", "history", "saving", "thumbnails", "engine", "devices", "metrics", "commands"] {
+        for topic in ["live", "channels", "outputs", "audio", "popups", "timers", "library", "media", "history", "saving", "thumbnails", "engine", "devices", "metrics", "commands", "timecode"] {
             XCTAssertTrue(EngineSession.topics.contains(topic), "Spec 10 §3's table names \(topic)")
         }
         XCTAssertTrue(store.isConnected)

@@ -560,6 +560,12 @@ public final class EngineProcess: @unchecked Sendable {
         if let live = published.live.answer(query: address, frame: published.frame, rate: engine.pacing.masterRate) { return live }
         // Spec 6 §8 — the timers, the popups and a channel's remaining time.
         if let variable = engine.control.answerVariables(query: address) { return variable }
+        // Spec 12 §6 — timecode's state and position.
+        switch address {
+        case "/o/timecode/state": return OSCFeedback.timecodeState(engine.control.publishedTimecode.state.rawValue)
+        case OSCFeedback.timecodePositionAddress: return OSCFeedback.timecodePosition(engine.control.publishedTimecode.label)
+        default: break
+        }
         let state = engine.control.publishedState
         let parts = address.split(separator: "/").map(String.init)
         guard parts.count >= 3, parts[0] == "o", let number = Int(parts[2]) else { return nil }

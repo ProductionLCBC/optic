@@ -19,7 +19,7 @@ public final class EngineSession {
     /// for the announcements of §15 (Area 13 reading: the `live` event
     /// carries none).
     public static let topics = ["live", "channels", "outputs", "audio", "popups", "timers", "library", "media", "history", "saving",
-                                "thumbnails", "engine", "devices", "metrics", "commands"]
+                                "thumbnails", "engine", "devices", "metrics", "commands", "timecode"]
 
     public let hello: Hello
     private let link: EngineLink

@@ -41,7 +41,8 @@ public final class SystemDevices: DeviceLister, @unchecked Sendable {
     }
 
     public func devices() -> DetectedDevices {
-        DetectedDevices(screens: keptScreens, ports: Self.readPorts(), audio: HALOutputDevice.outputDevices())
+        DetectedDevices(screens: keptScreens, ports: Self.readPorts(), audio: HALOutputDevice.outputDevices(),
+                        audioInputs: HALOutputDevice.inputDevices())
     }
 
     /// Spec 10 §3, the `devices` topic — "when ... an audio device comes or

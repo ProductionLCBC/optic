@@ -129,6 +129,22 @@ final class OSCServerTests: XCTestCase {
         server.feedback([OSCFeedback.channelRemaining(1, ms: 5000)])
         XCTAssertNotNil(client.receive(timeout: 2), "subscribed: delivered")
     }
+
+    /// Spec 12 §6 — "`/o/timecode/state` `s` on change, and `/o/timecode/position` ... once a second while it runs, to clients that subscribe to it".
+    func test_timecodesPositionNeedsASubscriptionAndItsStateDoesnt() throws {
+        try client.send(OSCMessage("/o/register", [.string("127.0.0.1"), .int32(Int32(client.port))]).encoded(), to: server.boundPort)
+        XCTAssertTrue(waitUntil(5) { server.liveRegistrations.count == 1 })
+        let position = OSCFeedback.timecodePosition(TimecodeLabel("01:02:11:08"))
+        server.feedback([position, OSCFeedback.timecodeState("running")])
+        let first = try XCTUnwrap(client.receive(timeout: 5))
+        XCTAssertEqual(OSCPacket.decode(first), .success(.message(OSCMessage("/o/timecode/state", [.string("running")]))))
+        XCTAssertNil(client.receive(timeout: 0.3), "not subscribed: no position")
+        try client.send(OSCMessage("/o/subscribe", [.string("/o/timecode/position")]).encoded(), to: server.boundPort)
+        Thread.sleep(forTimeInterval: 0.1)
+        server.feedback([position])
+        let second = try XCTUnwrap(client.receive(timeout: 2))
+        XCTAssertEqual(OSCPacket.decode(second), .success(.message(OSCMessage("/o/timecode/position", [.string("01:02:11:08")]))))
+    }
 }
 
 /// A plain UDP socket for the tests: send to the server, receive replies.

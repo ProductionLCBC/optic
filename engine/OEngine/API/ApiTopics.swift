@@ -157,10 +157,30 @@ enum ApiEvents {
         ], seq: seq)
     }
 
+    // MARK: - timecode
+
+    /// Spec 12 §6 — `{ "type": "event", "topic": "timecode", "on": true, "state":
+    /// "running", "input": { … }, "offsetMs": 0, "tc": "01:02:11:08", "rate": {
+    /// "num": 30000, "den": 1001 }, "drop": true, "levelDb": -12.5, "seq": 4822 }`.
+    /// What there is none of is null.
+    static func timecode(in snapshot: ApiSnapshot, seq: Int) -> JSONValue {
+        let status = snapshot.timecode
+        return event("timecode", [
+            "on": .bool(status.on),
+            "state": .string(status.state.rawValue),
+            "input": status.input.flatMap { try? JSONCoding.encode($0) } ?? .null,
+            "offsetMs": .number(Double(status.offsetMs)),
+            "tc": status.label.map { .string($0.description) } ?? .null,
+            "rate": status.rate.map { .object(["num": .number(Double($0.rate.num)), "den": .number(Double($0.rate.den))]) } ?? .null,
+            "drop": status.rate.map { .bool($0.drop) } ?? .null,
+            "levelDb": status.levelDb.map { .number(($0 * 10).rounded() / 10) } ?? .null,
+        ], seq: seq)
+    }
+
     // MARK: - Everything, now
 
     /// Spec 10 §3, the `state` query — "the `live`, `channels`, `popups`,
-    /// `outputs` and `audio` events as their topics would send them now".
+    /// `outputs`, `audio` and `timecode` events as their topics would send them now".
     static func all(in snapshot: ApiSnapshot) -> [JSONValue] {
         var events = [snapshot.liveEvent]
         let channels = Set(snapshot.library.channels.map(\.number)).union(snapshot.state.channels.keys)
@@ -169,6 +189,7 @@ enum ApiEvents {
         events += snapshot.machine.outputs.sorted { $0.number < $1.number }.map { output($0, in: snapshot, seq: snapshot.seq) }
         events += snapshot.machine.stacks.sorted { $0.number < $1.number }.map { stack($0, in: snapshot, seq: snapshot.seq) }
         events += snapshot.machine.audioOutputs.sorted { $0.number < $1.number }.map { audio($0, in: snapshot, seq: snapshot.seq) }
+        events.append(timecode(in: snapshot, seq: snapshot.seq))
         return events
     }
 
@@ -208,6 +229,8 @@ final class ApiTopics {
     private var stacks: [Int: StackState] = [:]
     private var audio: [Int: [String]] = [:]
     private var popups: [Int: String] = [:]
+    private var timecode: TimecodeStatus?
+    private var timecodeSecond: Int64 = .min
 
     /// Spec 2 §9 as corrected 2026-12-08 (Area 28) — the `commands` topic
     /// "sends each line of the command log once, as it is written ..., with
@@ -302,6 +325,24 @@ final class ApiTopics {
                 if primed { publisher.publish(ApiEvents.audio(output, in: snapshot, seq: snapshot.seq)) }
             }
         }
+        publishTimecode(snapshot, to: publisher)
         primed = true
+    }
+
+    /// Spec 12 §6 — "**The `timecode` topic**, on subscribe, on change, and
+    /// once a second while timecode runs; the app counts between". The label
+    /// running on is no change, nor is the level by itself: it goes with the
+    /// second's event, also while nothing on the input reads as timecode, for
+    /// Settings to show (§7). Kept as the topic's current value, for a new subscriber.
+    private func publishTimecode(_ snapshot: ApiSnapshot, to publisher: EnginePublisher) {
+        var said = snapshot.timecode
+        said.levelDb = nil
+        if said.state == .running { said.label = nil }
+        let second = snapshot.rate.num > 0 ? snapshot.frame * Int64(snapshot.rate.den) / Int64(snapshot.rate.num) : 0
+        let due = second != timecodeSecond && (said.state == .running || snapshot.timecode.levelDb != nil)
+        guard said != timecode || due else { return }
+        timecode = said
+        timecodeSecond = second
+        publisher.publish(current: ApiEvents.timecode(in: snapshot, seq: snapshot.seq))
     }
 }

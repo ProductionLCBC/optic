@@ -69,6 +69,8 @@ public final class ControlLoop: @unchecked Sendable {
     /// Spec 4 §11 as corrected 2026-11-30 — each sounding instance's clock-device host time as read at a frame, which
     /// later frames advance one tick each; keyed by its clock instance, dropped with its sound and on a resume.
     var frameLocks: [ObjectIdentifier: FrameLock] = [:]
+    /// Spec 12 §2 — this Mac's timecode: its source, the rule for what counts, and what this build made of it.
+    var timecode = TimecodeDesk()
     /// Spec 5 §2 — the `library` events of this build, in order, for the
     /// engine to publish once the plan is built. Reset every build.
     public internal(set) var lastLibraryEvents: [LibraryEvent] = []
@@ -416,6 +418,14 @@ public final class ControlLoop: @unchecked Sendable {
     private var liveSnapshot: (live: LiveSnapshot, frame: Int)?
     private var timersSnapshot: [Int: TimerReading] = [:]
     private var remainingSnapshot: [Int: Int] = [:]
+    private var timecodeSnapshot = TimecodeStatus()
+
+    /// Spec 12 §6 — timecode as the last build left it, for `/o/query` and other threads.
+    public var publishedTimecode: TimecodeStatus {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return timecodeSnapshot
+    }
 
     /// Spec 2 §6 — "Any client may ask for a current value with `/o/query` ...
     /// and receives the feedback message once": `/o/timer/N` (an unset
@@ -629,6 +639,8 @@ public final class ControlLoop: @unchecked Sendable {
         // Spec 10 §12 — an unlock or a reset the keeper passed, before the queued groups: a command sent after its
         // `ok` finds the station unlocked.
         absorbLock(frame: frame, now: now)
+        // Spec 12 §2 — timecode as it is now, before the commands that ask about it.
+        readTimecode(frame: frame)
         for group in groups { run(group, frame: frame, now: now) }
         playPastEndStart(frame: frame, now: now)
         // Spec 5 §2 — the writes that are due, planned here and carried out on the writer's queue.
@@ -663,6 +675,8 @@ public final class ControlLoop: @unchecked Sendable {
         // Spec 8 §2 — missing state, worked out again when the indexes or what is known of the files changed.
         refreshMedia()
         updateLive(frame: frame)
+        // Spec 12 §5 — the source follows the switch and the input this build's commands left.
+        applyTimecode(frame: frame)
         syncTransports(frame)
         reconcileGrades(frame)
         updateTimerFeedback(frame: frame)
@@ -680,6 +694,7 @@ public final class ControlLoop: @unchecked Sendable {
         liveSnapshot = (lastLive, Int(frame))
         timersSnapshot = timerReadings(at: frame)
         remainingSnapshot = remaining
+        timecodeSnapshot = timecode.status
         stateLock.unlock()
         builtAt.store(now.nanoseconds, ordering: .releasing)
         return plan

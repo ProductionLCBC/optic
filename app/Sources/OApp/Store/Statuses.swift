@@ -387,6 +387,48 @@ public struct TimerStatus: Equatable, Sendable {
     public var isRunning: Bool { state == "running" }
 }
 
+// MARK: - timecode (Spec 12 §6)
+
+/// Spec 12 §6, the `timecode` topic — whether files follow it, this Mac's
+/// input, its state, and the newest label as read, which "the app counts between"
+/// the once-a-second events.
+public struct TimecodeStatus: Equatable, Sendable {
+    /// "`noInput`, `absent` (the device isn't there), `notAllowed`, `silent`
+    /// (nothing that reads as timecode since the input opened), `stopped` or `running`."
+    public enum State: String, Sendable {
+        case noInput, absent, notAllowed, silent, stopped, running
+    }
+
+    public var on: Bool
+    public var state: State
+    public var input: TimecodeInput?
+    public var offsetMs: Int
+    /// The label as read; the last one while it is stopped.
+    public var label: TimecodeLabel?
+    public var rate: TimecodeRate?
+    /// LTC's level, in dBFS.
+    public var levelDb: Double?
+
+    public init(on: Bool = true, state: State = .noInput, input: TimecodeInput? = nil, offsetMs: Int = 0, label: TimecodeLabel? = nil,
+                rate: TimecodeRate? = nil, levelDb: Double? = nil) {
+        self.on = on
+        self.state = state
+        self.input = input
+        self.offsetMs = offsetMs
+        self.label = label
+        self.rate = rate
+        self.levelDb = levelDb
+    }
+
+    public init?(event: [String: JSONValue]) {
+        guard event.text("topic") == "timecode", let state = event.text("state").flatMap(State.init) else { return nil }
+        let rate = event["rate"].flatMap { try? JSONCoding.decode(FrameRate.self, from: $0) }
+        self.init(on: event.flag("on") ?? true, state: state, input: event["input"].flatMap { try? JSONCoding.decode(TimecodeInput.self, from: $0) },
+                  offsetMs: event.integer("offsetMs") ?? 0, label: event.text("tc").flatMap(TimecodeLabel.init),
+                  rate: rate.flatMap { TimecodeRate(rate: $0, drop: event.flag("drop") ?? false) }, levelDb: event["levelDb"]?.doubleValue)
+    }
+}
+
 // MARK: - history, saving (Spec 9 §5, §7)
 
 /// Spec 9 §5, the `history` topic — the top of each stack: "`text` is the

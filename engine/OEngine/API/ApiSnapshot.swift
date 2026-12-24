@@ -58,6 +58,8 @@ struct ApiSnapshot: Sendable {
     var mediaFiles: [MediaLocation: MediaFileState]
     var mediaTiles: Set<String>
     var tilesFolder: URL?
+    /// Spec 12 §6 — timecode as the build left it.
+    var timecode: TimecodeStatus
 
     /// Control side, after a build.
     init(engine: Engine) {
@@ -103,6 +105,7 @@ struct ApiSnapshot: Sendable {
         mediaFiles = control.mediaFiles
         mediaTiles = control.mediaTiles
         tilesFolder = control.mediaWorker?.tilesFolder
+        timecode = control.timecode.status
     }
 
     /// Spec 7 §6 — "The `live` event", as its topic would send it now.

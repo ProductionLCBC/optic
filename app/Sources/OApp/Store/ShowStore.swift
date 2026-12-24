@@ -13,6 +13,8 @@ public enum StoreChange: Hashable, Sendable {
     case audio
     case popups
     case timers
+    /// Spec 12 §6 — this Mac's timecode.
+    case timecode
     case history
     case saving
     case engine
@@ -64,7 +66,7 @@ public enum StoreMoment: Equatable, Sendable {
 @MainActor
 public final class ShowStore {
     /// The topics whose standing the `state` query answers with (Spec 10 §3).
-    static let stateTopics: Set<String> = ["live", "channels", "outputs", "audio", "popups", "timers"]
+    static let stateTopics: Set<String> = ["live", "channels", "outputs", "audio", "popups", "timers", "timecode"]
 
     // MARK: What the engine reported
 
@@ -80,6 +82,8 @@ public final class ShowStore {
     public private(set) var audio: [Int: AudioStatus] = [:]
     public private(set) var popups: [Int: PopupStatus] = [:]
     public private(set) var timers: [Int: TimerStatus] = [:]
+    /// Spec 12 §6 — this Mac's timecode as the engine last said it.
+    public private(set) var timecode = TimecodeStatus()
     public private(set) var history = HistoryStatus()
     public private(set) var saving = SavingStatus()
     public private(set) var engine = EngineStatus()
@@ -109,6 +113,8 @@ public final class ShowStore {
     public private(set) var channelAt: [Int: TimeInterval] = [:]
     public private(set) var popupAt: [Int: TimeInterval] = [:]
     public private(set) var timerAt: [Int: TimeInterval] = [:]
+    /// When it did: "the app counts between" (Spec 12 §6).
+    public private(set) var timecodeAt: TimeInterval = 0
 
     // MARK: In step with the connection
 
@@ -280,6 +286,11 @@ public final class ShowStore {
             timers[status.slot] = status
             timerAt[status.slot] = now
             changed([.timers])
+        case "timecode":
+            guard let status = TimecodeStatus(event: fields) else { return note("a timecode event couldn't be read") }
+            timecode = status
+            timecodeAt = now
+            changed([.timecode])
         case "history":
             guard let status = HistoryStatus(event: fields) else { return note("a history event couldn't be read") }
             history = status
@@ -373,6 +384,8 @@ public final class ShowStore {
         channelAt = [:]
         popupAt = [:]
         timerAt = [:]
+        timecode = TimecodeStatus()
+        timecodeAt = now
         for value in (answer.items("events") ?? []) + (answer.items("timers") ?? []) {
             guard let fields = value.objectValue, let topic = fields.text("topic") else { continue }
             // The standing alone: nothing in an answer is a moment, apart from the standing live report (below).
@@ -385,11 +398,12 @@ public final class ShowStore {
             case "audio": if let status = AudioStatus(event: fields) { audio[status.number] = status }
             case "popups": if let status = PopupStatus(event: fields) { popups[status.slot] = status; popupAt[status.slot] = now }
             case "timers": if let status = TimerStatus(event: fields) { timers[status.slot] = status; timerAt[status.slot] = now }
+            case "timecode": if let status = TimecodeStatus(event: fields) { timecode = status }
             default: break
             }
         }
         happened(.live(live, standing: true))
-        changed([.live, .channels, .outputs, .stacks, .audio, .popups, .timers])
+        changed([.live, .channels, .outputs, .stacks, .audio, .popups, .timers, .timecode])
     }
 
     /// Spec 10 §3, `catalog`.

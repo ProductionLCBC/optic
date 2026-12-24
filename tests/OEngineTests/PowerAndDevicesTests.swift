@@ -95,6 +95,10 @@ final class SystemDevicesTests: XCTestCase {
             XCTAssertGreaterThan(device.channels, 0, "only devices that can play")
         }
         XCTAssertLessThanOrEqual(devices.audio.filter(\.isDefault).count, 1, "one system default at most")
+        for input in devices.audioInputs {
+            XCTAssertFalse(input.uid.isEmpty)
+            XCTAssertGreaterThan(input.channels, 0, "only devices that can hear")
+        }
         for port in devices.ports {
             XCTAssertTrue(port.device.hasPrefix("decklink:"), port.device)
             XCTAssertFalse(port.name.isEmpty)

@@ -292,6 +292,20 @@
   "popups.cleared": { "clearInMs": null, "popup": 1, "seq": 0, "text": "", "topic": "popups", "type": "event" },
   "popups.set": { "clearInMs": 0, "popup": 1, "seq": 0, "text": "Nursery 14", "topic": "popups", "type": "event" },
   "saving": { "disk": "ok", "lastSnapshot": "2026-10-30-100000", "log": "file", "seq": 0, "topic": "saving", "type": "event", "unsaved": 0 },
+  "timecode.noInput": { "drop": null, "input": null, "levelDb": null, "offsetMs": 0, "on": true, "rate": null, "seq": 0, "state": "noInput", "tc": null, "topic": "timecode", "type": "event" },
+  "timecode.running": {
+    "drop": false,
+    "input": { "channel": 1, "device": "BlackHole2ch_UID", "kind": "ltc" },
+    "levelDb": null,
+    "offsetMs": 0,
+    "on": true,
+    "rate": { "den": 1, "num": 25 },
+    "seq": 0,
+    "state": "running",
+    "tc": "01:02:11:02",
+    "topic": "timecode",
+    "type": "event"
+  },
   "timers.set": { "direction": "down", "seq": 0, "setMs": 300000, "state": "stopped", "text": "5:00", "timer": 1, "topic": "timers", "type": "event", "valueMs": 300000 },
   "timers.up": { "direction": "up", "seq": 0, "setMs": 30000, "state": "stopped", "text": "0:30", "timer": 2, "topic": "timers", "type": "event", "valueMs": 30000 }
 }

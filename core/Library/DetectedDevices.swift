@@ -86,6 +86,33 @@ public struct DetectedAudioDevice: Codable, Equatable, Sendable {
     }
 }
 
+/// Spec 10 §3, the `devices` query — "audio input devices (UID, name, channel
+/// count)", which Settings' Timecode page picks an LTC input from (Spec 12 §7).
+public struct DetectedAudioInput: Codable, Equatable, Sendable {
+    public var uid: String
+    public var name: String
+    public var channels: Int
+
+    public init(uid: String, name: String, channels: Int) {
+        self.uid = uid
+        self.name = name
+        self.channels = channels
+    }
+}
+
+/// Spec 10 §3, the `devices` query — "MIDI sources (unique id, name)", which
+/// Settings' Timecode page picks an MTC input from (Spec 12 §7).
+public struct DetectedMIDISource: Codable, Equatable, Sendable {
+    /// CoreMIDI's unique id, in decimal, as `clocks.json` names it (Spec 12 §4).
+    public var id: String
+    public var name: String
+
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+}
+
 /// Spec 10 §3 — what the `devices` query answers and the `devices` topic
 /// carries; Spec 10 §13 — what first run numbers the outputs from: ports "in
 /// the order the driver lists them", screens in the order the Mac reports them.
@@ -93,11 +120,28 @@ public struct DetectedDevices: Codable, Equatable, Sendable {
     public var screens: [DetectedScreen]
     public var ports: [DetectedPort]
     public var audio: [DetectedAudioDevice]
+    public var audioInputs: [DetectedAudioInput]
+    public var midiSources: [DetectedMIDISource]
 
-    public init(screens: [DetectedScreen] = [], ports: [DetectedPort] = [], audio: [DetectedAudioDevice] = []) {
+    public init(screens: [DetectedScreen] = [], ports: [DetectedPort] = [], audio: [DetectedAudioDevice] = [],
+                audioInputs: [DetectedAudioInput] = [], midiSources: [DetectedMIDISource] = []) {
         self.screens = screens
         self.ports = ports
         self.audio = audio
+        self.audioInputs = audioInputs
+        self.midiSources = midiSources
+    }
+
+    private enum CodingKeys: String, CodingKey { case screens, ports, audio, audioInputs, midiSources }
+
+    /// An engine from before Area 30 lists no inputs.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        screens = try c.decode([DetectedScreen].self, forKey: .screens)
+        ports = try c.decode([DetectedPort].self, forKey: .ports)
+        audio = try c.decode([DetectedAudioDevice].self, forKey: .audio)
+        audioInputs = try c.decodeIfPresent([DetectedAudioInput].self, forKey: .audioInputs) ?? []
+        midiSources = try c.decodeIfPresent([DetectedMIDISource].self, forKey: .midiSources) ?? []
     }
 }
 

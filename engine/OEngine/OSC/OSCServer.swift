@@ -341,6 +341,8 @@ public final class OSCServer: @unchecked Sendable {
         // Spec 6 §8 — the timers, to every target; Spec 2 §6 — the remaining time, to its subscribers.
         messages += control.lastTimerFeedback.map(\.message)
         messages += control.lastRemaining
+        // Spec 12 §6 — timecode's state to every target, its position to its subscribers.
+        messages += control.timecode.feedback
         feedback(messages)
         let rejected = control.lastRejected
         guard !(executed.isEmpty && rejected.isEmpty) else { return }
@@ -372,7 +374,7 @@ public final class OSCServer: @unchecked Sendable {
         lock.unlock()
         for message in messages {
             // Spec 2 §6 — "High-rate feedback is opt-in per address".
-            let highRate = message.address.hasSuffix("/remaining")
+            let highRate = message.address.hasSuffix("/remaining") || message.address == OSCFeedback.timecodePositionAddress
             for peer in peers where !highRate || subscribed[peer.host]?.contains(message.address) == true {
                 send(message, to: peer)
             }

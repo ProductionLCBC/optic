@@ -143,6 +143,26 @@ final class StatusTests: XCTestCase {
         XCTAssertEqual(TimerStatus(event: unset)?.isRunning, false)
     }
 
+    /// Spec 12 §6 — the topic's example, a Mac with no input, and what a later engine might say.
+    func test_timecode() throws {
+        let running = try event(#"""
+        { "type": "event", "topic": "timecode", "on": true, "state": "running",
+          "input": { "kind": "ltc", "device": "BlackHole2ch_UID", "channel": 1 }, "offsetMs": 0,
+          "tc": "01:02:11:08", "rate": { "num": 30000, "den": 1001 }, "drop": true, "levelDb": -12.5, "seq": 4822 }
+        """#)
+        XCTAssertEqual(TimecodeStatus(event: running),
+                       TimecodeStatus(on: true, state: .running, input: .ltc(device: "BlackHole2ch_UID", channel: 1), offsetMs: 0,
+                                      label: TimecodeLabel("01:02:11:08"), rate: .fps2997Drop, levelDb: -12.5))
+        XCTAssertEqual(TimecodeStatus(event: try RecordedAPI.event("timecode.noInput")), TimecodeStatus())
+        let recorded = try XCTUnwrap(TimecodeStatus(event: RecordedAPI.event("timecode.running")), "as the engine sends it")
+        XCTAssertEqual(recorded.state, .running)
+        XCTAssertEqual(recorded.rate, .fps25)
+        XCTAssertEqual(recorded.input, .ltc(device: "BlackHole2ch_UID", channel: 1))
+        var later = running
+        later["state"] = .string("chasing")
+        XCTAssertNil(TimecodeStatus(event: later))
+    }
+
     // MARK: - history, saving, engine
 
     func test_historyNamesTheTopOfEachStackWithItsSource() throws {
