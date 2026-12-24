@@ -376,6 +376,21 @@ final class AudioSetEngineTests: XCTestCase {
         XCTAssertEqual(timing(engine)?.soundFailed, false)
     }
 
+    /// A song's file written over under the same name while the set plays is another file: the walk finds other bytes there,
+    /// so what was put in its place is never heard (found in stage 3's review). It is skipped once five seconds of tries on
+    /// the real clock have passed, as `test_aFileThatGoesWhileItPlays` has it, which this test's faster ticks don't wait for.
+    func test_aSongWrittenOverUnderItsNameIsNotPlayed() throws {
+        // The next song is opened ten seconds ahead, so the first is long enough for that to come after the write over.
+        let engine = try engine(songs: [20, 2, 2])
+        run(engine, "channel 1 write media \(Self.set)")
+        play(engine, 0.5)
+        try wav("Tide.wav", seconds: 2, level: 0.9)
+        let place = try XCTUnwrap(MediaLocation(.mediaRoot, "Tide.wav"))
+        engine.control.mediaFiles[place] = .holds("sha256:" + String(repeating: "9", count: 64))
+        let heard = play(engine, 20.5)
+        XCTAssertFalse(heard.contains { abs($0) > 0.45 }, "nothing of the other file, at \(heard.map { abs($0) }.max() ?? 0)")
+    }
+
     func test_noneOfItsFilesCanBeRead() throws {
         let engine = try engine()
         for name in Self.names { try? Data("not sound".utf8).write(to: folder.appendingPathComponent(name + ".wav")) }
