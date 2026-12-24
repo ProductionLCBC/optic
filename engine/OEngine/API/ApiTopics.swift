@@ -86,6 +86,13 @@ enum ApiEvents {
             fields["endStartMs"] = timing?.endStartMs.map { .number(Double($0)) } ?? .null
             // Spec 10 §3 as corrected 2026-11-30 — "`soundFailed` while its sound couldn't be read (Spec 4 §12)".
             if timing?.soundFailed == true { fields["soundFailed"] = .bool(true) }
+            // Spec 13 §9, Feedback — "A `channels` event of a set gains `song`, on every change", and `songStarts`, "for the
+            // scrubber's marks".
+            if let song = timing?.song {
+                fields["song"] = .object(["place": .number(Double(song.place)), "of": .number(Double(song.of)), "label": .string(song.label),
+                                          "ref": .string(song.ref), "startMs": .number(Double(song.startMs)), "endMs": .number(Double(song.endMs))])
+                fields["songStarts"] = .array(song.starts.map { .number(Double($0)) })
+            }
             return .object(fields)
         case .slide(let slide):
             return .object(["kind": .string("slide"), "ref": .string(slide.ref), "label": label, "hasPicture": .bool(true), "hasAudio": .bool(false)])
@@ -199,6 +206,8 @@ final class ApiTopics {
         /// Spec 10 §3 as corrected 2026-12-08 — where the clear starts moves with the channel's transitions and an edit
         /// to one's length, not only with the channel's state.
         var endStartMs: Int?
+        /// Spec 13 §9 — an audio set's song, "on every change".
+        var song: SetTiming?
     }
 
     private var primed = false
@@ -260,7 +269,7 @@ final class ApiTopics {
             let key = ChannelKey(state: state, label: OSCFeedbackDeriver.label(of: content, library: snapshot.library, machine: snapshot.machine),
                                  picture: entry.map { $0.kind == .video || $0.kind == .image } ?? false, sound: entry?.hasAudio ?? false,
                                  durationMs: timing?.durationMs, playing: timing?.playing ?? false, soundFailed: timing?.soundFailed ?? false,
-                                 endStartMs: timing?.endStartMs)
+                                 endStartMs: timing?.endStartMs, song: timing?.song)
             // "once a second while timed media plays": when the whole second its position is in changes.
             let second = timing.flatMap { $0.playing ? $0.positionMs / 1000 : nil }
             let said = once[number] ?? ApiEvents.ChannelOnce()

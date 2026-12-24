@@ -101,6 +101,12 @@ extension ControlLoop {
             if case .content(let c)? = rt.outgoing, case .media(let m) = c, m.source != nil, let id = m.entry?.id { ids.insert(id) }
             // A sound tail still reads its file (Spec 4 §11 as corrected 2026-11-27).
             for tail in rt.soundTails where tail.media.audioDecoder != nil { if let id = tail.media.entry?.id { ids.insert(id) } }
+            // Spec 13 §9 — "On air are all the songs the set had when it was written: none of them can be deleted until it is
+            // off, one since taken out of the set included."
+            var sets = rt.soundTails.map(\.media)
+            if case .media(let m) = rt.live { sets.append(m) }
+            if case .content(.media(let m))? = rt.outgoing { sets.append(m) }
+            for m in sets { ids.formUnion(m.set?.set.songs.map(\.ref) ?? []) }
         }
         ids.formUnion(sourceFactory.prefetchedIDs)
         return ids

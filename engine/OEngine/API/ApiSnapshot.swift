@@ -15,8 +15,11 @@ public struct MediaTiming: Equatable, Sendable {
     /// Spec 10 §3 as corrected 2026-12-08 (Area 27) — "`endStartMs`, the position past the in-point at which its clear
     /// starts, or would start were Clear its end action, the J cut's earlier start included (Spec 4 §6)".
     public var endStartMs: Int?
+    /// Spec 13 §9 — an audio set's song.
+    public var song: SetTiming?
 
-    public init(durationMs: Int, positionMs: Int, playing: Bool, soundFailed: Bool = false, endStartMs: Int? = nil) {
+    public init(durationMs: Int, positionMs: Int, playing: Bool, soundFailed: Bool = false, endStartMs: Int? = nil, song: SetTiming? = nil) {
+        self.song = song
         self.durationMs = durationMs
         self.positionMs = positionMs
         self.playing = playing

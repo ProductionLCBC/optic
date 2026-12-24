@@ -61,7 +61,9 @@ public struct MediaRuntime: Sendable {
     /// Spec 4 §11 — the instance's sound on every device its channel's
     /// outputs reach, when the file has a track and a graph exists.
     public var audio: AudioAttachment?
-    public var audioDecoder: AudioFileDecoder?
+    public var audioDecoder: (any SoundDecoder)?
+    /// Spec 13 §9 — the audio set it is, as the write took it; its media time runs from 0 over the whole set.
+    public var set: SetRuntime?
     public var syncOffsetMs: Int = 0
     public var gainOverride: Double?
     /// Spec 8 §9 — the poster this instance shows while it isn't playing, which
@@ -101,6 +103,9 @@ public struct PendingSeek: Sendable {
     public var holdsPoster: Bool
     /// The time the playing reader is held at meanwhile.
     public var heldMs: Double
+    /// Spec 13 §9 — the place in an audio set `skip` or `back` goes to, which has nothing of the song before it; nil for a
+    /// seek, which has.
+    var cursor: AudioSetTimeline.Cursor?
 }
 
 /// Spec 3 §2 — the content on a channel, as runtime.

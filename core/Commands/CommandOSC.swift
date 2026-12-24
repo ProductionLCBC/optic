@@ -355,6 +355,11 @@ public enum OSCFeedback {
         OSCMessage("/o/channel/\(channel)/remaining", [.int32(Int32(clamping: ms))])
     }
 
+    /// "`s:name` `i:place` `i:count`: An audio set's song changes (Spec 13 §9)".
+    public static func channelSong(_ channel: Int, name: String, place: Int, of count: Int) -> OSCMessage {
+        OSCMessage("/o/channel/\(channel)/song", [.string(name), .int32(Int32(clamping: place)), .int32(Int32(clamping: count))])
+    }
+
     public static func outputStack(_ output: Int, stack: Int) -> OSCMessage {
         OSCMessage("/o/output/\(output)/stack", [.int32(Int32(clamping: stack))])
     }

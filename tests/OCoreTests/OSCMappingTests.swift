@@ -294,6 +294,7 @@ final class OSCMappingTests: XCTestCase {
         XCTAssertEqual(OSCFeedback.channelState(2, .playing), OSCMessage("/o/channel/2/state", [s("playing")]))
         XCTAssertEqual(OSCFeedback.channelState(2, .empty), OSCMessage("/o/channel/2/state", [s("empty")]))
         XCTAssertEqual(OSCFeedback.channelRemaining(2, ms: 12_345), OSCMessage("/o/channel/2/remaining", [i(12_345)]))
+        XCTAssertEqual(OSCFeedback.channelSong(3, name: "Ocean", place: 3, of: 12), OSCMessage("/o/channel/3/song", [s("Ocean"), i(3), i(12)]))
         XCTAssertEqual(OSCFeedback.outputStack(1, stack: 4), OSCMessage("/o/output/1/stack", [i(4)]))
         XCTAssertEqual(OSCFeedback.stackBlackout(2, on: true), OSCMessage("/o/stack/2/blackout", [i(1)]))
         XCTAssertEqual(OSCFeedback.stackBlackout(2, on: false), OSCMessage("/o/stack/2/blackout", [i(0)]))
