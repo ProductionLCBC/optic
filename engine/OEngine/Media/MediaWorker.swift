@@ -95,6 +95,8 @@ public final class MediaWorker: @unchecked Sendable {
         public var frames: any MediaFrames
         /// Spec 8 §6 — where `media delete` moves files, and `media undelete` finds them.
         public var trash: any MediaTrash
+        /// Spec 13 §6 — what converts a file; without one, a file that needs it can't be converted.
+        public var converter: (any MediaConverting)?
 
         public init(now: @escaping @Sendable () -> Date = { Date() },
                     schedule: (@Sendable (TimeInterval, @escaping @Sendable () -> Void) -> Void)? = nil,
@@ -103,7 +105,9 @@ public final class MediaWorker: @unchecked Sendable {
                     blocked: @escaping @Sendable () -> Bool = { false },
                     beforeCopy: (@Sendable (URL) -> Void)? = nil,
                     frames: any MediaFrames = AVMediaFrames(),
-                    trash: any MediaTrash = SystemTrash()) {
+                    trash: any MediaTrash = SystemTrash(),
+                    converter: (any MediaConverting)? = nil) {
+            self.converter = converter
             self.now = now
             self.schedule = schedule
             self.probe = probe
@@ -114,10 +118,11 @@ public final class MediaWorker: @unchecked Sendable {
             self.trash = trash
         }
 
-        /// The engine's own: the real clock, a timer, AVFoundation, the volume's free space.
-        public static func live(blocked: @escaping @Sendable () -> Bool = { false }) -> Seams {
+        /// The engine's own: the real clock, a timer, AVFoundation, the volume's free space, and the engine's own program
+        /// to convert with.
+        public static func live(blocked: @escaping @Sendable () -> Bool = { false }, converter: (any MediaConverting)? = nil) -> Seams {
             Seams(schedule: { delay, work in DispatchQueue.global(qos: .background).asyncAfter(deadline: .now() + delay, execute: work) },
-                  blocked: blocked)
+                  blocked: blocked, converter: converter)
         }
     }
 
@@ -131,10 +136,13 @@ public final class MediaWorker: @unchecked Sendable {
         public var missing: Set<String>
         /// Spec 8 §2 — what is known of each location, for each entry's own presence.
         public var files: [MediaLocation: MediaFileState]
+        /// Spec 13 §2 — `machine.optimizeOnImport`: whether an import converts a file that needs it.
+        public var optimizeOnImport: Bool
 
         public init(library: MediaIndex = MediaIndex(), machine: MediaLocalIndex = MediaLocalIndex(), libraryWritable: Bool = false,
                     importFolder: String = "imports", cache: MediaCache = MediaCache(), missing: Set<String> = [],
-                    files: [MediaLocation: MediaFileState] = [:]) {
+                    files: [MediaLocation: MediaFileState] = [:], optimizeOnImport: Bool = true) {
+            self.optimizeOnImport = optimizeOnImport
             self.library = library
             self.machine = machine
             self.libraryWritable = libraryWritable
@@ -176,8 +184,16 @@ public final class MediaWorker: @unchecked Sendable {
         case walked(MediaFindings)
         /// Spec 8 §7 — a `media` event's own fields, for the topic.
         case event([String: JSONValue])
-        /// Spec 8 §3 — a file from outside both folders, copied in.
-        case copied(job: String, file: String, MediaImport.Copied)
+        /// Spec 8 §3 — a file from outside both folders, copied in, or
+        /// converted (Spec 13 §5); `note` is `notConverted` on one that couldn't
+        /// be and was brought in as it is.
+        case copied(job: String, file: String, MediaImport.Copied, note: String?)
+        /// Spec 13 §5, step 1 — nothing copied: the item `id` takes the place of the converted item made from it, which has gone.
+        case takesPlace(job: String, file: String, id: String, of: String)
+        /// Spec 13 §7 — an Optimize's new file, checked and in the old one's folder.
+        case optimized(job: String, file: String, id: String, source: CommandSource, MediaImport.Copied)
+        /// Spec 13 §7 — an Optimize that came to nothing.
+        case notOptimized(job: String, file: String, MediaImportRefusal, String?)
         /// Spec 8 §3 — a file's outcome, decided with nothing copied.
         case decided(job: String, file: String, MediaImportOutcome)
         /// Spec 8 §3 — a file already in a folder, which the walk indexes where it is.
@@ -216,6 +232,8 @@ public final class MediaWorker: @unchecked Sendable {
     let staging: URL?
     let seams: Seams
     let log: EngineLog
+    /// Spec 13 §5 — the files waiting to be converted, and the one that is being.
+    let line = ConversionLine()
     private let queue = DispatchQueue(label: "o.engine.media", qos: .background)
     /// Spec 8 §6 — "the worker's urgent queue, ahead of all background work": Trash moves.
     private let urgent = DispatchQueue(label: "o.engine.media.urgent", qos: .userInitiated)
@@ -235,27 +253,33 @@ public final class MediaWorker: @unchecked Sendable {
         return hashes
     }
 
-    private func countHash() {
+    func countHash() {
         lock.lock()
         hashes += 1
         lock.unlock()
     }
 
     // On the queue only.
-    private struct Memo {
+    struct Memo {
         var stat: MediaFileStat
         var id: String?
         var read: MediaRead?
         var notYet = false
+        /// Spec 13 §5 — "The walk reads it, once": whether this file was opened for its facts alone, and what it found.
+        var askedFacts = false
+        var facts: MediaFacts?
     }
-    private var memo: [MediaLocation: Memo] = [:]
+    var memo: [MediaLocation: Memo] = [:]
     /// Ids an import reported, until the control thread's snapshot holds them.
-    private var reportedIDs: Set<String> = []
+    var reportedIDs: Set<String> = []
     /// Paths an import's copy took, until the snapshot holds them.
-    private var claimed: Set<MediaLocation> = []
+    var claimed: Set<MediaLocation> = []
+    /// Spec 13 §5 — the originals of the converted files an import reported, each with the item it became, until the
+    /// snapshot holds them.
+    var convertedIDs: [String: String] = [:]
     /// Spec 8 §5 — posters whose extraction failed this run, with their
     /// video's size and date then: tried again only once that file changes.
-    private var failedPosters: [MediaLocation: (source: MediaLocation, stat: MediaFileStat?)] = [:]
+    var failedPosters: [MediaLocation: (source: MediaLocation, stat: MediaFileStat?)] = [:]
     /// Whether the tiles there have been reported since launch.
     private var tilesReported = false
     /// Tiles that couldn't be drawn this run, with their source's size and
@@ -329,8 +353,9 @@ public final class MediaWorker: @unchecked Sendable {
     }
 
     /// Spec 8 §3 — `media import "PATH"`, the job its result named.
-    public func importPath(job: String, path: String) {
-        enqueue { [self] in runImport(job: job, path: path) }
+    /// Spec 13 §5 — with `original`, every file comes in as it is.
+    public func importPath(job: String, path: String, original: Bool = false) {
+        enqueue { [self] in runImport(job: job, path: path, original: original) }
     }
 
     /// Spec 8 §4 — write the cache the control thread applied.
@@ -400,7 +425,7 @@ public final class MediaWorker: @unchecked Sendable {
     }
 
     /// Everything the worker does goes through here, one piece at a time.
-    private func enqueue(_ work: @escaping @Sendable () -> Void) {
+    func enqueue(_ work: @escaping @Sendable () -> Void) {
         lock.lock()
         submissions += 1
         lock.unlock()
@@ -420,13 +445,13 @@ public final class MediaWorker: @unchecked Sendable {
         return submissions
     }
 
-    private func report(_ report: Report) {
+    func report(_ report: Report) {
         lock.lock()
         reports.append(report)
         lock.unlock()
     }
 
-    private func waitWhileBlocked() {
+    func waitWhileBlocked() {
         var waited = 0
         while seams.blocked(), waited < 200 {
             Thread.sleep(forTimeInterval: 0.05)
@@ -466,6 +491,7 @@ public final class MediaWorker: @unchecked Sendable {
 
         var found: [MediaLocation: MediaFound] = [:]
         let holders = snap.holders()
+        let factsKnown = Set(snap.cache.factsByID.keys)
         var settles: Double?
         let locations = stats.keys.sorted()
         var lastProgress = Date.distantPast
@@ -477,7 +503,7 @@ public final class MediaWorker: @unchecked Sendable {
                 settles = min(settles ?? .infinity, modified + Self.settle)
                 continue
             }
-            if let result = identify(location, url: url, stat: stat, snap: snap, holders: holders) {
+            if let result = identify(location, url: url, stat: stat, snap: snap, holders: holders, factsKnown: factsKnown) {
                 found[location] = result
             }
             if Date().timeIntervalSince(lastProgress) > 0.5 {
@@ -533,8 +559,12 @@ public final class MediaWorker: @unchecked Sendable {
     /// otherwise from the entry's own size and date when they match,
     /// otherwise by hashing the file"; and the file is read when no index
     /// holds its id or its entry lacks metadata. Nil when it can't be read.
+    /// Spec 13 §5 — "What the check read is about the file and this Mac ...
+    /// The walk reads it, once, for the videos already there": a video none of
+    /// whose records has it is opened for that alone, and one that doesn't open
+    /// is what it was.
     private func identify(_ location: MediaLocation, url: URL, stat: MediaFileStat, snap: Snapshot,
-                          holders: [MediaLocation: MediaEntry]) -> MediaFound? {
+                          holders: [MediaLocation: MediaEntry], factsKnown: Set<String>) -> MediaFound? {
         var known = memo[location].flatMap { $0.stat == stat ? $0 : nil }
         if known?.notYet == true { return .pending }
         var id = known?.id
@@ -562,9 +592,13 @@ public final class MediaWorker: @unchecked Sendable {
             }
             read = probed
         }
-        known = Memo(stat: stat, id: id, read: read)
-        memo[location] = known
-        return .file(MediaFoundFile(id: id, size: stat.size, modified: stat.modified, read: wantsRead ? read : nil))
+        var next = Memo(stat: stat, id: id, read: read, askedFacts: known?.askedFacts ?? false, facts: known?.facts)
+        if !wantsRead, entry?.kind == .video, !factsKnown.contains(id), !next.askedFacts {
+            next.askedFacts = true
+            next.facts = read?.metadata?.facts ?? seams.probe.read(url)?.metadata?.facts
+        }
+        memo[location] = next
+        return .file(MediaFoundFile(id: id, size: stat.size, modified: stat.modified, read: wantsRead ? read : nil, facts: next.facts))
     }
 
     static func lacksMetadata(_ e: MediaEntry) -> Bool {
@@ -577,7 +611,8 @@ public final class MediaWorker: @unchecked Sendable {
     }
 
     /// What the snapshot now holds no longer needs remembering here.
-    private func forgetApplied(_ snap: Snapshot) {
+    func forgetApplied(_ snap: Snapshot) {
+        convertedIDs = convertedIDs.filter { snap.entry($0.key) == nil && snap.entry($0.value) == nil }
         reportedIDs = reportedIDs.filter { snap.entry($0) == nil }
         claimed = claimed.filter { snap.entry(at: $0) == nil }
     }
@@ -590,7 +625,7 @@ public final class MediaWorker: @unchecked Sendable {
     /// v1 doesn't take is refused without stopping the rest." A PATH already
     /// in the media root or `machine/media/` is "Indexed where it is", by the
     /// walk it asks for.
-    private func runImport(job: String, path: String) {
+    private func runImport(job: String, path: String, original: Bool) {
         let source = URL(fileURLWithPath: path).standardizedFileURL
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: source.path, isDirectory: &isFolder) else {
@@ -621,7 +656,7 @@ public final class MediaWorker: @unchecked Sendable {
                 report(.inPlace(job: job, file: file.name, location))
                 inPlace = true
             } else {
-                importFile(job: job, file: file.name, url: file.url, subfolder: file.subfolder)
+                importFile(job: job, file: file.name, url: file.url, subfolder: file.subfolder, original: original)
             }
         }
         if isFolder.boolValue, isStaged(source) { removeEmptyFolders(source) }
@@ -644,15 +679,16 @@ public final class MediaWorker: @unchecked Sendable {
         return DiskWatcher.realPath(url).hasPrefix(DiskWatcher.realPath(staging) + "/")
     }
 
-    private func event(_ job: String, _ file: String, _ state: String, progress: Double? = nil) {
-        var fields: [String: JSONValue] = ["job": .string(job), "op": .string("import"), "file": .string(file), "state": .string(state)]
+    func event(_ job: String, _ file: String, _ state: String, op: String = "import", progress: Double? = nil, more: [String: JSONValue] = [:]) {
+        var fields: [String: JSONValue] = ["job": .string(job), "op": .string(op), "file": .string(file), "state": .string(state)]
         if let progress { fields["progress"] = .number((progress * 100).rounded() / 100) }
-        report(.event(fields))
+        report(.event(fields.merging(more) { $1 }))
     }
 
     /// One file from outside both folders: "Staged ... Hash first ... The
-    /// kind ... Copy ... Index" (Spec 8 §3).
-    private func importFile(job: String, file: String, url: URL, subfolder: String) {
+    /// kind ... Copy ... Index" (Spec 8 §3), with converting in place of the
+    /// copy for one that needs it (Spec 13 §5), which waits in line for it.
+    private func importFile(job: String, file: String, url: URL, subfolder: String, original: Bool) {
         let staged = isStaged(url)
         func done(_ outcome: MediaImportOutcome) {
             report(.decided(job: job, file: file, outcome))
@@ -672,71 +708,139 @@ public final class MediaWorker: @unchecked Sendable {
         }
         guard let id = identity, LocalFiles.mediaStat(url) == before else { return done(.refused(.changed, nil)) }
         let snap = current()
-        forgetApplied(snap)
-        if reportedIDs.contains(id) { return done(.known(id)) }
-        let decision = MediaImport.decide(id: id, libraryWritable: snap.libraryWritable, library: snap.library, machine: snap.machine,
-                                          state: { snap.files[$0] ?? .absent })
-        let folder: MediaFolder, tier: MediaTier, back: String?
-        switch decision {
-        case .known(let resolved): return done(.known(resolved))
-        case .refused(let reason): return done(.refused(reason, nil))
-        case .copy(let into, let t, let b, _): (folder, tier, back) = (into, t, b)
-        case .takesPlace(let present, _): return done(.known(present))
+        let place: Place
+        switch self.place(for: id, original: original, in: snap) {
+        case .copy(let into): place = into
+        case .done(let outcome): return done(outcome)
+        case .takesPlace(let present, let gone):
+            report(.takesPlace(job: job, file: file, id: present, of: gone))
+            if staged { try? FileManager.default.removeItem(at: url) }
+            return
         }
-        // 3. The kind, for a new item: "found by opening the file".
+        // 3. The kind, for a new item: "found by opening the file"; and Spec 13 §2, whether it is to be converted.
         var metadata: MediaMetadata?
-        if back == nil {
-            switch seams.probe.read(url) {
-            case .media(let m)?: metadata = m
-            // Spec 13 §2 — one a conversion could bring in is refused until the engine converts (Area 33, stage 2).
-            case .convertible(_, let format)?, .unsupported(let format)?: return done(.refused(.unsupported, format))
-            case nil: return done(.refused(.unsupported, "a file that doesn't open as a kind v1 takes"))
+        if place.bringsBack == nil {
+            let read = seams.probe.read(url)
+            switch MediaImport.treatment(of: read, size: before.size, bringsBack: false, original: original, optimize: snap.optimizeOnImport) {
+            case .copy: metadata = read?.metadata
+            case .refuse(let format): return done(.refused(.unsupported, format ?? "a file that doesn't open as a kind v1 takes"))
+            case .convert(let reasons):
+                return convert(ConversionItem(job: job, file: file, id: id, url: url, stat: before, reasons: reasons,
+                                              work: .importing(subfolder: subfolder, staged: staged, playable: read?.refusedFormat == nil,
+                                                               format: read?.refusedFormat)))
             }
         }
-        // 4. Copy, under a name no file and no entry holds.
-        guard let root = folders.folder(folder) else {
-            log.warning("media import of \(file): the \(folder.rawValue) folder isn't read here, so nothing can be imported into it")
-            return done(.refused(.readOnlyLibrary, nil))
+        bringIn(Incoming(job: job, file: file, url: url, name: url.lastPathComponent, importFolder: snap.importFolder, subfolder: subfolder, isOurs: staged,
+                         id: id, stat: before, metadata: metadata, place: place))
+    }
+
+    /// Where a file that comes in goes: which folder, which index, and the items it brings back or takes the place of.
+    struct Place {
+        var folder: MediaFolder
+        var tier: MediaTier
+        var bringsBack: String?
+        var takesPlaceOf: String?
+    }
+
+    enum Placing {
+        case copy(Place)
+        case takesPlace(id: String, of: String)
+        case done(MediaImportOutcome)
+    }
+
+    /// Spec 8 §3, step 2, and Spec 13 §5, step 1 — what is there already for this id, or where its file goes.
+    func place(for id: String, original: Bool, in snap: Snapshot) -> Placing {
+        forgetApplied(snap)
+        if reportedIDs.contains(id) { return .done(.known(id)) }
+        if !original, let became = convertedIDs[id] { return .done(.known(became)) }
+        switch MediaImport.decide(id: id, original: original, libraryWritable: snap.libraryWritable, library: snap.library, machine: snap.machine,
+                                  state: { snap.files[$0] ?? .absent }) {
+        case .known(let resolved): return .done(.known(resolved))
+        case .refused(let reason): return .done(.refused(reason, nil))
+        case .copy(let into, let tier, let back, let gone): return .copy(Place(folder: into, tier: tier, bringsBack: back, takesPlaceOf: gone))
+        case .takesPlace(let present, let gone): return .takesPlace(id: present, of: gone)
         }
-        let directory = [snap.importFolder, subfolder].filter { !$0.isEmpty }.joined(separator: "/")
+    }
+
+    /// A file on its way into a media folder: a copy of what was given, or what was made from it.
+    struct Incoming {
+        var job: String
+        var file: String
+        var op = "import"
+        /// The file to put there, and the name it is to have.
+        var url: URL
+        var name: String
+        /// The folder it goes in, relative to its media folder, and the folder under that a dropped folder's file keeps.
+        var importFolder: String
+        var subfolder = ""
+        /// Whether it is the engine's to move, and to remove once it is in: a staged file, or a converted one.
+        var isOurs: Bool
+        var id: String
+        var stat: MediaFileStat
+        var metadata: MediaMetadata?
+        var place: Place
+        var optimized: MediaOptimized?
+        var note: String?
+    }
+
+    /// Steps 4 and 5 for an import, and its outcome reported.
+    func bringIn(_ incoming: Incoming) {
+        switch put(incoming) {
+        case .success(let copied):
+            if let from = copied.optimized?.from { convertedIDs[from] = copied.file.id }
+            report(.copied(job: incoming.job, file: incoming.file, copied, note: incoming.note))
+        case .failure(let refused):
+            report(.decided(job: incoming.job, file: incoming.file, .refused(refused.reason, nil)))
+        }
+    }
+
+    struct Refused: Error {
+        var reason: MediaImportRefusal
+    }
+
+    /// Spec 8 §3, step 4 — "Copy", under a name no file and no entry holds;
+    /// and step 5 as far as the entry, which the control thread makes. What is
+    /// the engine's own is gone from where it was, whatever comes of it.
+    func put(_ incoming: Incoming) -> Result<MediaImport.Copied, Refused> {
+        let url = incoming.url, job = incoming.job, file = incoming.file, op = incoming.op, id = incoming.id, folder = incoming.place.folder
+        defer { if incoming.isOurs { try? FileManager.default.removeItem(at: url) } }
+        let snap = current()
+        guard let root = folders.folder(folder) else {
+            log.warning("media \(op) of \(file): the \(folder.rawValue) folder isn't read here, so nothing can be put into it")
+            return .failure(Refused(reason: .readOnlyLibrary))
+        }
+        let directory = [incoming.importFolder, incoming.subfolder].filter { !$0.isEmpty }.joined(separator: "/")
         var taken = Set(names(in: root, directory: MediaLocation(folder, directory) != nil ? directory : ""))
         let index = folder == .mediaRoot ? snap.library.entries.map(\.path) : snap.machine.entries.map(\.path)
         taken.formUnion(index.filter { !$0.isEmpty })
         taken.formUnion(claimed.filter { $0.folder == folder }.map(\.path))
-        guard var destination = MediaImport.destination(name: url.lastPathComponent, subfolder: subfolder, importFolder: snap.importFolder,
-                                                        folder: folder, taken: taken),
-              var target = folders.url(for: destination) else { return done(.refused(.changed, nil)) }
-        let sameVolume = staged && Self.volume(url) == Self.volume(root)
-        if !sameVolume, let free = seams.freeBytes(root), free - Int64(before.size) < Self.reserve {
-            return done(.refused(.diskFull, nil))
-        }
+        guard var destination = MediaImport.destination(name: incoming.name, subfolder: incoming.subfolder, importFolder: incoming.importFolder, folder: folder,
+                                                        taken: taken),
+              var target = folders.url(for: destination) else { return .failure(Refused(reason: .changed)) }
+        let sameVolume = incoming.isOurs && Self.volume(url) == Self.volume(root)
+        if !sameVolume, let free = seams.freeBytes(root), free - Int64(incoming.stat.size) < Self.reserve { return .failure(Refused(reason: .diskFull)) }
         seams.beforeCopy?(url)
-        event(job, file, "copying", progress: 0)
+        event(job, file, "copying", op: op, progress: 0)
         do {
             try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         } catch {
-            log.error("media import of \(file): \(error)")
-            return done(.refused(.changed, nil))
+            log.error("media \(op) of \(file): \(error)")
+            return .failure(Refused(reason: .changed))
         }
         // "The copy is written under a hidden name and renamed when complete, so the walk never reads half of it".
         let hidden = target.deletingLastPathComponent().appendingPathComponent("." + target.lastPathComponent + ".importing-" + job)
         var moved = false
         if sameVolume, case .moved = LocalFiles.moveMedia(url, to: hidden) {
-            moved = LocalFiles.mediaStat(hidden) == before
+            moved = LocalFiles.mediaStat(hidden) == incoming.stat
             if !moved {
                 _ = LocalFiles.moveMedia(hidden, to: url)
-                return done(.refused(.changed, nil))
+                return .failure(Refused(reason: .changed))
             }
         }
-        if !moved {
-            switch copy(url, to: hidden, job: job, file: file) {
-            case .some(let copiedID) where copiedID == id:
-                break
-            default:
-                // "a file that changes while it's imported is refused with `changed`".
-                try? FileManager.default.removeItem(at: hidden)
-                return done(.refused(.changed, nil))
-            }
+        // "a file that changes while it's imported is refused with `changed`".
+        if !moved, copy(url, to: hidden, job: job, file: file, op: op) != id {
+            try? FileManager.default.removeItem(at: hidden)
+            return .failure(Refused(reason: .changed))
         }
         var attempts = 0
         while true {
@@ -746,45 +850,46 @@ public final class MediaWorker: @unchecked Sendable {
             case .taken where attempts < 50:
                 attempts += 1
                 taken.insert(destination.path)
-                guard let next = MediaImport.destination(name: url.lastPathComponent, subfolder: subfolder, importFolder: snap.importFolder,
-                                                         folder: folder, taken: taken), let nextURL = folders.url(for: next) else { break }
+                guard let next = MediaImport.destination(name: incoming.name, subfolder: incoming.subfolder, importFolder: incoming.importFolder, folder: folder,
+                                                        taken: taken),
+                      let nextURL = folders.url(for: next) else { break }
                 destination = next
                 target = nextURL
                 continue
             default:
-                // A moved staged file goes back where it was; a copy of ours is removed.
+                // A moved file goes back where it was; a copy of ours is removed.
                 if moved { _ = LocalFiles.moveMedia(hidden, to: url) } else { try? FileManager.default.removeItem(at: hidden) }
-                return done(.refused(.changed, nil))
+                return .failure(Refused(reason: .changed))
             }
             break
         }
         // 5. Index: the metadata read, the poster extracted, the entry made on the control thread.
-        event(job, file, "reading")
-        guard let stat = LocalFiles.mediaStat(target) else { return done(.refused(.changed, nil)) }
+        event(job, file, "reading", op: op)
+        guard let stat = LocalFiles.mediaStat(target) else { return .failure(Refused(reason: .changed)) }
+        let metadata = incoming.metadata
         var poster: String?
         if metadata?.kind == .video, let path = MediaPosters.posterPath(id: id, inMs: 0), let location = MediaLocation(folder, path) {
             // Spec 8 §5 — "At import": a new item's in-point is 0, its defaults being empty.
-            event(job, file, "poster")
+            event(job, file, "poster", op: op)
             if writePoster(of: destination, at: location, inMs: 0, alpha: metadata?.hasAlpha ?? false) {
                 poster = path
             } else {
                 failedPosters[location] = (destination, stat)
-                log.warning("media import of \(file): no poster, its first frame couldn't be extracted")
+                log.warning("media \(op) of \(file): no poster, its first frame couldn't be extracted")
             }
         }
         reportedIDs.insert(id)
         claimed.insert(destination)
         memo[destination] = Memo(stat: stat, id: id, read: metadata.map(MediaRead.media))
-        report(.copied(job: job, file: file, MediaImport.Copied(location: destination,
-                                                                 file: MediaFoundFile(id: id, size: stat.size, modified: stat.modified,
-                                                                                      read: metadata.map(MediaRead.media)),
-                                                                 metadata: metadata, tier: tier, bringsBack: back, poster: poster)))
-        if staged, !moved { try? FileManager.default.removeItem(at: url) }
+        return .success(MediaImport.Copied(location: destination,
+                                           file: MediaFoundFile(id: id, size: stat.size, modified: stat.modified, read: metadata.map(MediaRead.media)),
+                                           metadata: metadata, tier: incoming.place.tier, bringsBack: incoming.place.bringsBack, poster: poster,
+                                           optimized: incoming.optimized, takesPlaceOf: incoming.place.takesPlaceOf))
     }
 
     /// Spec 8 §3 — the copy, hashed as it is written, so it "is checked
     /// against the hash"; the id of what was written, or nil.
-    private func copy(_ from: URL, to: URL, job: String, file: String) -> String? {
+    private func copy(_ from: URL, to: URL, job: String, file: String, op: String) -> String? {
         guard let input = try? FileHandle(forReadingFrom: from) else { return nil }
         defer { try? input.close() }
         guard FileManager.default.createFile(atPath: to.path, contents: nil), let output = try? FileHandle(forWritingTo: to) else { return nil }
@@ -801,7 +906,7 @@ public final class MediaWorker: @unchecked Sendable {
                 written += Double(piece.count)
                 if total > 0, Date().timeIntervalSince(last) > 0.25 {
                     last = Date()
-                    event(job, file, "copying", progress: min(1, written / total))
+                    event(job, file, "copying", op: op, progress: min(1, written / total))
                 }
             }
             try output.synchronize()

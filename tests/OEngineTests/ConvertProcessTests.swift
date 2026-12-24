@@ -151,6 +151,47 @@ final class ConvertProcessTests: XCTestCase {
         XCTAssertNil(ConvertProcess(executable: folder.appendingPathComponent("nothing")).start(junk, to: destination) { _ in })
     }
 
+    /// The whole of it, nothing a fake: a phone's clip dropped on the engine, converted by its helper while it runs, indexed, with
+    /// its poster upright; and the same clip again, which is there.
+    func test_anImportThroughTheRealHelper() throws {
+        let media = try MediaFixture(program: Self.program)
+        let staged = media.staging.appendingPathComponent("Baptism.mov")
+        let clip = ConvertClip(times: ConvertClip.phone(45)) { $0.color = .hlg; $0.turn = 90; $0.sound = .init(seconds: 1, format: kAudioFormatMPEG4AAC) }
+        let kept = folder.appendingPathComponent("kept.mov")
+        try clip.write(to: kept)
+        try FileManager.default.copyItem(at: kept, to: staged)
+        XCTAssertNil(media.importPath(staged))
+        let end = Date().addingTimeInterval(30)
+        while media.outcomes.isEmpty, Date() < end {
+            media.settle()
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+        let done = try XCTUnwrap(media.outcomes.last)
+        XCTAssertEqual(done["outcome"], .string("imported"))
+        XCTAssertNil(done["note"])
+        XCTAssertEqual(done["for"], .array([.string("hdr"), .string("rotated")]))
+        let entry = try XCTUnwrap(done["id"]?.stringValue.flatMap { media.control.library.mediaIndex.entry($0) })
+        XCTAssertEqual([entry.width, entry.height], [540, 960])
+        XCTAssertEqual(entry.codec, "hvc1")
+        XCTAssertTrue(entry.hasAudio)
+        XCTAssertGreaterThan(entry.optimized?.silenceMs ?? 0, 300)
+        let file = media.url(.mediaRoot, entry.path)
+        XCTAssertEqual(try ReadClip(file).frames.map(\.number), Array(0..<45))
+        XCTAssertEqual(MediaHashing.identity(of: file), entry.id)
+        let poster = try XCTUnwrap(entry.poster)
+        let size = try XCTUnwrap(MediaFixture.size(of: media.url(.mediaRoot, poster)))
+        XCTAssertEqual([size.width, size.height], [540, 960])
+        let facts = try XCTUnwrap(media.control.mediaCache.facts(of: entry.id))
+        XCTAssertEqual(facts.needs(of: entry), [])
+        XCTAssertEqual(Double(facts.soundEndMs ?? 0), Double(facts.pictureEndMs ?? -1), accuracy: 2)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: media.staging.path), [])
+        // The original again: it is there.
+        try FileManager.default.copyItem(at: kept, to: staged)
+        media.importPath(staged)
+        XCTAssertEqual(media.outcomes.last?["outcome"], .string("known"))
+        XCTAssertEqual(media.outcomes.last?["id"], .string(entry.id))
+    }
+
     func test_itsLinesReadBack() throws {
         for line in [ConvertCommand.Line.progress(0.25), .done(ConversionResult(frames: 9, silenceMs: 40)), .failed("reading it: no")] {
             XCTAssertEqual(try JSONDecoder().decode(ConvertCommand.Line.self, from: JSONEncoder().encode(line)), line)

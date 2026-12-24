@@ -57,6 +57,9 @@ struct ApiSnapshot: Sendable {
     var mutedAudio: Set<Int>
     var mediaFiles: [MediaLocation: MediaFileState]
     var mediaTiles: Set<String>
+    /// Spec 13 §8 — what the check read of each video, by its id, and the events of the jobs under way.
+    var mediaFacts: [String: MediaFacts]
+    var mediaJobs: [JSONValue]
     var tilesFolder: URL?
 
     /// Control side, after a build.
@@ -102,6 +105,8 @@ struct ApiSnapshot: Sendable {
         mutedAudio = control.mutedAudioOutputs
         mediaFiles = control.mediaFiles
         mediaTiles = control.mediaTiles
+        mediaFacts = control.mediaFacts
+        mediaJobs = control.mediaJobs.map(\.event)
         tilesFolder = control.mediaWorker?.tilesFolder
     }
 

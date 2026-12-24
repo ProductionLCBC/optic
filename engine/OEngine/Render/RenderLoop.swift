@@ -93,6 +93,11 @@ public final class RenderLoop: @unchecked Sendable {
     /// (`ResourceTable.sweep`). Stored as the plan is taken, before it is read.
     public var lastTakenPlanFrame: Int64 { takenPlanFrame.load(ordering: .acquiring) }
     public var totalTicks: Int64 { ticksRun.load(ordering: .relaxed) }
+    /// Spec 13 §6 — how far the tick reached is ahead of the ticks run, both counted already: it grows by the ticks that
+    /// never ran. A tick is reached just before it is counted, so one read between the two is one more, for that moment.
+    public var missedTicks: Int64 { lastConsumedTick - totalTicks }
+    /// Spec 13 §6 — whether the last tick "started with the GPU behind (Spec 4 §4)", whatever the GPU has done since.
+    public var lastTickStartedBehind: Bool { skippingAux.load(ordering: .acquiring) }
     /// Spec 4 §12 and §6 as corrected 2026-12-15 — `videoRepeat`s since start: late frames shown again, never a
     /// clip's cadence.
     public var totalRepeats: Int64 { repeats.load(ordering: .relaxed) }

@@ -66,6 +66,9 @@ final class MediaFixture {
     let frames = FakeMediaFrames()
     /// Spec 8 §6 — the Trash, a folder beside the roots.
     let trash: FakeTrash
+    /// Spec 13 §12 — the helper: each conversion does what the test says.
+    let converter = FakeConverter()
+    let probe = FakeMediaProbe()
     private(set) var engine: HeadlessEngine!
     private(set) var worker: MediaWorker!
 
@@ -93,10 +96,12 @@ final class MediaFixture {
     /// Spec 9 §4 — whether the engine goes through its launch order on the
     /// copy, so its logs are written there.
     let launching: Bool
+    /// Spec 13 §12 — the program a test that converts for real gives: files are then read and converted as the engine does.
+    let program: URL?
 
     /// `prepare` changes the copy before it loads; `configure` the machine.
     init(writable: Bool = true, places: MediaPlaces? = nil, beforeCopy: (@Sendable (URL) -> Void)? = nil, launching: Bool = false,
-         prepare: (MediaFixture) throws -> Void = { _ in }, configure: (inout Machine) -> Void = { _ in }) throws {
+         program: URL? = nil, prepare: (MediaFixture) throws -> Void = { _ in }, configure: (inout Machine) -> Void = { _ in }) throws {
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("oengine-media-\(UUID().uuidString)")
         staging = folder.appendingPathComponent("Staging")
         clock = MediaTestClock()
@@ -104,6 +109,7 @@ final class MediaFixture {
         self.places = places
         self.beforeCopy = beforeCopy
         self.launching = launching
+        self.program = program
         try FileManager.default.copyItem(at: EngineFixtures.fixtureRoot, to: folder)
         trash = FakeTrash(folder: folder.appendingPathComponent("Trash"))
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
@@ -135,9 +141,10 @@ final class MediaFixture {
         let clock = self.clock
         let free = self.free
         worker = try engine.attachMediaWorker(machineRoot: machineRoot, staging: staging,
-                                              seams: MediaWorker.Seams(now: { clock.now() }, probe: FakeMediaProbe(),
+                                              seams: MediaWorker.Seams(now: { clock.now() }, probe: program == nil ? probe : AVMediaProbe(),
                                                                        freeBytes: { _ in free.bytes }, beforeCopy: beforeCopy,
-                                                                       frames: frames, trash: trash))
+                                                                       frames: program == nil ? frames : AVMediaFrames(), trash: trash,
+                                                                       converter: program.map { ConvertProcess(executable: $0) } ?? converter))
         // Spec 9 §4 — "1. The roots load (Spec 1 §8) and the media walk starts (Spec 8 §4). 2. The `start` note".
         if launching {
             engine.launch(machineRoot: machineRoot)

@@ -78,7 +78,7 @@ public final class ControlLoop: @unchecked Sendable {
     /// Spec 7 §4 — the kept copies of the live list and playlist, engine
     /// memory between builds: the runner takes them at fires and after
     /// groups, and a reload refreshes them.
-    public private(set) var kept = KeptCopies()
+    public internal(set) var kept = KeptCopies()
     /// Spec 7 §6 — the live reading last sent, and what this build sends:
     /// the `/o/live/…` messages and the `live` event, or nil when nothing
     /// they carry changed.
@@ -168,7 +168,18 @@ public final class ControlLoop: @unchecked Sendable {
     /// launch's look (`LocalFiles.mediaStates`), then from every walk.
     public internal(set) var mediaFiles: [MediaLocation: MediaFileState]
     /// Spec 8 §4 — "what it found last time, which the cache records".
-    public internal(set) var mediaCache: MediaCache
+    public internal(set) var mediaCache: MediaCache {
+        didSet { mediaFacts = mediaCache.factsByID }
+    }
+    /// Spec 13 §5 — what the check read of each video, by its id: the cache's, for the `media` query.
+    private(set) var mediaFacts: [String: MediaFacts] = [:]
+    /// Spec 13 §8 — the last event of every file of an import, and of every Optimize, that isn't done, in the order they came.
+    var mediaJobs: [(job: String, file: String, event: JSONValue)] = []
+    /// Spec 13 §7 — the Optimizes whose files are made, waiting for the step they end in.
+    var optimizesReady: [OptimizeReady] = []
+    /// Spec 13 §6 — when the converter waits for the show, and what it is read from (`Engine`).
+    var givingWay = GivingWay()
+    var strain: (@Sendable () -> ShowStrain)?
     /// Spec 8 §2 — the worker that walks and imports; nil runs without one.
     public internal(set) var mediaWorker: MediaWorker?
     /// Spec 8 §7 — this build's `media` events, for the publisher. Reset every build.
@@ -387,6 +398,7 @@ public final class ControlLoop: @unchecked Sendable {
         // Spec 8 §2 — before the walk has read anything: the launch's look at each location, with the cache.
         let files = LocalFiles.mediaStates(library: library, machine: machine, folders: media, cache: mediaCache)
         mediaFiles = files
+        mediaFacts = mediaCache.factsByID
         self.mediaCache = mediaCache
         posterFiles = LocalFiles.mediaPosters(folders: media)
         missing = MediaResolver.missingIds(library: library, machine: machine, state: { files[$0] ?? .absent })
@@ -412,7 +424,7 @@ public final class ControlLoop: @unchecked Sendable {
     private var stateSnapshot = ShowState()
     private var rootsSnapshot: (library: Library, machine: Machine)?
     private var namedSnapshot: Set<String> = []
-    private var publishedMediaState: (files: [MediaLocation: MediaFileState], tiles: Set<String>)?
+    private var publishedMediaState: PublishedMedia?
     private var liveSnapshot: (live: LiveSnapshot, frame: Int)?
     private var timersSnapshot: [Int: TimerReading] = [:]
     private var remainingSnapshot: [Int: Int] = [:]
@@ -477,12 +489,22 @@ public final class ControlLoop: @unchecked Sendable {
     }
 
     /// Spec 8 §2 and §5 — what the last build knew of each location's file
-    /// and of the pool tiles, for the `media` query (Spec 10 §3).
-    public var publishedMedia: (files: [MediaLocation: MediaFileState], tiles: Set<String>) {
+    /// and of the pool tiles, for the `media` query (Spec 10 §3); and Spec 13
+    /// §8 — what the check read of each video, and the jobs under way.
+    public struct PublishedMedia: Sendable {
+        public var files: [MediaLocation: MediaFileState]
+        public var tiles: Set<String>
+        public var facts: [String: MediaFacts]
+        public var jobs: [JSONValue]
+    }
+
+    public var publishedMedia: PublishedMedia {
         stateLock.lock()
         defer { stateLock.unlock() }
-        return publishedMediaState ?? (mediaFiles, mediaTiles)
+        return publishedMediaState ?? mediaNow
     }
+
+    private var mediaNow: PublishedMedia { PublishedMedia(files: mediaFiles, tiles: mediaTiles, facts: mediaFacts, jobs: mediaJobs.map(\.event)) }
 
     /// Spec 9 §7 — "A snapshot an undo or redo step names is kept until the
     /// run ends": the ids the steps named when a plan was last built, for
@@ -676,7 +698,7 @@ public final class ControlLoop: @unchecked Sendable {
         if lastRebuild != nil { surfacesSnapshot = (previewSurfaces, pictureSurfaces) }
         if let named { namedSnapshot = named }
         if lastRootsChanged || rootsSnapshot == nil { rootsSnapshot = (library, machine) }
-        publishedMediaState = (mediaFiles, mediaTiles)
+        publishedMediaState = mediaNow
         liveSnapshot = (lastLive, Int(frame))
         timersSnapshot = timerReadings(at: frame)
         remainingSnapshot = remaining
@@ -1110,7 +1132,7 @@ public final class ControlLoop: @unchecked Sendable {
                 log.warning("macro \(number) ran nothing: \(refusal.message)")
             }
             // Spec 8 §3 and §4 — an import's job and a rebuild's walk start once their group applied.
-            if case .media(let media) = executed.command, executed.result == .ok { startMediaWork(media, job: executed.job) }
+            if case .media(let media) = executed.command, executed.result == .ok { startMediaWork(media, job: executed.job, source: executed.source) }
             // Spec 2 §3 as corrected 2026-12-08 (Area 28) — the crash commands act once their line is logged.
             if executed.result == .ok {
                 switch executed.command {
