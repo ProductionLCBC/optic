@@ -19,8 +19,9 @@ If a step cannot be done, stop and say which one and why; never skip ahead to th
 ### 1. Account for the session
 
 Say, in a few lines: which area and branch this session worked on, which spec sections it
-touched, whether the area reached review (its brief follows in step 9), and whether
-`scripts/ci-local.sh` and, before a brief, the branch's full hosted run are green.
+touched, whether the area reached review (its brief follows in step 9), whether
+`scripts/ci-local.sh` is green, and, before a brief, that the branch's full hosted run is
+started and where it stands. Nothing waits for that run (`CLAUDE.md`, the loop, step 4).
 If any code changed and the tests have not run since, run `scripts/ci-local.sh` now (every
 test from a clean checkout of the commit; it keeps its whole log). If it is red, stop here
 and report the failures; nothing below may describe red code as done.

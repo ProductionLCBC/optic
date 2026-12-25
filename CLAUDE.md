@@ -31,8 +31,12 @@ the current area is written here, so this file never disagrees with STATUS.md.
 3. **Build in small commits**, each one leaving `main`-mergeable code.
 4. **Run the tests.** `scripts/ci-local.sh` must be green before you report done: every
    test, from a clean checkout of the commit, with the app's build. Before the brief,
-   start the branch's full hosted run by hand (`gh workflow run ci.yml --ref area/<name>`)
-   and wait for it to be green too: only it has the runner's newer Xcode and narrow screen.
+   start the branch's full hosted run by hand (`gh workflow run ci.yml --ref area/<name>`):
+   only it has the runner's newer Xcode, its small screen and a slower Mac. Don't wait for
+   it, nor for `main`'s after a merge (Adam, 2026-12-24): GitHub is short of Macs, and
+   cancels a job that has waited fifteen minutes for one. The brief says where the run
+   stands. A job that ran and failed is fixed next, before the merge if it is known by
+   then; a job cancelled before its first step says nothing about the code.
 5. **Run `/wrap-up`, then end with the brief.** `/wrap-up` commits the code on the
    branch and pushes it, then puts the `CHANGELOG.md` line, the area's `in review` status
    and `docs/STATUS.md` on `main`. The brief is the session's final message, under the
@@ -158,7 +162,7 @@ swift test                        # all tests
 swift test --filter OCoreTests    # the projection and format tests (fast, no hardware)
 scripts/ci-local.sh [<commit>]    # the hosted macOS CI on this Mac, from a clean checkout: every test
 scripts/ci-local.sh --hosted      # the same, built as the runner builds it, skipping what it skips
-gh workflow run ci.yml --ref <branch>   # a branch's full hosted run, before its brief
+gh workflow run ci.yml --ref <branch>   # a branch's full hosted run: started before its brief, not waited for
 scripts/soak.sh <scenario>        # test-bench soak; needs the bench Mac and outputs
 scripts/golden.sh --update        # regenerate golden images after an intended render change
 ```
@@ -174,8 +178,8 @@ tests and the soak scenario; a failure there blocks merging.
 ## Definition of done for an area
 
 Spec page updated if needed → tests written from it → implementation →
-`scripts/ci-local.sh` green and the branch's full hosted run green → soak green if the
-area touches the frame path → one `CHANGELOG.md` line
+`scripts/ci-local.sh` green and the branch's full hosted run started (the loop, step 4) →
+soak green if the area touches the frame path → one `CHANGELOG.md` line
 and `docs/STATUS.md` current on `main` (`/wrap-up`) → the brief as the session's final
 message → Adam's `approved` → merged to `main` → the area's status flipped to `shipped`
 in `docs/build-order.md` and the Build tracker, `docs/STATUS.md` rewritten so Now and

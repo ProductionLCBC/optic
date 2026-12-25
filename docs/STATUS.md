@@ -76,6 +76,16 @@ opens as on a new Mac until Project O's are copied across; the Desktop's test bu
 first time (Housekeeping). A Release build is ready for his try. Not tried yet: Optic itself, on his
 library.
 
+**A tooling session, 2026-12-24: no session waits for GitHub's Macs any more**, on Adam's
+answers to a form, after he asked whether CI could run on our own runner or locally, for our
+commits alone. The waits and the timeouts are GitHub's, which is short of Macs (Housekeeping). A
+branch's full hosted run is still started before its brief, but nothing waits for it, nor for
+`main`'s after a merge; the check that counts is `scripts/ci-local.sh`, which nothing on GitHub
+can start. The rules say so in CLAUDE.md (the loop, step 4), the common preamble in
+`docs/build-order.md`, `/wrap-up` step 1 and Area 34's task. No runner is registered, and only
+collaborators, which is Adam alone, can open a pull request, now by a setting with no end date.
+Next for it: the local run's two new checks (Decisions). No spec or code changed.
+
 **Area 30, timecode in and files that follow it, merged** (5859282, 2026-12-24) on Adam's
 `approved` ("Approved."), as built, with the brief's recommended answers: its last readings as
 they are (Spec interpretations, G-300 to G-349) and no soak before the merge; the next one run
@@ -519,6 +529,28 @@ fix's on 2026-11-30.
 
 ### Decisions
 
+- **The local run's two new checks**, decided and not built yet (Adam, 2026-12-24): the app's
+  view tests again on a pretend small screen, and again on the slow cores, in
+  `scripts/ci-local.sh`, in a tooling session. He left out the third, Xcode 26.6 beside 16.2.
+  They are what the hosted run has caught alone since 2026-12-07, beside two timing tests
+  that passed when run again: view tests that took a bigger screen than the runner's for
+  granted, and one fault in the app, a popover that came back a turn late and showed only on a
+  slow Mac (af6cf71). The other thing it caught alone was code the newer Xcode wouldn't compile
+  (499ab94), which only `main`'s hosted run will catch once branches stop using it.
+  - *Tried by hand that day*, on the commits before those fixes, with a small library loaded
+    into the test process: on 7238d86 (a short screen) and b3fca87 (a narrow grid), every
+    `NSScreen` reading 1024 by 768; on 7c6bca2, the process on the efficiency cores. Each
+    failed the tests the runner had failed, with the same messages and values, every time, and
+    passed without it. The slow cores took up to six times as long.
+  - *Still to find out*: how long the whole view-test target takes on the slow cores, and
+    whether it can run beside the rest without upsetting the timing tests; and whether the
+    engine's tests, one after another today, can be split into parts side by side.
+  - *Once they are in*, a branch needs no hosted run, and `main`'s stays as a backstop nobody
+    waits for. Proposed then: its three macOS jobs folded into one, since each waits for a
+    machine of its own.
+  - The library, the script and GitHub's records of every run since 2026-12-07 are in the main
+    checkout's untracked `.build/ci-runner-scratch/`.
+
 - **Where the mockups of Areas 22 to 26 are kept.** Their blocks put each mockup in the
   main checkout's `nimbalyst-local/mockups/`, which git doesn't track, while Spec 11 §14
   keeps the drawing it was rewritten from committed, as
@@ -818,9 +850,11 @@ fix's on 2026-11-30.
   headers were taken off on 2026-12-23, and `/wrap-up` step 7 now does the same when an area
   ships.
 - **Interaction limit expires 2027-04-30** (16:00 UTC). Until then only collaborators can
-  open issues and pull requests or comment on the public repository. Renew it before that
-  date (Settings, Moderation options, Interaction limits: collaborators only, six months),
-  or anyone with a GitHub account can open them.
+  open issues or comment on the public repository. Renew it before that date (Settings,
+  Moderation options, Interaction limits: collaborators only, six months), or anyone with a
+  GitHub account can. Pull requests no longer depend on it: since 2026-12-24, on Adam's
+  answer, only collaborators can open one, by a repository setting with no end date
+  (`pull_request_creation_policy`, `collaborators_only`, which `gh api` reads back).
 - **The README and the repository page** (since 2026-12-07, rewritten 2026-12-19,
   3cca765). The README is written for people landing on the page, in Adam's plain style:
   no area numbers, spec sections or process words. Where it stands, "What works today" and
@@ -852,17 +886,25 @@ fix's on 2026-11-30.
   do the decoder fix's playback tests; its frame-order tests need no decoder and run
   there. Area 19's Mach, socket and loopback WebSocket tests do run there; the runner is
   slower than the dev Mac, and tests of Area 19 that leaned on timing failed there until
-  they were made to wait on what they were waiting for. A self-hosted runner on the bench
-  Mac, without the variable, is what should run the goldens, the decode tests and the
-  soak; until it exists, `swift test` on the bench by hand is the proof, as CLAUDE.md says
-  (or `scripts/ci-local.sh`, which runs them from a clean checkout, since ecc388d). A
-  self-hosted runner on this Mac was weighed for CI on 2026-12-06 and not
-  recommended: the repository is public, so a fork's pull request could bring its own
-  workflow onto it; it would take the GPU unannounced beside soaks, benchmarks and his
-  tries; and it would lose the runner's newer Xcode and narrow screen.
-  GitHub's macOS runner queue cancels a job after fifteen minutes of waiting when several
-  pushes land together, as it did to the decoder fix's branch run on 2026-11-30;
-  `gh run rerun <id> --failed` is the remedy.
+  they were made to wait on what they were waiting for. `scripts/ci-local.sh`, which runs
+  the hardware tests from a clean checkout, is their proof, and a soak runs by hand on his
+  word.
+- **No runner of our own** (weighed on 2026-12-06 and again, on Adam's question, on
+  2026-12-24). None is registered, and none should be while the repository is public. A pull
+  request can bring its own workflow onto a runner; GitHub says self-hosted runners "should
+  almost never be used for public repositories"; and its way of tying a runner to certain
+  workflows is for organizations, where this repository belongs to a personal account. On
+  this Mac a runner would only run what `scripts/ci-local.sh` runs, at the same speed, and
+  take the GPU unannounced beside soaks, benchmarks and his tries. If the local runs crowd
+  this Mac, the next step is a second Mac running the same script; a runner, if one is ever
+  wanted, belongs on a private copy of the repository that only he can push to.
+- **GitHub's Macs are short** (since November 2026). A hosted macOS job that gets no machine
+  in fifteen minutes is cancelled with no step run and the note "The job was not acquired by
+  Runner of type hosted". It says nothing about the code, and `gh run rerun <id> --failed`
+  asks again. GitHub's product manager for Actions wrote on 2026-12-13 that more Macs come in
+  January and that public repositories should be roughly back to normal over January and
+  February (https://github.com/orgs/community/discussions/211885). Nothing here waits for
+  them since 2026-12-24 (CLAUDE.md, the loop, step 4).
 - **GitHub Actions billing** no longer blocks CI: on the public repository standard hosted
   runners are free. The ProductionLCBC account's payment problem (Settings, Billing and
   plans) matters again only if the repository goes private or a paid feature is wanted.
@@ -885,9 +927,11 @@ fix's on 2026-11-30.
   the Metal and codec tests too, with the SDK linked in from the main checkout
   (`checkout-full`); `--hosted` builds as the runner does, without the SDK, skipping what
   it skips (`checkout-hosted`). Measured on c5f084f: a full run about ten minutes, its
-  build seconds after a small change; `--hosted` about five minutes cold. It can't show
-  what the runner's newer Xcode and narrow screen catch, which is why the full hosted run
-  before a merge stays. `/wrap-up` runs it too since ff573af.
+  build seconds after a small change; `--hosted` about five minutes cold. By 2026-12-24 a
+  full run took about sixteen minutes, nearly all of it the engine's tests, one after
+  another. It can't show yet what the runner's newer Xcode, small screen and slower Mac
+  catch (Decisions, "The local run's two new checks"), so a branch's full hosted run is
+  still started before its brief. `/wrap-up` runs it too since ff573af.
 
 ### Spec interpretations made so far
 
@@ -1434,6 +1478,8 @@ can go first, each with a page of its own to be written before any code: ask for
 docs session, with Spec 12 §12, which keeps what Adam has said about both. Beside them, on his
 word:
 
+- **The local run's two new checks** (Decisions), a tooling session, already decided: a
+  pretend small screen and a slow pass in `scripts/ci-local.sh`.
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
   the system's accessibility audit, with Area 17's panels and Area 18's Forgot Passcode….
 - **The real-file check** of the decoder fix (Housekeeping), with his own files.
