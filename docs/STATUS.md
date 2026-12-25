@@ -55,9 +55,26 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**No area is live.** Next is Area 34, LTC in, whenever Adam can restart his Mac into Recovery, or
-Area 31's spec if that has to wait (Next). Only one session at a time runs `scripts/ci-local.sh`,
-a timing test, or anything on his screens or sound devices.
+**No area is live.** A session with no area number has the product's new name, Optic, in review
+(below). The logo comes after it, then Area 34, LTC in, whenever Adam can restart his Mac into
+Recovery, or Area 31's spec if that has to wait (Next). Only one session at a time runs
+`scripts/ci-local.sh`, a timing test, or anything on his screens or sound devices.
+
+**The new name, in review** on `tweak/optic-name` (850b107, 2026-12-24, pushed on Adam's word). He
+decided on 2026-12-23 that Project O is called Optic. `main` keeps the old name, this page
+included, until he writes `approved`. On the branch the app is `Optic.app`, `org.lcbc.optic` to
+macOS, built from `app/Optic.xcodeproj`; the LAN API is advertised as `_optic._tcp`; the Keychain
+items are under the service "Optic"; a new install keeps its roots in `~/Optic`, and dropped files
+are staged under `~/Library/Application Support/Optic/`; and the app, the specs and the README say
+Optic everywhere. The names built on the letter O stay (`OCore`, `oengine`, the `/o/` OSC
+addresses), and so do the checkout folder and the records. The specs went first (ab0b325), then
+three tests for names that are kept in two places and must agree (85790a7), then the code. In
+`engine/` only names changed, and nothing on the render thread, the decoders, the outputs or the
+audio, so no soak. `scripts/ci-local.sh` and the branch's full hosted run are green, in build
+folders that never held the old name. macOS keeps an app's settings under its bundle ID, so Optic
+opens as on a new Mac until Project O's are copied across; the Desktop's test builds offer that the
+first time (Housekeeping). A Release build is ready for his try. Not tried yet: Optic itself, on his
+library.
 
 **Area 30, timecode in and files that follow it, merged** (5859282, 2026-12-24) on Adam's
 `approved` ("Approved."), as built, with the brief's recommended answers: its last readings as
@@ -438,7 +455,12 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-None waits.
+The new name's brief (the final message of its session, 2026-12-24) waits. It asks for his
+`approved` once he has moved his Mac over and tried Optic, with two readings, the first rows under
+Spec interpretations, recommended as built. After it, each on his word: the GitHub repository
+renamed, the Build tracker's tasks that say Project O, and what can go in the Trash. In
+`~/Library/Application Support/Project O` that is only `Staging`: his owner dashboard and usage
+monitor live there too.
 
 Area 30's brief (the final message of its session, 2026-12-24) was answered "Approved.":
 approved as built, with the recommended answer to each of its readings, which are the first rows
@@ -662,10 +684,16 @@ fix's on 2026-11-30.
   quit. It captures the screen for ten seconds about every twenty minutes, day and night,
   and in Area 21's soak of 2026-12-21 each capture's start and stop cost a screen up to four
   frames.
-- **An app test that timed out once.** `ScriptedEngineTests`' test that sends events to
-  every client waited its five seconds for a client that never connected, once, in one run
-  of the app's tests on 2026-11-17. It passed in twelve reruns of its suites and in every
-  full run since. Nothing was changed for it.
+- **An app test that failed now and then, its cause found.** `ScriptedEngineTests`' test that
+  sends events to every client and sees one leave failed on 2026-11-17, on 2026-12-09 and on
+  2026-12-24. macOS can lose the end of a Unix socket's connection for a thread that is just
+  going into `read()` as the other side calls `shutdown()`: 32 times in 80,000 rounds of the
+  test. The tests' scripted engine now waits in `poll()` first and missed none in 120,000
+  (850b107, on `tweak/optic-name`). The app and the engine read their socket the same way, but a
+  crash is a `close`, which is always heard, and so was every deliberate hang-up in 400,000
+  built as theirs are. In nine of those the side that hung up kept its own reader thread, idle:
+  `poll()` before `read()` in `SocketTransport` and `UnixEngineSocket` would end that, for an
+  engine session that touches them.
 - **Adam's try-out of the app.** He launches it himself: the Xcode-built app, a Release
   build since his answer of 2026-12-05 (`Build/Products/Release/Project O.app`, built with
   `xcodebuild -project app/ProjectO.xcodeproj -scheme "Project O" -configuration Release -derivedDataPath .build/xcode build`),
@@ -675,22 +703,26 @@ fix's on 2026-11-30.
   login keychain. The app carries the release engine either way, and no performance
   reading is taken from a debug one. A branch's own build, for a try before its merge, is
   in its worktree's `.build/xcode`, which goes with the worktree when its branch merges.
-  He opens one from "Project O (test build)" on the Desktop, since 2026-12-07 a small
-  chooser app in place of the Finder alias that had to be repointed after every merge
-  (the alias is in the Trash). It lists every `Project O.app` built in the main checkout's
-  and each worktree's `.build/xcode`, Release and Debug, newest first, each with its
-  branch, when it was built and the commits to the code (`app`, `core`, `engine`,
-  `formats`, `vendor`, `Package.swift`) its branch has had since; it marks the one that
-  is open or whose engine still runs, starts on his last pick, and opens the one he picks.
-  A Project O open from another build is asked to quit first, and asks its own Quit
-  question; an engine left running from another build (Keep outputs running) is stopped,
-  with SIGTERM, only when he clicks Stop It and Open, so the app he opens starts its own
-  engine and doesn't connect to the other build's. Only engines inside a `Project O.app`
-  count, never a test's or a soak's. Its source, icon and `make` (which builds, signs and
-  installs it; an argument from the alias's days is ignored) are in the main checkout's
-  untracked `.build/desktop-icon/`, and `.build/desktop-icon/resolve` prints what it
-  lists. Its list, its window and its launch were checked on 2026-12-07; its Open button
-  wasn't pressed, since that starts Project O's engine on his roots and screens.
+  He opens one from "Optic (test build)" on the Desktop, a small chooser app (since
+  2026-12-07; until 2026-12-24 it was "Project O (test build)", with a red ring for its icon).
+  It lists every `Optic.app` built in the main checkout's and each worktree's `.build/xcode`,
+  and every `Project O.app` from before the name changed, marked as one, Release and Debug,
+  newest first, each with its branch, when it was built and the commits to the code (`app`,
+  `core`, `engine`, `formats`, `vendor`, `Package.swift`) its branch has had since; it marks
+  the one that is open or whose engine still runs, starts on his last pick, and opens the
+  one he picks. A copy open from another build, under either name, is asked to quit first,
+  and asks its own Quit question; an engine left running from another build (Keep outputs
+  running) is stopped, with SIGTERM, only when he clicks Stop It and Open, so the app he
+  opens starts its own engine and doesn't connect to the other build's. Only engines inside
+  an app count, never a test's or a soak's. The first time Optic is opened on a Mac that ran
+  Project O, it offers to copy Project O's settings across first: where the library and the
+  machine folder are, and the campus name. Project O keeps its own. It runs
+  `defaults export org.lcbc.projecto - | defaults import org.lcbc.optic -`, which does the same
+  by hand on a Mac without the chooser. Its source, icon and `make` (which builds, signs and
+  installs it) are in the main checkout's untracked `.build/desktop-icon/`, and
+  `.build/desktop-icon/resolve` prints what it lists. Its list, its window and the copy of
+  settings, between two made-up apps, were checked on 2026-12-24; its Open button wasn't
+  pressed, since that starts an engine on his roots and screens.
 - **UI tests on this Mac** need two commands only Adam can give, once:
   `sudo DevToolsSecurity -enable` and
   `sudo automationmodetool enable-automationmode-without-authentication`. They take the
@@ -704,8 +736,10 @@ fix's on 2026-11-30.
 - **A socket test that hung once on the hosted runner.** `ApiSocketTests`' test that only
   the owner can open the socket hung on Area 22's merge push (4ee68d5, 2026-12-06) until
   the macOS job's twelve-minute limit; the same code had passed on the branch and in the
-  full local run, and the rerun of the job passed. Nothing was changed for it; if it comes
-  back, it wants a bounded wait in a tooling session.
+  full local run, and the rerun of the job passed. Nothing was changed for it. A likely cause,
+  seen on 2026-12-24 with the scripted engine, once in some 300,000 stops: `close()` on a
+  listening socket hangs when another thread is just going into `accept()` on it. If it comes
+  back, `LocalSocket`'s accept loop wants `poll()` first, in a tooling session.
 - **A timer test that failed once on the hosted runner.** `TickSchedulerTests`' test that
   the timer clock ticks at the rate counted 24 ticks where it wants more than 24, on Area
   26's branch run (47984843494, 2026-12-07); the same code passed in the full local run,
@@ -849,9 +883,11 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
-Area 30's (2026-12-23 and 24, `area/timecode`) are the first rows below, numbered G-300 to G-349
-here only. The ones he was asked about, at its plan and its stops, he took as built; the smaller
-ones, marked "approved 2026-12-24", were answered with its `approved`, as built.
+The new name's (2026-12-24, `tweak/optic-name`) are the first two rows below, numbered G-350 and
+G-351 here only; they wait for his `approved`. Area 30's (2026-12-23 and 24, `area/timecode`)
+follow, numbered G-300 to G-349 here only. The ones he was asked about, at its plan and its stops,
+he took as built; the smaller ones, marked "approved 2026-12-24", were answered with its
+`approved`, as built.
 Area 33's stage 4 (2026-12-24, `area/optimize`) made the first rows below, numbered G-279 to G-292;
 they were answered with its `approved` the same day, as built, with the brief's recommended
 answers. Its stage 3 made eight, answered as built the same day: the
@@ -925,6 +961,8 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 10 §2 and §12 | What a Mac that ran Project O brings to Optic (G-350) | Nothing by itself: the app has no code for it, as his document asks. Its settings come across by one command, which the Desktop's test builds offer; the API token is new, and the passcode is set again (the new name, waits for Adam) | The app copies Project O's settings and Keychain items at its first launch, code that only test Macs would ever run |
+| Spec 12 §3 | What the engine calls itself to CoreMIDI (G-351) | Optic, as everywhere else macOS shows a name; it came with Area 30, after his document was checked (the new name, waits for Adam) | A name of the engine's own |
 | Spec 12 §3 | Which frames the reader sends (G-300) | Every frame it decodes; what counts is decided in the engine, in one place (Area 30, taken as built) | The reader deciding, and the engine trusting it |
 | Spec 12 §2 | A label drop-frame skips (G-301) | A start of 01:01:00:00 means the next label there is, 01:01:00:02 (Area 30, taken as built) | Refusing it as no timecode |
 | Spec 12 §4 | Which items take a start (G-302) | A local item as a linked one does; a header refuses it (Area 30, taken as built) | Linked items alone |
@@ -1176,6 +1214,10 @@ on 2026-11-03, and Area 4's in 7032182.
 
 ### Spec corrections proposed
 
+The new name's corrections went on its branch before its code (ab0b325): Specs 1, 2, 4, 8, 10, 12
+and 13, ADR 0009, the UX spec and `ARCHITECTURE.md` say Optic, and Spec 2's resolved questions no
+longer call the Bonjour name a placeholder. ADR 0007 keeps the old name, as a record.
+
 Area 30's corrections went on its branch before their code: Spec 12 §3 (how MTC is read, and what the
 tests at the Mac found), §4 to §9, with Spec 10 §3, §5, §7, §8 and §11 and Spec 11 §4; they are
 on `main` with its merge (5859282).
@@ -1331,6 +1373,15 @@ Found while planning Area 30 (2026-12-23), not fixed there:
   test through the window's own facts.
 
 ## Next
+
+**The logo** (branch `tweak/optic-logo`), once the new name is merged, in a session of its own with
+no area number: the app's icon, the README's picture and the logo on the window while the engine
+starts. What to build, and what to ask first, is Part 2 of Adam's `optic-rename.md`; its files are
+the `optic-logo` folder he keeps with it. Copies of both are in the main checkout's untracked
+`.build/optic-name-scratch/`. Neither goes in the repository as it is. It opens with one thing seen
+on his Mac on 2026-12-24: macOS 26.3 draws the icon as made from 64 pixels up, and puts it on a gray
+plate at 32 and under, in the Finder's lists, as it does with VS Code's and OBS's. Part 2 says to
+stop and tell him, and he may not mind.
 
 **Area 34, LTC in** (branch `area/ltc`), in its own Nimbalyst worktree session: the next area in
 `docs/build-order.md` that can start, now that Area 30 is merged. It opens with macOS's orange
