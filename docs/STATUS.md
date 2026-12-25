@@ -591,6 +591,14 @@ fix's on 2026-11-30.
 
 ### Housekeeping
 
+- **Commands with `rm -rf`** may run in this repository since 2026-12-24, on Adam's choice
+  (b895229). The deny list in `.claude/settings.json` had refused any command containing one
+  since the first commit, whatever Nimbalyst's permission setting, so a whole script was refused
+  for the scratch folder it cleaned up. Force push and `git reset --hard` are still refused.
+  `tweak/optic-name` carries the old rule until it merges or takes `main` in, so a session in its
+  worktree may still meet it. The other refusals in the sessions' logs, worktree commands "too
+  complex to verify", have not come back since Nimbalyst moved to a newer Claude Code on
+  2026-12-22.
 - **macOS and the microphone** (tests of 2026-12-23, Spec 12 §3). Playing sound to a device
   that also has inputs asks for the microphone, on macOS 26.3. Project O declares no
   microphone use, so today it is refused without a question and plays as it should; adding
