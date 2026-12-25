@@ -79,10 +79,10 @@ Adam accepted Spec 13 on 2026-12-23. The media fixes of `fix/media-starts` came 
 | Matching loudness on import, off unless turned on | spec needed |
 | Macro guards and the scheduler | spec needed |
 | Lookahead and multiviewer polish: negative offsets, ring buffer | spec needed |
-| Distribution: Syncthing run by Project O, the folder layout, pausing a location's updates, local-copy reports | spec needed |
+| Distribution: Syncthing run by Optic, the folder layout, pausing a location's updates, local-copy reports | spec needed |
 | Export and import: lists and playlists with what they use, media included | spec needed |
 
-For the last two specs, from Adam's tries of 2026-11-30: a location computer must be able to stop taking content updates from central, and take them again later ("pause syncing"); he asked whether Project O could run Syncthing itself and manage all of it, which the spec decides with an ADR for the dependency. And "export and import", which today exists only for key bindings (Spec 10 §11): what a file carries, how media goes with it (ids are content hashes, Spec 8), and what an import does with a uuid already here.
+For the last two specs, from Adam's tries of 2026-11-30: a location computer must be able to stop taking content updates from central, and take them again later ("pause syncing"); he asked whether Optic could run Syncthing itself and manage all of it, which the spec decides with an ADR for the dependency. And "export and import", which today exists only for key bindings (Spec 10 §11): what a file carries, how media goes with it (ids are content hashes, Spec 8), and what an import does with a uuid already here.
 
 ## v2
 
@@ -875,7 +875,7 @@ the reader's own process id; a keeper on AppReopener's pattern that copies the r
 of the bundle by its version, opens it once the audio outputs are open and again when it
 ends; askTimecode wired to tccutil and the keeper; scripts/embed-engine.sh and both CIs
 building, signing and checking it; readsLTC on. One test fails when the reader's code
-changes and its version doesn't go up, another if Project O.app ever declares microphone
+changes and its version doesn't go up, another if Optic.app ever declares microphone
 use. Stop for review with a Release build and an LTC player. Tests first (§11). Tests open
 no audio device; anything that does runs only on his word, with BlackHole (muted on his
 Mac: ask before unmuting it, and put it back). The first tests' code is in the main

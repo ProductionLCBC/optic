@@ -7,8 +7,9 @@ detail is elsewhere: the areas and their prompts in `docs/build-order.md`, mirro
 Build tracker in Nimbalyst; each area's brief as the final message of its session (Area 1's
 predates that and is a file, `docs/reviews/area-1-projection.md`, which records Adam's
 answers at the top); one line per session in `CHANGELOG.md`; the scope of the areas that
-waited on a spec, as Adam settled it on 2026-11-04, in the Project O scope gaps doc
-(https://claude.ai/artifact/2wd3EJdEYcY1uf3zpvFtW6).
+waited on a spec, as Adam settled it on 2026-11-04, in the "Project O scope gaps" doc
+(https://claude.ai/artifact/2wd3EJdEYcY1uf3zpvFtW6). The product was called Project O until
+2026-12-24, and is Optic since: older commits, changelog entries and mockups keep the old name.
 
 ## Areas
 
@@ -50,31 +51,34 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 32 | Timecode out: sending LTC and MTC, and `[Timecode]` on a stage screen | `specs/12-timecode.md` §12 | not started | Spec needed first: a page of its own. Area 30, which it builds on, is on `main`. |
 | 33 | Optimize on import, and audio sets: files that wouldn't play right converted as they come in, a folder of songs as one item | `specs/13-optimize-and-audio-sets.md` | merged | Adam's `approved` on 2026-12-24 as built, with every reading in the brief and its recommended answers, and no soak before the merge; `area/optimize` merged into `main` with `--no-ff` (b96d986), its code the same as 499ab94's, which `scripts/ci-local.sh` and the branch's full hosted run had passed, pushed, task `shipped`. Built in four stages from 2026-12-23, beside Area 30. Still to be tried: a real iPhone clip, when he has one, and a set on a real sound device. |
 | 34 | LTC in: the timecode reader, an app of its own that listens to an audio input | `specs/12-timecode.md` §3, §8 and §9 | not started | Can start now that Area 30 is on `main`. It opens with Adam's restart into Recovery, for macOS's orange dot, which showed on both his screens. Settings shows LTC disabled until then. |
-| v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, matching loudness, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02; Optimize on import became Area 33, and matching loudness a row, on 2026-12-23. |
+| v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, matching loudness, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Optic, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02; Optimize on import became Area 33, and matching loudness a row, on 2026-12-23. |
 | v2 | Slide designer, Art-Net timecode and the playlist timeline, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
 
-**No area is live.** A session with no area number has the product's new name, Optic, in review
-(below). The logo comes after it, then Area 34, LTC in, whenever Adam can restart his Mac into
-Recovery, or Area 31's spec if that has to wait (Next). Only one session at a time runs
-`scripts/ci-local.sh`, a timing test, or anything on his screens or sound devices.
+**No area is live.** Next is the logo, in a session with no area number, then Area 34, LTC in,
+whenever Adam can restart his Mac into Recovery, or Area 31's spec if that has to wait (Next). Only
+one session at a time runs `scripts/ci-local.sh`, a timing test, or anything on his screens or
+sound devices.
 
-**The new name, in review** on `tweak/optic-name` (850b107, 2026-12-24, pushed on Adam's word). He
-decided on 2026-12-23 that Project O is called Optic. `main` keeps the old name, this page
-included, until he writes `approved`. On the branch the app is `Optic.app`, `org.lcbc.optic` to
-macOS, built from `app/Optic.xcodeproj`; the LAN API is advertised as `_optic._tcp`; the Keychain
-items are under the service "Optic"; a new install keeps its roots in `~/Optic`, and dropped files
-are staged under `~/Library/Application Support/Optic/`; and the app, the specs and the README say
-Optic everywhere. The names built on the letter O stay (`OCore`, `oengine`, the `/o/` OSC
-addresses), and so do the checkout folder and the records. The specs went first (ab0b325), then
-three tests for names that are kept in two places and must agree (85790a7), then the code. In
-`engine/` only names changed, and nothing on the render thread, the decoders, the outputs or the
-audio, so no soak. `scripts/ci-local.sh` and the branch's full hosted run are green, in build
-folders that never held the old name. macOS keeps an app's settings under its bundle ID, so Optic
-opens as on a new Mac until Project O's are copied across; the Desktop's test builds offer that the
-first time (Housekeeping). A Release build is ready for his try. Not tried yet: Optic itself, on his
-library.
+**The new name, Optic, merged** (3c488ae, 2026-12-24) on Adam's `approved` ("Looks good, you should
+rename the repo as well yes. Approved."), after his try of the branch's Release build, as built,
+with the brief's recommended answers (Spec interpretations, G-350 and G-351). He had decided on
+2026-12-23 that Project O is called Optic. `main` now has: the app as `Optic.app`,
+`org.lcbc.optic` to macOS, built from `app/Optic.xcodeproj`; the LAN API advertised as
+`_optic._tcp`; the Keychain items under the service "Optic"; a new install's roots in `~/Optic`, and
+dropped files staged under `~/Library/Application Support/Optic/`; the app, the specs and the README
+saying Optic everywhere; and three tests for names that are kept in two places and must agree
+(85790a7). The names built on the letter O stay (`OCore`, `oengine`, the `/o/` OSC addresses), and
+so do the checkout folder and the records. In `engine/` only names changed, and nothing on the
+render thread, the decoders, the outputs or the audio, so no soak. The GitHub repository is
+`ProductionLCBC/optic` since, on his word, and the old address redirects. In his try Optic came up
+on his library with its settings copied across, both bundled fonts registered, a new API token made
+and the LAN API open; a file dropped from the Finder wasn't among it, which a test covers. Its code
+is the same as 850b107's, which `scripts/ci-local.sh` and the branch's full hosted run had passed;
+`scripts/ci-local.sh` on the merge is green too, and `main`'s hosted run is started. The branch and
+its worktree are removed, and `main`'s Release build is rebuilt. The session's scripts and probes are
+in the main checkout's untracked `.build/optic-name-scratch/`.
 
 **A tooling session, 2026-12-24: no session waits for GitHub's Macs any more**, on Adam's
 answers to a form, after he asked whether CI could run on our own runner or locally, for our
@@ -210,7 +214,7 @@ show, headless, now holds 511 to 525 MB over four passes where it had climbed fr
 **A docs session, 2026-12-19: the GitHub page cleaned up** (3cca765, pushed on Adam's
 word). He asked for the page to read as someone landing on it would want, with no internal
 spec language, in his own style and with none of the label-and-fragment writing. The README
-is rewritten in plain sentences: what Project O is and who builds it, where it stands, how it
+is rewritten in plain sentences: what the app is and who builds it, where it stands, how it
 works (the engine and the app apart, one set of commands, tracking cues, channels and
 stacks, never black), what works today, what's next without area numbers, how to build it,
 the layout, and the license as it was. It shows the show window, an offscreen render of the
@@ -392,9 +396,9 @@ overlaps in the specs were resolved there.
 
 
 **A tooling session, 2026-12-07: the Desktop's test build became a chooser**, on Adam's
-ask ("let me choose which of the current test builds to use"). "Project O (test build)" on
-the Desktop is now a small app, not a Finder alias to repoint after every merge: it lists
-every `Project O.app` built in the main checkout and each worktree, with its branch, when
+ask ("let me choose which of the current test builds to use"). The test build on the
+Desktop is now a small app, not a Finder alias to repoint after every merge: it lists
+every build of the app in the main checkout and each worktree, with its branch, when
 it was built and the commits to the code since, and opens the one he picks (Housekeeping,
 "Adam's try-out of the app"). Its source is in the main checkout's untracked
 `.build/desktop-icon/`. On his answer of 2026-12-08, `/wrap-up` step 9 now ends a session
@@ -465,12 +469,12 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-The new name's brief (the final message of its session, 2026-12-24) waits. It asks for his
-`approved` once he has moved his Mac over and tried Optic, with two readings, the first rows under
-Spec interpretations, recommended as built. After it, each on his word: the GitHub repository
-renamed, the Build tracker's tasks that say Project O, and what can go in the Trash. In
-`~/Library/Application Support/Project O` that is only `Staging`: his owner dashboard and usage
-monitor live there too.
+None waits.
+
+The new name's brief (the final message of its session, 2026-12-24) was answered "Looks good, you
+should rename the repo as well yes. Approved.": approved as built, with the recommended answer to
+each of its two readings, which are the first rows under Spec interpretations, and the GitHub
+repository renamed; merged (3c488ae).
 
 Area 30's brief (the final message of its session, 2026-12-24) was answered "Approved.":
 approved as built, with the recommended answer to each of its readings, which are the first rows
@@ -627,14 +631,14 @@ fix's on 2026-11-30.
   (b895229). The deny list in `.claude/settings.json` had refused any command containing one
   since the first commit, whatever Nimbalyst's permission setting, so a whole script was refused
   for the scratch folder it cleaned up. Force push and `git reset --hard` are still refused.
-  `tweak/optic-name` carries the old rule until it merges or takes `main` in, so a session in its
-  worktree may still meet it. The other refusals in the sessions' logs, worktree commands "too
+  In the main checkout `.build/` holds the Desktop's test builds and every area's scratch, so
+  nothing there is to be cleared wholesale, `swift package clean` included. The other refusals in the sessions' logs, worktree commands "too
   complex to verify", have not come back since Nimbalyst moved to a newer Claude Code on
   2026-12-22.
 - **macOS and the microphone** (tests of 2026-12-23, Spec 12 §3). Playing sound to a device
-  that also has inputs asks for the microphone, on macOS 26.3. Project O declares no
+  that also has inputs asks for the microphone, on macOS 26.3. Optic declares no
   microphone use, so today it is refused without a question and plays as it should; adding
-  that declaration to `Project O.app` would make every Mac with an audio interface ask after
+  that declaration to `Optic.app` would make every Mac with an audio interface ask after
   each update. While any app's question waits, others opening that device wait too, which is
   probably why BlackHole once took fourteen seconds to open.
 - **BlackHole on the dev Mac is muted**, at volume 0, so sound played into it reads back as
@@ -656,14 +660,15 @@ fix's on 2026-11-30.
   run on temporary copies (the harness refuses a media worker on `tests/fixtures/`), and
   the spike runs through `soak.sh` on clones.
 - **`oengine run` reaches the Keychain and the network** (since Area 19). Unless
-  `--no-lan` is given it reads its token from the login keychain, making a "Project O"
+  `--no-lan` is given it reads its token from the login keychain, making an "Optic"
   item for the machine at the first launch, opens a WebSocket listener on the machine's
-  `apiPort` and advertises `_projecto._tcp`. Since Area 18 it reads the passcode's item
+  `apiPort` and advertises `_optic._tcp`. Since Area 18 it reads the passcode's item
   too (`passcode.<machine uuid>`), from the same thread, and with `--no-lan` keeps both in
   memory for the run and touches the Keychain not at all, so a hands-on run can try the
   lock. macOS may ask about the keychain items after an update, about the local network,
   or about incoming connections. Hands-on runs on the dev Mac pass `--no-lan`. The login
-  keychain on the dev Mac holds "Project O" token items from earlier runs, the fixture
+  keychain on the dev Mac holds Optic's token for Adam's machine, made in his try of
+  2026-12-24, and "Project O" items nothing reads any more: tokens from earlier runs, the fixture
   machine's (`api-token.7a7a…`, written 2026-11-17) and Adam's own machine's
   (2026-11-24), and any passcode item his try of the lock made; the bench test of
   2026-11-29 left nothing behind.
@@ -729,17 +734,17 @@ fix's on 2026-11-30.
   2026-12-24. macOS can lose the end of a Unix socket's connection for a thread that is just
   going into `read()` as the other side calls `shutdown()`: 32 times in 80,000 rounds of the
   test. The tests' scripted engine now waits in `poll()` first and missed none in 120,000
-  (850b107, on `tweak/optic-name`). The app and the engine read their socket the same way, but a
+  (850b107). The app and the engine read their socket the same way, but a
   crash is a `close`, which is always heard, and so was every deliberate hang-up in 400,000
   built as theirs are. In nine of those the side that hung up kept its own reader thread, idle:
   `poll()` before `read()` in `SocketTransport` and `UnixEngineSocket` would end that, for an
   engine session that touches them.
 - **Adam's try-out of the app.** He launches it himself: the Xcode-built app, a Release
-  build since his answer of 2026-12-05 (`Build/Products/Release/Project O.app`, built with
-  `xcodebuild -project app/ProjectO.xcodeproj -scheme "Project O" -configuration Release -derivedDataPath .build/xcode build`),
+  build since his answer of 2026-12-05 (`Build/Products/Release/Optic.app`, built with
+  `xcodebuild -project app/Optic.xcodeproj -scheme "Optic" -configuration Release -derivedDataPath .build/xcode build`),
   on his roots in `~/Project O`, with his own motion backgrounds, which are licensed and
   never in the repository. It is built from `main` in the main checkout's `.build/xcode`,
-  rebuilt after each merge (the media fixes' on 2026-12-23); its engine reads and writes the real
+  rebuilt after each merge (the new name's on 2026-12-24); its engine reads and writes the real
   login keychain. The app carries the release engine either way, and no performance
   reading is taken from a debug one. A branch's own build, for a try before its merge, is
   in its worktree's `.build/xcode`, which goes with the worktree when its branch merges.
@@ -794,7 +799,7 @@ fix's on 2026-11-30.
   process without Full Disk Access, and ordinary runs skip it. Worth rerunning by hand after
   a macOS update.
 - **The real-Keychain check** (since Area 18). `O_REAL_KEYCHAIN=1 swift test --filter
-  KeychainTests` writes, reads and removes "Project O" items under made-up accounts in the
+  KeychainTests` writes, reads and removes "Optic" items under made-up accounts in the
   login keychain, through the engine's store and its keeper; it passed on the dev Mac on
   2026-11-29 at Adam's go, leaving nothing behind, and ordinary runs skip it. Worth
   rerunning by hand after a macOS update.
@@ -863,7 +868,9 @@ fix's on 2026-11-30.
   offscreen render with a black preview, to be swapped for his screenshot when he sends one
   (public-domain or his own content only). The description, topics and Projects tab are set
   with `gh repo edit`; the topics went missing once between 2026-12-07 and 2026-12-19, so
-  check them with `gh api repos/ProductionLCBC/project-o --jq .topics`. Only the web
+  check them with `gh api repos/ProductionLCBC/optic --jq .topics`. The repository was
+  `project-o` until 2026-12-24; GitHub redirects the old address, and the checkout folder keeps
+  its name, `~/Developer/project-o`. Only the web
   settings can hide the sidebar's empty Releases, Packages and Deployments (the gear beside
   About) or upload a social preview, the picture shown when the link is shared; it is
   GitHub's generated card for now.
@@ -922,7 +929,7 @@ fix's on 2026-11-30.
   nanosecond, 49,999,998. The test now expects the grid's; the engine is unchanged. A
   worktree without the SDK linked in runs it.
 - **Local CI on the dev Mac** (`scripts/ci-local.sh`, on `main` since ecc388d). It
-  checks a commit out into its own checkout under `~/Library/Caches/ProjectO/ci-local/`,
+  checks a commit out into its own checkout under `~/Library/Caches/Optic/ci-local/`,
   outside every worktree, and runs the hosted macOS job there: every test by default,
   the Metal and codec tests too, with the SDK linked in from the main checkout
   (`checkout-full`); `--hosted` builds as the runner does, without the SDK, skipping what
@@ -936,7 +943,7 @@ fix's on 2026-11-30.
 ### Spec interpretations made so far
 
 The new name's (2026-12-24, `tweak/optic-name`) are the first two rows below, numbered G-350 and
-G-351 here only; they wait for his `approved`. Area 30's (2026-12-23 and 24, `area/timecode`)
+G-351 here only; they were answered with its `approved`, as built. Area 30's (2026-12-23 and 24, `area/timecode`)
 follow, numbered G-300 to G-349 here only. The ones he was asked about, at its plan and its stops,
 he took as built; the smaller ones, marked "approved 2026-12-24", were answered with its
 `approved`, as built.
@@ -1013,8 +1020,8 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
-| Spec 10 §2 and §12 | What a Mac that ran Project O brings to Optic (G-350) | Nothing by itself: the app has no code for it, as his document asks. Its settings come across by one command, which the Desktop's test builds offer; the API token is new, and the passcode is set again (the new name, waits for Adam) | The app copies Project O's settings and Keychain items at its first launch, code that only test Macs would ever run |
-| Spec 12 §3 | What the engine calls itself to CoreMIDI (G-351) | Optic, as everywhere else macOS shows a name; it came with Area 30, after his document was checked (the new name, waits for Adam) | A name of the engine's own |
+| Spec 10 §2 and §12 | What a Mac that ran Project O brings to Optic (G-350) | Nothing by itself: the app has no code for it, as his document asks. Its settings come across by one command, which the Desktop's test builds offer; the API token is new, and the passcode is set again (the new name, approved 2026-12-24) | The app copies Project O's settings and Keychain items at its first launch, code that only test Macs would ever run |
+| Spec 12 §3 | What the engine calls itself to CoreMIDI (G-351) | Optic, as everywhere else macOS shows a name; it came with Area 30, after his document was checked (the new name, approved 2026-12-24) | A name of the engine's own |
 | Spec 12 §3 | Which frames the reader sends (G-300) | Every frame it decodes; what counts is decided in the engine, in one place (Area 30, taken as built) | The reader deciding, and the engine trusting it |
 | Spec 12 §2 | A label drop-frame skips (G-301) | A start of 01:01:00:00 means the next label there is, 01:01:00:02 (Area 30, taken as built) | Refusing it as no timecode |
 | Spec 12 §4 | Which items take a start (G-302) | A local item as a linked one does; a header refuses it (Area 30, taken as built) | Linked items alone |
@@ -1129,7 +1136,7 @@ on 2026-11-03, and Area 4's in 7032182.
 | Spec 11 §4 as corrected after Adam's try, one edge (G-214) | What keeps its own width in a row that spans the column | Words only: a unit, a version tag, a button (Variables, Choose…, Add Field), a rider's This Cue Only or From Here On picker beside its value, and a lone On before its note; the row's value pickers and fields take the rest, so the row still ends at the right edge (Area 29, round 2, approved as built 2026-12-13) | Every picker spanning, a rider's value picker and its scope sharing the row evenly |
 | Spec 10 §2 as corrected 2026-12-08, the engine opening the app again (G-171) | Whether a connection the engine itself drops, for falling too far behind, counts as the app ending | It doesn't: only a close by the app with neither `bye` nor `stop` opens it again; a dropped app connects again on its own (Area 28, approved as built) | Any close without `bye` opening the app, which would open a second copy beside the one still running |
 | Spec 10 §2 and §3 as corrected 2026-12-08, the reopen's note (G-172) | When "Opened the app again" is noted in the command log | Once the system says the app opened; an open that fails is an engine log line naming the path and the reason (Area 28, approved as built) | Noted when the open is asked for, whether or not it worked |
-| Spec 10 §3 as corrected 2026-12-08, `app` (G-173) | Which app names itself | Only Project O running from its `.app` bundle, with the bundle's path; a test host or a bare executable never does, so nothing reopens it (Area 28, approved as built) | Any client of the local socket with its executable's path |
+| Spec 10 §3 as corrected 2026-12-08, `app` (G-173) | Which app names itself | Only Optic running from its `.app` bundle, with the bundle's path; a test host or a bare executable never does, so nothing reopens it (Area 28, approved as built) | Any client of the local socket with its executable's path |
 | Spec 10 §15, what the announcements count (G-174) | Whether refusals, now on the `commands` topic, count as commands that ran | The announcer counts only the lines that ran (`ok`); refusals show in the log, not in "N commands from …" (Area 28, approved as built) | Every line on the topic counted |
 | Spec 10 §9, the divider while the log is collapsed (G-175) | Whether it stays | Hidden while collapsed, back at the height it had when opened again (Area 28, approved as built) | Shown and disabled, a line with nothing to move |
 | Spec 10 §9, a log with few lines (G-176) | Where they sit | At the top of the list, as the mockup draws them, the newest at the foot once the list fills (Area 28, approved as built) | Pinned to the foot, by the bar, with empty rows above |
@@ -1268,7 +1275,8 @@ on 2026-11-03, and Area 4's in 7032182.
 
 The new name's corrections went on its branch before its code (ab0b325): Specs 1, 2, 4, 8, 10, 12
 and 13, ADR 0009, the UX spec and `ARCHITECTURE.md` say Optic, and Spec 2's resolved questions no
-longer call the Bonjour name a placeholder. ADR 0007 keeps the old name, as a record.
+longer call the Bonjour name a placeholder. ADR 0007 keeps the old name, as a record. They are on
+`main` with its merge (3c488ae).
 
 Area 30's corrections went on its branch before their code: Spec 12 §3 (how MTC is read, and what the
 tests at the Mac found), §4 to §9, with Spec 10 §3, §5, §7, §8 and §11 and Spec 11 §4; they are
@@ -1426,14 +1434,14 @@ Found while planning Area 30 (2026-12-23), not fixed there:
 
 ## Next
 
-**The logo** (branch `tweak/optic-logo`), once the new name is merged, in a session of its own with
-no area number: the app's icon, the README's picture and the logo on the window while the engine
-starts. What to build, and what to ask first, is Part 2 of Adam's `optic-rename.md`; its files are
-the `optic-logo` folder he keeps with it. Copies of both are in the main checkout's untracked
-`.build/optic-name-scratch/`. Neither goes in the repository as it is. It opens with one thing seen
-on his Mac on 2026-12-24: macOS 26.3 draws the icon as made from 64 pixels up, and puts it on a gray
-plate at 32 and under, in the Finder's lists, as it does with VS Code's and OBS's. Part 2 says to
-stop and tell him, and he may not mind.
+**The logo** (branch `tweak/optic-logo`, from `main`), in a session of its own with no area number,
+now that the new name is merged: the app's icon, the README's picture and the logo on the window
+while the engine starts. What to build, and what to ask first, is Part 2 of Adam's
+`optic-rename.md`; its files are the `optic-logo` folder he keeps with it. Copies of both are in the
+main checkout's untracked `.build/optic-name-scratch/`. Neither goes in the repository as it is. It
+opens with one thing seen on his Mac on 2026-12-24: macOS 26.3 draws the icon as made from 64 pixels
+up, and puts it on a gray plate at 32 and under, in the Finder's lists, as it does with VS Code's and
+OBS's. Part 2 says to stop and tell him, and he may not mind.
 
 **Area 34, LTC in** (branch `area/ltc`), in its own Nimbalyst worktree session: the next area in
 `docs/build-order.md` that can start, now that Area 30 is merged. It opens with macOS's orange
@@ -1464,7 +1472,7 @@ the reader's own process id; a keeper on AppReopener's pattern that copies the r
 of the bundle by its version, opens it once the audio outputs are open and again when it
 ends; askTimecode wired to tccutil and the keeper; scripts/embed-engine.sh and both CIs
 building, signing and checking it; readsLTC on. One test fails when the reader's code
-changes and its version doesn't go up, another if Project O.app ever declares microphone
+changes and its version doesn't go up, another if Optic.app ever declares microphone
 use. Stop for review with a Release build and an LTC player. Tests first (§11). Tests open
 no audio device; anything that does runs only on his word, with BlackHole (muted on his
 Mac: ask before unmuting it, and put it back). The first tests' code is in the main
