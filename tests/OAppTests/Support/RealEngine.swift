@@ -104,7 +104,7 @@ final class RealEngine: @unchecked Sendable {
 /// don't need the engine's Mach module for it.
 enum MachServiceNameForTests {
     static func name(run: UUID) -> String {
-        "org.lcbc.projecto.engine." + run.uuidString.lowercased()
+        "org.lcbc.optic.engine." + run.uuidString.lowercased()
     }
 }
 

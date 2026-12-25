@@ -194,7 +194,7 @@ final class LookRenderTests: XCTestCase {
         // The bar sends while the engine's state is in hand; a new run's hello waits on its state again.
         rig.view.commandBar.enter("channel 2 clear")
         rig.answers.last?(.result(CommandOutcome(kind: .ok)))
-        rig.store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 2, machine: "7a7a", run: "9c0d", mach: "org.lcbc.projecto.engine.9c0d"))
+        rig.store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 2, machine: "7a7a", run: "9c0d", mach: "org.lcbc.optic.engine.9c0d"))
         var first = LogLines.line(1, "stack 1 blackout on", source: "startup", at: 1_211_000)
         first["type"] = nil
         first["topic"] = nil
@@ -358,7 +358,7 @@ final class LookRenderTests: XCTestCase {
         // The last state's line over the grid.
         let rig = try Rig()
         rig.store.disconnected()
-        rig.store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 2, machine: "7a7a", run: "51e2", mach: "org.lcbc.projecto.engine.51e2"))
+        rig.store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 2, machine: "7a7a", run: "51e2", mach: "org.lcbc.optic.engine.51e2"))
         rig.store.apply(state: try ShowWindowTests.Rig.load("state"), now: rig.clock.now)
         try engine(rig) {
             $0["lastState"] = .object(["restored": .bool(true), "writtenAt": .null,

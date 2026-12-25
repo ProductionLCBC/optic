@@ -70,7 +70,7 @@ final class ApiSocketTests: XCTestCase {
         XCTAssertEqual(hello["pid"], .number(4182))
         XCTAssertEqual(hello["machine"], .string("7a7a0000-0000-4000-8000-000000000001"))
         XCTAssertEqual(hello["run"], .string("51e20000-0000-4000-8000-000000000002"))
-        XCTAssertEqual(hello["mach"], .string("org.lcbc.projecto.engine.51e20000-0000-4000-8000-000000000002"))
+        XCTAssertEqual(hello["mach"], .string("org.lcbc.optic.engine.51e20000-0000-4000-8000-000000000002"))
         XCTAssertNil(hello["token"], "no token is sent, either way")
     }
 

@@ -25,7 +25,7 @@ final class MediaTrashTests: XCTestCase {
         guard ProcessInfo.processInfo.environment["O_REAL_TRASH"] == "1" else {
             throw XCTSkip("the real Trash is touched only with O_REAL_TRASH=1 (Spec 8 §6, Adam's answer 8)")
         }
-        let bytes = Data("Project O Trash check \(UUID().uuidString)\n".utf8)
+        let bytes = Data("Optic Trash check \(UUID().uuidString)\n".utf8)
         let file = folder.appendingPathComponent("Trash check.txt")
         try bytes.write(to: file)
         let trash = SystemTrash()

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/preset.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/preset.schema.json",
   "title": "presets/NNN-slug.json",
   "description": "Spec 1 §2 — Preset: layouts, a map from stack number (or \"*\") to a layout of boxes and a reserved mask. Box: binding, frame, fit, textStyle, transition, transitionOnVariableChange, fallback, offset (-2..+3, written on every box, Spec 6 §3), grade.",
   "type": "object",

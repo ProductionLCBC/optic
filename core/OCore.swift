@@ -1,4 +1,4 @@
-// OCore — the portable core of Project O (core/).
+// OCore — the portable core of Optic (core/).
 //
 // This module holds the objects and on-disk format (Spec 1), the command grammar
 // and command objects (Spec 2), and ShowState with the projection function

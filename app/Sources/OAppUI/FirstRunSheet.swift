@@ -65,7 +65,7 @@ final class FirstRunModel: ObservableObject {
 }
 
 /// Spec 10 §13 — "a sheet asks for the campus name and where to keep the
-/// library, with `~/Project O/` as the default ... The sheet can instead use
+/// library, with `~/Optic/` as the default ... The sheet can instead use
 /// a library that is already there". A simple panel, so SwiftUI (Spec 10 §1).
 struct FirstRunSheet: View {
     @ObservedObject var model: FirstRunModel

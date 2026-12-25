@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 import OCore
+import class OEngine.EngineProcess
 @testable import OApp
 
 /// Spec 10 §6, "Drops on the grid" and the pool's tile menu, §7, "Drops",
@@ -343,7 +344,7 @@ final class PoolDropTests: XCTestCase {
         XCTAssertEqual(ImportWording.note(.copying(row: 1)), "Copying…")
         XCTAssertEqual(ImportWording.note(.importing(row: 1, progress: nil)), "Importing…")
         XCTAssertEqual(ImportWording.note(.importing(row: 1, progress: 0.42), locale: english), "Importing… 42%")
-        XCTAssertEqual(ImportWording.note(.refused("unsupported")), "Not imported. Project O can’t play this kind of file.")
+        XCTAssertEqual(ImportWording.note(.refused("unsupported")), "Not imported. Optic can’t play this kind of file.")
         XCTAssertEqual(ImportWording.note(.copyFailed("The disk is full.")), "Not copied. The disk is full.")
         // The spec's own sentence.
         XCTAssertEqual(ImportWording.note(.notSent(.channelChanged(channel: 2))), "Not sent: channel 2 changed while importing")
@@ -442,6 +443,7 @@ final class FileStagerTests: XCTestCase {
 
     func test_theStagingFolderIsTheOneTheEngineEmpties() throws {
         let standard = try XCTUnwrap(FileStager.standardFolder)
-        XCTAssertTrue(standard.path.hasSuffix("/Library/Application Support/Project O/Staging"), standard.path)
+        XCTAssertTrue(standard.path.hasSuffix("/Library/Application Support/Optic/Staging"), standard.path)
+        XCTAssertEqual(standard.path, EngineProcess.stagingFolder?.path, "each names the folder on its own side of the socket")
     }
 }

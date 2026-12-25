@@ -1,5 +1,5 @@
 // swift-tools-version: 6.0
-// Project O — Swift package manifest.
+// Optic — Swift package manifest.
 //
 // Swift 6 language mode with strict concurrency (CLAUDE.md, code conventions).
 // OCore (core/) is pure Swift, Foundation only, and must build on Linux.
@@ -22,7 +22,7 @@ import PackageDescription
 import Foundation
 
 let package = Package(
-    name: "ProjectO",
+    name: "Optic",
     platforms: [
         .macOS(.v15)
     ],
@@ -70,7 +70,7 @@ let deckLinkSDKPresent = FileManager.default.fileExists(atPath: deckLinkHeader)
 package.products += [
     .library(name: "OEngine", targets: ["OEngine"]),
     .executable(name: "oengine", targets: ["OEngineProcess"]),
-    // What app/ProjectO.xcodeproj links: the app, and for its UI tests the scripted engine.
+    // What app/Optic.xcodeproj links: the app, and for its UI tests the scripted engine.
     .library(name: "OAppUI", targets: ["OAppUI"]),
     .library(name: "OAppScripted", targets: ["OAppScripted"]),
 ]

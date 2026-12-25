@@ -79,7 +79,7 @@ final class BenchEngine {
         }
         let hub = headless.engine.api
         hub.identify(ApiHub.Identity(machine: roots.machine.settings.uuid, run: UUID(uuidString: "51e251e2-0000-4000-8000-000000000002") ?? UUID(),
-                                     mach: "org.lcbc.projecto.engine.bench"))
+                                     mach: "org.lcbc.optic.engine.bench"))
         connection = hub.accept(socket, origin: .local)
         link = EngineLink(transport: wire)
         let inbox = self.inbox

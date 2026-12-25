@@ -11,7 +11,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		0A0000000000000000000301 /* Project O.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Project O.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A0000000000000000000301 /* Optic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Optic.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A0000000000000000000302 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		0A0000000000000000000303 /* Shell.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Shell.xcconfig; path = Config/Shell.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -49,7 +49,7 @@
 		0A0000000000000000000602 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				0A0000000000000000000301 /* Project O.app */,
+				0A0000000000000000000301 /* Optic.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -57,9 +57,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		0A0000000000000000000701 /* ProjectO */ = {
+		0A0000000000000000000701 /* Optic */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 0A0000000000000000000902 /* Build configuration list for PBXNativeTarget "ProjectO" */;
+			buildConfigurationList = 0A0000000000000000000902 /* Build configuration list for PBXNativeTarget "Optic" */;
 			buildPhases = (
 				0A0000000000000000000801 /* Sources */,
 				0A0000000000000000000501 /* Frameworks */,
@@ -73,12 +73,12 @@
 			fileSystemSynchronizedGroups = (
 				0A0000000000000000000401 /* Shell */,
 			);
-			name = ProjectO;
+			name = Optic;
 			packageProductDependencies = (
 				0A0000000000000000000201 /* OAppUI */,
 			);
-			productName = ProjectO;
-			productReference = 0A0000000000000000000301 /* Project O.app */;
+			productName = Optic;
+			productReference = 0A0000000000000000000301 /* Optic.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -96,7 +96,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 0A0000000000000000000901 /* Build configuration list for PBXProject "ProjectO" */;
+			buildConfigurationList = 0A0000000000000000000901 /* Build configuration list for PBXProject "Optic" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -113,7 +113,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				0A0000000000000000000701 /* ProjectO */,
+				0A0000000000000000000701 /* Optic */,
 			);
 		};
 /* End PBXProject section */
@@ -206,7 +206,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		0A0000000000000000000901 /* Build configuration list for PBXProject "ProjectO" */ = {
+		0A0000000000000000000901 /* Build configuration list for PBXProject "Optic" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				0A0000000000000000000C01 /* Debug */,
@@ -215,7 +215,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		0A0000000000000000000902 /* Build configuration list for PBXNativeTarget "ProjectO" */ = {
+		0A0000000000000000000902 /* Build configuration list for PBXNativeTarget "Optic" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				0A0000000000000000000C03 /* Debug */,

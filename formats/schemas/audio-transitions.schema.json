@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/audio-transitions.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/audio-transitions.schema.json",
   "title": "audio-transitions.json",
   "description": "Spec 1 §2 — Audio Transition: type (cut, crossfade, fadeThroughSilence), ms, easing, offsetMs (signed, measured from the trigger).",
   "type": "object",

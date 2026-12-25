@@ -66,10 +66,10 @@ public enum MachServiceError: Error, Equatable, CustomStringConvertible {
 }
 
 /// Spec 10 §2 — the name `hello` gives: `"mach":
-/// "org.lcbc.projecto.engine.51e2…"`, the run's uuid after the engine's
+/// "org.lcbc.optic.engine.51e2…"`, the run's uuid after the engine's
 /// prefix, so each run registers a name of its own.
 public enum MachServiceName {
-    public static let prefix = "org.lcbc.projecto.engine."
+    public static let prefix = "org.lcbc.optic.engine."
 
     /// launchd's `BOOTSTRAP_MAX_NAME_LEN`: a name with its end fits 128 bytes.
     public static let limit = 128

@@ -26,7 +26,7 @@ private struct Unchecked<Value>: @unchecked Sendable {
 
 final class CrashCommandTests: XCTestCase {
     static let second = 60   // ticks, at the harness's 60 fps
-    static let appPath = "/Applications/Project O.app"
+    static let appPath = "/Applications/Optic.app"
 
     private func subscribed(_ api: ApiFixture, to topics: [String]) -> ApiTestClient {
         let client = api.local()
@@ -155,7 +155,7 @@ final class CrashCommandTests: XCTestCase {
     func test_systemCrashAppSendsCrashToEachConnectionThatNamedTheAppAfterItsResult() throws {
         let api = try ApiFixture()
         let first = app(api)
-        let second = app(api, path: "/Applications/Project O 2.app")
+        let second = app(api, path: "/Applications/Optic 2.app")
         let other = api.local()
         let lan = api.lan()
         let refused = lan.send("app", ["path": .string(Self.appPath)])
@@ -293,7 +293,7 @@ final class CrashCommandTests: XCTestCase {
         api.local().connection.close()
 
         let unnamed = api.local()
-        let bad = unnamed.send("app", ["path": .string("Project O.app")])
+        let bad = unnamed.send("app", ["path": .string("Optic.app")])
         api.tick()
         XCTAssertTrue(unnamed.answer(to: bad)?["reason"]?.stringValue?.hasPrefix("badValue: ") == true, "a path that isn't whole is refused")
         unnamed.connection.close()

@@ -109,7 +109,7 @@ public final class MIDIInputs: @unchecked Sendable {
     private func openClient() -> Bool {
         guard client == 0 else { return true }
         var made = MIDIClientRef()
-        let status = MIDIClientCreateWithBlock("Project O" as CFString, &made) { [weak self] _ in self?.changed() }
+        let status = MIDIClientCreateWithBlock("Optic" as CFString, &made) { [weak self] _ in self?.changed() }
         guard status == noErr, made != 0 else {
             log.warning("CoreMIDI didn't open: \(status)")
             thread.run(after: 5) { [weak self] in self?.look() }

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/list.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/list.schema.json",
   "title": "lists/NNN-slug.json, lists-local/NNN-slug.json, versions/NNN/vNNNN.json",
   "description": "Spec 1 §2 — List (a master): title, author, copyright, ccli, trackThrough, version, cues, timeline ({start}, the rest reserved). A local copy adds provenance {masterUuid, masterVersion, detachedAt}. Cue: uuid, label, section, sectionUuid and sectionHue (optional, Spec 7 §2), note, trigger, advanceAfterMs, commands (§6).",
   "type": "object",

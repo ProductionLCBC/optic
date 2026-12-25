@@ -27,8 +27,8 @@ import OCore
 /// as `closed`; and a connection that hasn't signed in after ten seconds is
 /// closed, as one whose first message isn't `auth` is.
 public final class LanListener: @unchecked Sendable {
-    /// Spec 2 §9 — "advertises over Bonjour as `_projecto._tcp` with the machine's campus name".
-    public static let serviceType = "_projecto._tcp"
+    /// Spec 2 §9 — "advertises over Bonjour as `_optic._tcp` with the machine's campus name".
+    public static let serviceType = "_optic._tcp"
 
     private let hub: ApiHub
     private let server: any LanServer
@@ -148,7 +148,7 @@ public final class LanListener: @unchecked Sendable {
         listening = false
         advertised = false
         // A machine with no campus name is still found: under the product's own.
-        server.start(port: port, serviceName: campus.isEmpty ? "Project O" : campus, serviceType: Self.serviceType) { [weak self] event in
+        server.start(port: port, serviceName: campus.isEmpty ? "Optic" : campus, serviceType: Self.serviceType) { [weak self] event in
             guard let self else { return }
             self.queue.async { self.take(event, generation: current) }
         }

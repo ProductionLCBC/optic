@@ -9,7 +9,7 @@ import OCore
 /// (Spec 10 §6, "Importing").
 ///
 /// Spec 13 §8 — "A job's row in the header says "Baptism.mov: converting… 42%, about 14 s left", with a bar at its left and
-/// why at its end, "HDR, rotated" ... It has Use the Original, disabled where the engine can't play it ("Project O can't
+/// why at its end, "HDR, rotated" ... It has Use the Original, disabled where the engine can't play it ("Optic can't
 /// play AV1"), and Cancel." Drawn in `docs/mockups/optimize-and-sets.mockup.html`. The row is made once and updated in
 /// place: a conversion says how far it is four times a second, and a press on a button of a row made again would be lost.
 @MainActor

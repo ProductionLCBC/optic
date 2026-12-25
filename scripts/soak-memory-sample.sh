@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Project O — memory attribution run (Spec 4 §13: "memory in use (heaps, decoder
+# Optic — memory attribution run (Spec 4 §13: "memory in use (heaps, decoder
 # pools, caches)" per minute; "memory flat to within 5% after the first ten minutes").
 #
 # Usage: scripts/soak-memory-sample.sh [--minutes N] [--at "5 10 20 30"] [--out <folder>]

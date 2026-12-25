@@ -3,11 +3,11 @@
 import Foundation
 
 /// Spec 8 §3 — "A file dropped from outside both folders is first copied by
-/// the app into its staging folder, `~/Library/Application Support/Project
-/// O/Staging/`, outside both roots, and imported from there; on the same
-/// volume the copy is a clone, which takes no time or space. The engine
-/// never reads a dropped file where it lies, since that may be a place macOS
-/// guards (§2)."
+/// the app into its staging folder,
+/// `~/Library/Application Support/Optic/Staging/`, outside both roots, and
+/// imported from there; on the same volume the copy is a clone, which takes no
+/// time or space. The engine never reads a dropped file where it lies, since
+/// that may be a place macOS guards (§2)."
 ///
 /// The copy runs off the main thread and answers on it. Each drop is copied
 /// into a folder of its own under the staging folder, so two files of one
@@ -23,10 +23,10 @@ public final class FileStager: MediaStager {
         self.roots = roots
     }
 
-    /// "`~/Library/Application Support/Project O/Staging/`".
+    /// "`~/Library/Application Support/Optic/Staging/`".
     public static var standardFolder: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("Project O/Staging", isDirectory: true)
+            .appendingPathComponent("Optic/Staging", isDirectory: true)
     }
 
     /// Whether `url` lies under `folder`, by the paths as written.

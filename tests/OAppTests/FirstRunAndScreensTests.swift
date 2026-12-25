@@ -4,7 +4,7 @@ import OCore
 @testable import OApp
 
 /// Spec 10 §13, "The roots" — "a sheet asks for the campus name and where to
-/// keep the library, with `~/Project O/` as the default ... Both places must
+/// keep the library, with `~/Optic/` as the default ... Both places must
 /// be on the startup volume, outside Desktop, Documents and Downloads (Spec
 /// 8 §2), and short enough for the socket (§2)." The checks the sheet makes
 /// before any engine is started (Area 19 reading: the place is the app's to
@@ -19,13 +19,13 @@ final class FirstRunCheckTests: XCTestCase {
         FirstRunCheck.problems(with: choice, places: places) { holding[$0.path] }
     }
 
-    func test_theDefaultPutsBothRootsInProjectOInTheHomeFolder() {
+    func test_theDefaultPutsBothRootsInOpticInTheHomeFolder() {
         let choice = FirstRunChoice(campus: "Manheim", place: .new(folder: FirstRunChoice.defaultFolder(home: home)))
-        XCTAssertEqual(choice.roots.library.path, "/Users/operator/Project O/library")
-        XCTAssertEqual(choice.roots.machine.path, "/Users/operator/Project O/machine")
-        XCTAssertEqual(choice.roots.socket.path, "/Users/operator/Project O/machine/engine.sock")
+        XCTAssertEqual(choice.roots.library.path, "/Users/operator/Optic/library")
+        XCTAssertEqual(choice.roots.machine.path, "/Users/operator/Optic/machine")
+        XCTAssertEqual(choice.roots.socket.path, "/Users/operator/Optic/machine/engine.sock")
         XCTAssertEqual(problems(choice), [])
-        XCTAssertEqual(FirstRunChoice.defaultMachineRoot(home: home).path, "/Users/operator/Project O/machine")
+        XCTAssertEqual(FirstRunChoice.defaultMachineRoot(home: home).path, "/Users/operator/Optic/machine")
     }
 
     func test_aCampusNameIsAskedFor() {
@@ -34,14 +34,14 @@ final class FirstRunCheckTests: XCTestCase {
     }
 
     func test_aPlaceMacOSGuardsOrOffTheStartupVolumeIsRefused() {
-        let documents = FirstRunChoice(campus: "Manheim", place: .new(folder: home.appendingPathComponent("Documents/Project O")))
+        let documents = FirstRunChoice(campus: "Manheim", place: .new(folder: home.appendingPathComponent("Documents/Optic")))
         XCTAssertEqual(problems(documents), [.libraryPlace(.guardedFolder("Documents")), .machinePlace(.guardedFolder("Documents"))])
-        let drive = FirstRunChoice(campus: "Manheim", place: .new(folder: URL(fileURLWithPath: "/Volumes/Show Drive/Project O")))
+        let drive = FirstRunChoice(campus: "Manheim", place: .new(folder: URL(fileURLWithPath: "/Volumes/Show Drive/Optic")))
         XCTAssertEqual(problems(drive), [.libraryPlace(.otherVolume), .machinePlace(.otherVolume)])
     }
 
     func test_aPlaceTooDeepForTheSocketIsRefusedWithTheBytesItWouldTake() {
-        let deep = home.appendingPathComponent(String(repeating: "a-long-folder-name/", count: 5) + "Project O")
+        let deep = home.appendingPathComponent(String(repeating: "a-long-folder-name/", count: 5) + "Optic")
         let choice = FirstRunChoice(campus: "Manheim", place: .new(folder: deep))
         let socket = choice.roots.socket.path.utf8.count
         XCTAssertGreaterThan(socket, 103)
@@ -105,7 +105,7 @@ final class ScreensTests: XCTestCase {
 
     func test_anOutputPresentingOnTheWindowsScreenCoversItWhileTheEngineIsConnected() throws {
         let behind = try situation(window: "display:CONFIDENCE")
-        XCTAssertEqual(CoveredWindow.coveringOutput(in: behind, connected: true), 2, "Project O is behind output 2")
+        XCTAssertEqual(CoveredWindow.coveringOutput(in: behind, connected: true), 2, "Optic is behind output 2")
         XCTAssertFalse(CoveredWindow.takesClicks(in: behind, connected: true, raised: false), "presses in it do nothing")
         XCTAssertTrue(CoveredWindow.takesClicks(in: behind, connected: true, raised: true), "raised over the outputs, it takes clicks")
         XCTAssertTrue(CoveredWindow.takesClicks(in: behind, connected: false, raised: false), "with the engine gone the window takes clicks")

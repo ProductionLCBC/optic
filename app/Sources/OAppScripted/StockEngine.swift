@@ -90,7 +90,7 @@ public final class StockEngine: @unchecked Sendable {
     public static func hello(pid: Int32, engine: String = OCore.appVersion, run: String = defaultRun) -> JSONValue {
         .object(["type": .string("hello"), "api": .number(1), "engine": .string(engine), "pid": .number(Double(pid)),
                  "machine": .string("7a7a0000-0000-4000-8000-000000000001"), "run": .string(run),
-                 "mach": .string("org.lcbc.projecto.engine." + run)])
+                 "mach": .string("org.lcbc.optic.engine." + run)])
     }
 
     /// The answer to one request; give this to `ScriptedEngine.respond`.

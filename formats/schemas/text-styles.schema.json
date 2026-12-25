@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/text-styles.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/text-styles.schema.json",
   "title": "text-styles.json",
   "description": "Spec 1 §2 — Text Style: a numbered template of the text style value (font, size, weight, color, alignment, verticalAlignment, lineSpacing, letterSpacing, outline, shadow, allCaps, variations).",
   "type": "object",

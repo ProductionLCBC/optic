@@ -87,7 +87,7 @@ final class DropsViewTests: XCTestCase {
             model.imports.stager = stager
             model.imports.isFolder = { $0.hasSuffix("/Easter") }
             model.imports.folderFiles = { _, _ in ["clip.mov"] }
-            store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 1, machine: "7a7a", run: "51e2", mach: "org.lcbc.projecto.engine.51e2"))
+            store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 1, machine: "7a7a", run: "51e2", mach: "org.lcbc.optic.engine.51e2"))
             store.apply(catalog: try ShowWindowTests.Rig.load("catalog"))
             store.apply(media: try ShowWindowTests.Rig.load("media"))
             for name in ["list-42", "list-7", "list-local"] { store.apply(list: try ShowWindowTests.Rig.load(name)) }
@@ -279,7 +279,7 @@ final class DropsViewTests: XCTestCase {
         try XCTUnwrap(rig.view.picker).choose(2)
         rig.accept(job: "j-1")
         rig.media("j-1", file: "notes.txt", state: "done", outcome: "refused", reason: "unsupported")
-        XCTAssertEqual(verse.dropNote.text, "Not imported. Project O can’t play this kind of file.")
+        XCTAssertEqual(verse.dropNote.text, "Not imported. Optic can’t play this kind of file.")
         XCTAssertEqual(rig.sent.count, 1)
         XCTAssertEqual(rig.view.pool.jobs.first?.button.title, "Dismiss", "the pool's header keeps the refusal until it is dismissed")
         // Under the lock.
@@ -410,7 +410,7 @@ final class DropsViewTests: XCTestCase {
         rig.accept(job: "j-2", at: 1)
         rig.media("j-2", file: "notes.txt", state: "done", outcome: "refused", reason: "unsupported")
         rig.media("j-1", file: "Ocean loop.mov", state: "done", outcome: "imported", id: fresh)
-        XCTAssertEqual(pool.jobs.map(\.label.stringValue), ["notes.txt: not imported. Project O can’t play this kind of file.", "Ocean loop.mov: imported"],
+        XCTAssertEqual(pool.jobs.map(\.label.stringValue), ["notes.txt: not imported. Optic can’t play this kind of file.", "Ocean loop.mov: imported"],
                        "what must be read comes first")
         rig.view.layoutSubtreeIfNeeded()
         XCTAssertEqual(Audit.unlabeled(in: pool), [])

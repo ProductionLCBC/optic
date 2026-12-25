@@ -153,7 +153,7 @@ final class StateViewTests: XCTestCase {
         timer["state"] = .string("running")
         rig.store.apply(event: "timers", timer, now: rig.clock.now)
         rig.store.disconnected()
-        rig.store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 2, machine: "7a7a", run: "51e2", mach: "org.lcbc.projecto.engine.51e2"))
+        rig.store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 2, machine: "7a7a", run: "51e2", mach: "org.lcbc.optic.engine.51e2"))
         rig.store.apply(state: try ShowWindowTests.Rig.load("state"), now: rig.clock.now)
         try engine(rig) {
             $0["lastState"] = .object(["restored": .bool(true), "writtenAt": .null,
@@ -182,7 +182,7 @@ final class StateViewTests: XCTestCase {
     func test_whenNothingWasPutBackTheBannerOffersToFireAgain() throws {
         let rig = try Rig()
         rig.store.disconnected()
-        rig.store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 2, machine: "7a7a", run: "51e2", mach: "org.lcbc.projecto.engine.51e2"))
+        rig.store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 2, machine: "7a7a", run: "51e2", mach: "org.lcbc.optic.engine.51e2"))
         var state = try ShowWindowTests.Rig.load("state")
         state["events"] = .array((state["events"]?.arrayValue ?? []).filter { $0.objectValue?["topic"] != .string("live") })
         rig.store.apply(state: state, now: rig.clock.now)

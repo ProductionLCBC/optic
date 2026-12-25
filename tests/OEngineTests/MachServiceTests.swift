@@ -32,7 +32,7 @@ final class MachServiceTests: XCTestCase {
 
     func test_theServiceNameComesFromTheRunAndFitsTheNamespace() {
         let run = UUID(uuidString: "51E2A0C4-0000-4000-8000-000000000001") ?? UUID()
-        XCTAssertEqual(MachServiceName.engine(run: run), "org.lcbc.projecto.engine.51e2a0c4-0000-4000-8000-000000000001")
+        XCTAssertEqual(MachServiceName.engine(run: run), "org.lcbc.optic.engine.51e2a0c4-0000-4000-8000-000000000001")
         XCTAssertLessThan(MachServiceName.engine(run: run).utf8.count, MachServiceName.limit, "launchd's names hold 128 bytes with their end")
     }
 
@@ -88,7 +88,7 @@ final class MachServiceTests: XCTestCase {
     }
 
     func test_aNameTooLongForTheNamespaceIsRefusedBeforeLaunchdIsAsked() {
-        let long = "org.lcbc.projecto.engine." + String(repeating: "x", count: 200)
+        let long = "org.lcbc.optic.engine." + String(repeating: "x", count: 200)
         XCTAssertThrowsError(try BootstrapMachService().register(name: long)) { error in
             XCTAssertEqual(error as? MachServiceError, .nameTooLong(long))
         }

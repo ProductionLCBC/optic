@@ -7,7 +7,7 @@ import OApp
 /// from. It is a client of the engine". The shell target's `main.swift`
 /// calls `main()` and holds nothing else, so everything the app does is in
 /// package targets that `swift build` compiles and `swift test` reaches.
-public enum ProjectOApp {
+public enum OpticApp {
     /// Spec 10 §1 — runs the app: the application object, its delegate, and
     /// the run loop. It returns when the app quits.
     @MainActor

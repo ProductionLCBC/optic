@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Project O — golden-image tests for anything that renders (CLAUDE.md, the loop).
+# Optic — golden-image tests for anything that renders (CLAUDE.md, the loop).
 #
 # Usage: scripts/golden.sh            # compare renders against the stored goldens
 #        scripts/golden.sh --update   # regenerate goldens after an intended render change

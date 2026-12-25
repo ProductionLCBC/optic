@@ -64,7 +64,7 @@ final class EngineLinkTests: XCTestCase {
 
     func test_messagesArriveInTheOrderTheEngineSentThemAndClosedIsTheLast() throws {
         engine.hello = .object(["type": .string("hello"), "api": .number(1), "engine": .string("0.1.0"), "pid": .number(4182),
-                                "machine": .string("7a7a"), "run": .string("51e2"), "mach": .string("org.lcbc.projecto.engine.51e2")])
+                                "machine": .string("7a7a"), "run": .string("51e2"), "mach": .string("org.lcbc.optic.engine.51e2")])
         try engine.start()
         let (_, recorder) = try connect()
         XCTAssertTrue(engine.waitForConnections(1))
@@ -142,8 +142,8 @@ final class EngineLinkTests: XCTestCase {
     /// Spec 10 §2 as corrected 2026-12-08 (Area 28) — "On `crash` from the engine (`system crash app`, Spec 2 §3)".
     func test_crashFromTheEngineIsReadAsCrash() throws {
         XCTAssertEqual(Incoming.read(Data(#"{"type":"crash"}"#.utf8)), .crash)
-        XCTAssertEqual(try JSONValue.parse(EngineRequest.app(path: "/Applications/Project O.app").line(id: 3)),
-                       .object(["id": .number(3), "path": .string("/Applications/Project O.app"), "type": .string("app")]))
+        XCTAssertEqual(try JSONValue.parse(EngineRequest.app(path: "/Applications/Optic.app").line(id: 3)),
+                       .object(["id": .number(3), "path": .string("/Applications/Optic.app"), "type": .string("app")]))
         XCTAssertEqual(try JSONValue.parse(EngineRequest.bye.line(id: 4)), .object(["id": .number(4), "type": .string("bye")]))
     }
 }

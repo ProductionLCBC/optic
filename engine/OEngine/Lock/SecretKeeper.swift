@@ -4,7 +4,7 @@ import Foundation
 import OCore
 
 /// Spec 10 §12 — "The Keychain (R2). Only the engine reads or writes it: two
-/// generic-password items under the service "Project O", with the machine's
+/// generic-password items under the service "Optic", with the machine's
 /// uuid in their account names, holding the passcode as a salted hash
 /// (PBKDF2) with the attempt count, and the API token". Spec 10 §2 — "At
 /// launch the engine reads its two Keychain items, the token and the passcode

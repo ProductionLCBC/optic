@@ -83,7 +83,7 @@ final class EntryTests: XCTestCase {
         delegate.openMainWindow(show: false, controller: controller().0)
         let window = try XCTUnwrap(delegate.mainWindow)
         XCTAssertEqual(window.appearance?.name, .darkAqua, "Spec 10 §4: dark only in v1")
-        XCTAssertEqual(window.title, "Project O")
+        XCTAssertEqual(window.title, "Optic")
         delegate.openMainWindow(show: false, controller: controller().0)
         XCTAssertTrue(delegate.mainWindow === window, "one main window, however often it is asked for")
         XCTAssertGreaterThanOrEqual(window.minSize.width, min(1440, NSScreen.main?.visibleFrame.width ?? 1440) - 1, "at least 1440 by 900, or the screen's visible area")
@@ -99,7 +99,7 @@ final class EntryTests: XCTestCase {
         XCTAssertFalse(window.isMiniaturized)
         let menu = try XCTUnwrap(NSApplication.shared.mainMenu)
         let titles = menu.items.flatMap { $0.submenu?.items.map(\.title) ?? [] }
-        XCTAssertEqual(menu.items.first?.submenu?.items.last?.title, "Quit Project O")
+        XCTAssertEqual(menu.items.first?.submenu?.items.last?.title, "Quit Optic")
         XCTAssertEqual(menu.items.first?.submenu?.items.last?.keyEquivalent, "q")
         XCTAssertFalse(titles.contains { $0.contains("Hide") || $0.contains("Minimize") || $0.contains("Zoom") }, "no Hide, Minimize or Zoom items")
         XCTAssertFalse(menu.items.contains { $0.submenu?.title == "Window" }, "and no Window menu")
@@ -179,9 +179,9 @@ final class EntryTests: XCTestCase {
         let delegate = AppDelegate()
         delegate.openMainWindow(show: false, controller: controller().0)
         let bar = try XCTUnwrap(delegate.menuBar)
-        XCTAssertEqual(bar.titles, ["Project O", "File", "Edit", "View", "Go", "Mode", "Help"])
+        XCTAssertEqual(bar.titles, ["Optic", "File", "Edit", "View", "Go", "Mode", "Help"])
         func entries(_ menu: String) -> [String] { bar.entries(of: menu).map { $0.title + ($0.keyEquivalent.isEmpty ? "" : " " + $0.keyEquivalent) } }
-        XCTAssertEqual(entries("Project O"), ["About Project O", "Settings… ,", "Lock Station l", "Quit Project O q"])
+        XCTAssertEqual(entries("Optic"), ["About Optic", "Settings… ,", "Lock Station l", "Quit Optic q"])
         XCTAssertEqual(entries("File"), ["New Playlist n", "New List n", "Import Media… i", "New Audio Set…", "Take Snapshot", "Restore a Snapshot…"],
                        "New Audio Set… with Spec 13 §9")
         // Spec 10 §4 — "in edit mode's text editor, Split Cue Return, Move Line to Previous Cue ⌥⌘↑, Move Line to Next
@@ -214,8 +214,8 @@ final class EntryTests: XCTestCase {
         XCTAssertEqual(bar.entries(of: "Mode").first { $0.title == "Edit" }?.isEnabled, true, "Mode ▸ Edit opens edit mode (Spec 11 §2)")
         // Spec 10 §11 — Settings… opens the Settings window since Area 17; Spec 10 §12 — Lock Station ⌃⌘L since Area 18,
         // disabled with the reason while no engine answers.
-        XCTAssertNil(bar.entries(of: "Project O").first { $0.title == "Settings…" }?.toolTip, "Settings… is the app's own now")
-        let lock = try XCTUnwrap(bar.entries(of: "Project O").first { $0.title == "Lock Station" })
+        XCTAssertNil(bar.entries(of: "Optic").first { $0.title == "Settings…" }?.toolTip, "Settings… is the app's own now")
+        let lock = try XCTUnwrap(bar.entries(of: "Optic").first { $0.title == "Lock Station" })
         XCTAssertEqual(lock.keyEquivalentModifierMask, [.control, .command])
         XCTAssertFalse(lock.isEnabled)
         XCTAssertEqual(lock.toolTip, "The engine is away.")
@@ -284,7 +284,7 @@ final class EntryTests: XCTestCase {
         XCTAssertEqual(asked.shouldTerminate(systemAsked: false), .terminateLater, "the answer waits for the sheet")
         XCTAssertEqual(alerts.count, 1)
         let question = try XCTUnwrap(alerts.first)
-        XCTAssertEqual(question.alert.messageText, "Quit Project O? The outputs will stop.")
+        XCTAssertEqual(question.alert.messageText, "Quit Optic? The outputs will stop.")
         XCTAssertEqual(question.alert.buttons.map(\.title), ["Cancel", "Quit", "Keep outputs running"])
         XCTAssertEqual(question.alert.buttons.map(\.keyEquivalent), ["\u{1B}", "", ""],
                        "Spec 10 §9: a button that quits is never the default, so Return can't press it; Escape cancels")
@@ -385,7 +385,7 @@ final class EntryTests: XCTestCase {
         let window = MainWindowController()
         window.show(.connected, anotherBuild: AnotherBuild(engine: "0.9.0", app: "1.0.0"))
         XCTAssertFalse(window.banner.isHidden)
-        XCTAssertEqual(window.banner.shownText, "The engine running is version 0.9.0 and this is Project O 1.0.0. Restart it when the screens can go black for a moment.")
+        XCTAssertEqual(window.banner.shownText, "The engine running is version 0.9.0 and this is Optic 1.0.0. Restart it when the screens can go black for a moment.")
         XCTAssertTrue(window.banner.offersRestart)
         window.show(.connected, anotherBuild: nil)
         XCTAssertTrue(window.banner.isHidden, "the same build: no banner")
@@ -438,11 +438,11 @@ final class EntryTests: XCTestCase {
         let home = URL(fileURLWithPath: "/Users/operator")
         let places = MediaPlaces(home: home.path, isOnStartupVolume: { _ in true })
         let model = FirstRunModel(home: home, places: places, contents: { _ in nil })
-        XCTAssertEqual(model.folder.path, "/Users/operator/Project O")
+        XCTAssertEqual(model.folder.path, "/Users/operator/Optic")
         XCTAssertEqual(model.sentences, ["Enter the campus name."])
         model.campus = "Manheim"
         XCTAssertEqual(model.problems, [])
-        XCTAssertEqual(model.choice?.roots.machine.path, "/Users/operator/Project O/machine")
+        XCTAssertEqual(model.choice?.roots.machine.path, "/Users/operator/Optic/machine")
         model.mode = .existing
         XCTAssertNil(model.choice, "no folder is picked for the library yet")
         XCTAssertEqual(model.sentences, ["Choose a folder for the library."])

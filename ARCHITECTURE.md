@@ -1,6 +1,6 @@
-# Project O — Architecture
+# Optic — Architecture
 
-Project O is a Metal-native macOS presenter for churches, built around a small set of
+Optic is a Metal-native macOS presenter for churches, built around a small set of
 numbered objects, one command vocabulary, and a playback engine that owns the screens.
 This page is the model in one place. The specs in `docs/specs/` are the authority on
 detail; when this page and a spec disagree, the spec wins and this page gets fixed.

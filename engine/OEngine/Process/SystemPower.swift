@@ -20,7 +20,7 @@ public final class SystemPower: PowerAssertions, @unchecked Sendable {
         defer { lock.unlock() }
         guard activity == nil else { return }
         activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
-                                                         reason: "Project O's engine renders every frame of a live service")
+                                                         reason: "Optic's engine renders every frame of a live service")
     }
 
     public func keepAwake(_ awake: Bool) {
@@ -30,7 +30,7 @@ public final class SystemPower: PowerAssertions, @unchecked Sendable {
             // Holding the displays awake holds the system awake with them.
             var taken = IOPMAssertionID(0)
             let result = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                                     "Project O's outputs are presenting" as CFString, &taken)
+                                                     "Optic's outputs are presenting" as CFString, &taken)
             if result == kIOReturnSuccess { assertion = taken }
         } else if !awake, assertion != 0 {
             IOPMAssertionRelease(assertion)

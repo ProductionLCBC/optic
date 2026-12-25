@@ -1,16 +1,17 @@
-// Project O.app — the settings of the shell target, each with its reason.
+// Optic.app — the settings of the shell target, each with its reason.
 //
 // The app's code is targets of the package at the repository root (OApp,
 // OAppUI); this target holds main.swift, Info.plist, the string catalog, the
 // icon and the step that embeds the engine (Spec 10 §2, Area 13 plan).
 
-// Spec 10 §2 — "The app is `Project O.app`". The module can't have a space in its name.
-PRODUCT_NAME = Project O
-PRODUCT_MODULE_NAME = ProjectOShell
+// Spec 10 §2 — "The app is `Optic.app`". The module is named for what it
+// holds: the shell, and none of the app's own code.
+PRODUCT_NAME = Optic
+PRODUCT_MODULE_NAME = OpticShell
 // The defaults domain that holds the two roots (Spec 10 §2), and the name
 // macOS files the app's privacy answers under. The engine's Mach service
-// names start with it (`org.lcbc.projecto.engine.`).
-PRODUCT_BUNDLE_IDENTIFIER = org.lcbc.projecto
+// names start with it (`org.lcbc.optic.engine.`).
+PRODUCT_BUNDLE_IDENTIFIER = org.lcbc.optic
 MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1
 

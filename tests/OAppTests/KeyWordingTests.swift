@@ -249,7 +249,7 @@ final class KeysOverlayTests: XCTestCase {
         XCTAssertEqual(overlay.ignored, ["“escape” is reserved, so its binding is ignored.", "“Enter” isn’t a key name, so its binding is ignored.",
                                          "“space” is bound twice. Only its first binding fires."])
         XCTAssertEqual(overlay.notes.count, 3)
-        XCTAssertEqual(overlay.notes.last, "macOS didn’t give Project O the key ⌃⌥⌘⎋, so it works only while Project O is the active app. "
+        XCTAssertEqual(overlay.notes.last, "macOS didn’t give Optic the key ⌃⌥⌘⎋, so it works only while Optic is the active app. "
                        + "Help ▸ Release Output from This Screen does the same.")
     }
 

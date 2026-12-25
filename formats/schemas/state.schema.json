@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/state.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/state.schema.json",
   "title": "state/last.json",
   "description": "Spec 1 §5 and Spec 9 §4 — ShowState for restore-last-state, with how the run that wrote it ended: the ShowState of Spec 3 §2, as the projection writes it, under state, and the facts of the run beside it. The facts are optional, so a file from before Spec 9 still reads.",
   "type": "object",

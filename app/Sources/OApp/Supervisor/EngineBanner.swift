@@ -98,7 +98,7 @@ public struct AnotherBuild: Equatable, Sendable {
 }
 
 /// Spec 10 §2, "Quitting" (choice U-2) — "⌘Q, or closing the main window,
-/// asks "Quit Project O? The outputs will stop.", adding "3 changes aren't
+/// asks "Quit Optic? The outputs will stop.", adding "3 changes aren't
 /// saved yet" while the `saving` topic counts any, with Quit, Keep outputs
 /// running and Cancel."
 public struct QuitQuestion: Equatable, Sendable {

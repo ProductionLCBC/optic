@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/media-index.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/media-index.schema.json",
   "title": "media-index.json",
   "description": "Spec 1 §7 — the library index: entries (id, path, kind, size, modified, durationMs, fps, width, height, hasAudio, hasAlpha, codec, poster, defaults, addedAt, folder; deletedAt once media delete trashed the file, Spec 8 §6; optimized on a converted file, Spec 13 §5; name, tracks and crossfadeMs for audio sets, Spec 13 §9) and the replaced map that media replace and the walk record (Spec 8 §4 and §6).",
   "type": "object",

@@ -1,6 +1,6 @@
 # Spec 13: Optimize on import, and audio sets
 
-2026-12-23 · @Adam Granby · Status: accepted 2026-12-23, with Adam's answers in §13; corrected the same day on his word from the media fixes (§5, where a sound ends), and on his answers to Area 33's plan (§5, the original dropped again after its converted item was deleted; §7, where Optimize puts the new file; §8, Go Live after Use the Original; §9, a mixed folder, `songStarts`, `of`, and a set with no songs; §12, beside Area 30) · Builds on Spec 1 (§3 machine settings, §4 identity, §6 media writes, §7 the media index), Spec 2 (§2 to §4, §6, §8), Spec 3 (§2 and §4 media instances and transport), Spec 4 (§6 sources, seeking and end of media, §7 color, §11 audio, §12 failures), Spec 5 (§3, §4, §6 edits), Spec 8 (§2 to §7, import, the walk, replace), Spec 9 (§4 the last state, §6 restores), Spec 10 (§3, §6, §7, §11) and Spec 11 (§2, §4); written from Adam's answers of 2026-12-23 and the tests on his Mac that day (§3)
+2026-12-23 · @Adam Granby · Status: accepted 2026-12-23, with Adam's answers in §13; corrected the same day on his word from the media fixes (§5, where a sound ends), and on his answers to Area 33's plan (§5, the original dropped again after its converted item was deleted; §7, where Optimize puts the new file; §8, Go Live after Use the Original; §9, a mixed folder, `songStarts`, `of`, and a set with no songs; §12, beside Area 30), and 2026-12-24 for the product's name, Optic (§6, §8) · Builds on Spec 1 (§3 machine settings, §4 identity, §6 media writes, §7 the media index), Spec 2 (§2 to §4, §6, §8), Spec 3 (§2 and §4 media instances and transport), Spec 4 (§6 sources, seeking and end of media, §7 color, §11 audio, §12 failures), Spec 5 (§3, §4, §6 edits), Spec 8 (§2 to §7, import, the walk, replace), Spec 9 (§4 the last state, §6 restores), Spec 10 (§3, §6, §7, §11) and Spec 11 (§2, §4); written from Adam's answers of 2026-12-23 and the tests on his Mac that day (§3)
 
 Area 33 builds it.
 
@@ -151,7 +151,7 @@ The library keeps the converted file only, on Adam's answer. His original stays 
 
 The control thread reads these from the counters the engine already keeps. The render thread knows nothing of the helper. A paused row says so (§8).
 
-At background priority macOS gives the helper what the show leaves. It uses the video encoder, which nothing else in Project O does, and shares the decoder and the GPU, which is what the pause is for.
+At background priority macOS gives the helper what the show leaves. It uses the video encoder, which nothing else in Optic does, and shares the decoder and the GPU, which is what the pause is for.
 
 ## 7. Optimize, by hand
 
@@ -195,7 +195,7 @@ JOB is a job's id as its command's result gave it, `j-` and eight hex digits. FI
 
 **The pool** (drawn in `docs/mockups/optimize-and-sets.mockup.html`):
 
-- **A job's row** in the header says "Baptism.mov: converting… 42%, about 14 s left", with a bar at its left and why at its end, "HDR, rotated"; "waiting to convert" in line; "converting… 42%, paused" while it gives way. It has Use the Original, disabled where the engine can't play it ("Project O can't play AV1"), and Cancel. Every job is shown, whoever asked for it.
+- **A job's row** in the header says "Baptism.mov: converting… 42%, about 14 s left", with a bar at its left and why at its end, "HDR, rotated"; "waiting to convert" in line; "converting… 42%, paused" while it gives way. It has Use the Original, disabled where the engine can't play it ("Optic can't play AV1"), and Cancel. Every job is shown, whoever asked for it.
 - **A file dropped on a cue** waits for its conversion as it waits for an import now (Spec 10 §6), and the cell says the same words with the same two buttons.
 - **A file dropped on a strip cell** does too, but never goes live by itself after a conversion, which may take minutes. The cell then says "Baptism.mov is ready" with Go Live, and Dismiss (choice OP-13). It is so for any file that waited or converted, one brought in with Use the Original among them (corrected 2026-12-23). Go Live sends the write the drop would have sent. The offer goes when anything else is written to the channel, or it is cleared. While the file waits or converts, the words take one line there, with Cancel, so what is live keeps its Play, Stop and Clear; Use the Original is in the pool's row and the cell's menu. Go Live and Dismiss take those buttons' place, but for Clear, which stands after them (added 2026-12-24, G-281).
 - **A tile's tag**, amber, at the picture's top right, on an item that wouldn't play right here: "HDR", "Wide color", "Rotated", "Interlaced", "Stretched", "Over 4096" or "No decoder", the first of them when there are several, all of them in its tooltip and to VoiceOver.

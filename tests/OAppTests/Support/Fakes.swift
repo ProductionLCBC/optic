@@ -151,7 +151,7 @@ let immediateHop: MainHop = { work in
 /// A `hello` for the tests.
 extension Hello {
     static func test(api: Int = Hello.api, engine: String = OCore.appVersion, pid: Int32 = 4182, run: String = "51e2") -> Hello {
-        Hello(api: api, engine: engine, pid: pid, machine: "7a7a", run: run, mach: "org.lcbc.projecto.engine." + run)
+        Hello(api: api, engine: engine, pid: pid, machine: "7a7a", run: run, mach: "org.lcbc.optic.engine." + run)
     }
 
     var message: [String: JSONValue] {

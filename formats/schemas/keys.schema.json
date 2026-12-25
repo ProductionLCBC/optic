@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/keys.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/keys.schema.json",
   "title": "keys.json",
   "description": "Spec 1 §3 — key bindings: an array of {device, key, command}; the scheduler is the same array with {when: {days, time}} in place of key.",
   "type": "object",

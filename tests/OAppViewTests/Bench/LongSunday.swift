@@ -350,7 +350,7 @@ private struct Maker {
                 }
             }
             let list: JSONValue = .object([
-                "app": .string(OCore.appVersion), "author": .string("Project O"), "ccli": .string(""), "copyright": .string("Made up for the benchmark"),
+                "app": .string(OCore.appVersion), "author": .string("Optic"), "ccli": .string(""), "copyright": .string("Made up for the benchmark"),
                 "cues": .array(cues), "kind": .string("list"), "number": .number(Double(number)), "schema": .number(1), "timeline": .null,
                 "title": .string(title), "trackThrough": .bool(false), "uuid": .string(uuid), "version": .number(1),
             ])

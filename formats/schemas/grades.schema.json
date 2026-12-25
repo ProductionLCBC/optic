@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/grades.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/grades.schema.json",
   "title": "grades.json",
   "description": "Spec 1 §2 — Grade: hue, saturation, brightness, contrast, blur, tint (RGBA), opacity; all with a defined identity value.",
   "type": "object",

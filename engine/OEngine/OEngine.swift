@@ -1,4 +1,4 @@
-// OEngine — the playback engine of Project O (engine/OEngine, Spec 4).
+// OEngine — the playback engine of Optic (engine/OEngine, Spec 4).
 //
 // Spec 4 §14 — "OEngine is the second Swift package target, depending on OCore
 // and on Apple frameworks ... It runs as its own process and talks to the

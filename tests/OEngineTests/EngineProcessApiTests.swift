@@ -102,7 +102,7 @@ final class EngineProcessApiTests: XCTestCase {
         defer { if !stopped { process.stop() } }
         XCTAssertTrue(waitUntil(10) { process.engine.api.lan.state == .open })
         let settings = roots.machine.settings
-        XCTAssertEqual(server.starts, [FakeLanServer.Start(port: settings.network.apiPort, serviceName: settings.campusName, serviceType: "_projecto._tcp")])
+        XCTAssertEqual(server.starts, [FakeLanServer.Start(port: settings.network.apiPort, serviceName: settings.campusName, serviceType: "_optic._tcp")])
         let token = try XCTUnwrap(store.item(SecretAccount.token(machine: settings.uuid)).flatMap { String(data: $0, encoding: .utf8) }, "made at this first launch")
 
         let remote = try XCTUnwrap(server.connect())

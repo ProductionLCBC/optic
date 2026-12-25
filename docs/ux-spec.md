@@ -1,10 +1,10 @@
-# Project O — UX and system design spec
+# Optic — UX and system design spec
 
 Oct 24, 2026 · @Adam Granby
 
 ## Overview and principles
 
-Project O is a Metal-native macOS presenter with DeckLink output, built on a small set of numbered objects and one command vocabulary; the UI is a thin layer over that vocabulary. Content flows cue → channel → stack → output. A cue writes content to channels, each channel renders once to a texture, each output composites its own ordered stack of channels.
+Optic is a Metal-native macOS presenter with DeckLink output, built on a small set of numbered objects and one command vocabulary; the UI is a thin layer over that vocabulary. Content flows cue → channel → stack → output. A cue writes content to channels, each channel renders once to a texture, each output composites its own ordered stack of channels.
 
 - Everything is a command. Keys, OSC, MIDI, Stream Deck, macros, cues and timecode all emit the same vocabulary; the UI composes and shows commands but never does anything the vocabulary can't.
 - Numbers are identities, labels are display. Channels, stacks, presets, grades, transitions, macros, lists, cues, inputs, outputs, audio outputs, timers and clock sources are each numbered within their type. Renumbering updates internal references and warns about external ones.

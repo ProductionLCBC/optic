@@ -18,7 +18,7 @@ import os
 import sys
 
 ENTRIES = [
-    ("app.name", "Project O", "The app's name, as the main window's title shows it."),
+    ("app.name", "Optic", "The app's name, as the main window's title shows it."),
 
     # The engine (Spec 10 §2)
     ("engine.starting", "Starting the engine…", "Shown while the app waits for the engine it started, up to fifteen seconds."),
@@ -27,12 +27,12 @@ ENTRIES = [
     ("engine.stopped.count", ("The engine has stopped %lld time. Restarting…", "The engine has stopped %lld times. Restarting…"),
      "The same banner from the third end in a row: how many times the engine has ended since it last ran. The console log's last lines show under it."),
     ("engine.notResponding", "The engine isn’t responding", "A banner when the engine hasn't answered for five seconds. The outputs may still be playing."),
-    ("engine.wrongAPI", "This engine is version %@ and speaks another version of the API, so Project O can’t drive it.",
+    ("engine.wrongAPI", "This engine is version %@ and speaks another version of the API, so Optic can’t drive it.",
      "A banner when the engine running is from an incompatible build. %@ is the engine's version number."),
     ("engine.noSocket", "The engine hasn’t opened its connection.", "A banner when an engine was started and fifteen seconds passed without it becoming reachable."),
     ("engine.noHello", "An engine holds this Mac’s folder and isn’t answering.", "A banner when an engine process is running on this machine's root and says nothing."),
     ("engine.firstRunRefused", "The engine couldn’t set up a new library here.", "A banner when the engine refused a first run; the setup sheet opens again."),
-    ("engine.anotherBuild", "The engine running is version %1$@ and this is Project O %2$@. Restart it when the screens can go black for a moment.",
+    ("engine.anotherBuild", "The engine running is version %1$@ and this is Optic %2$@. Restart it when the screens can go black for a moment.",
      "A banner, with the Restart the engine button, for as long as the engine running is from another build than the app. %1$@ is the engine's version, %2$@ the app's."),
     ("engine.console.label", "The engine’s console log, last lines", "The VoiceOver label of the box that shows the engine's last console lines under a banner."),
     ("engine.restart", "Restart the engine", "A button on the banner. It ends the engine process and starts it again."),
@@ -40,11 +40,11 @@ ENTRIES = [
     ("engine.restart.body", "The screens go black for a moment.", "The confirmation's first sentence."),
     ("engine.restart.unsaved", ("%lld change isn’t saved yet and will be lost.", "%lld changes aren’t saved yet and will be lost."),
      "The confirmation's second sentence, only while changes are waiting to be saved."),
-    ("engine.behindOutput", "Project O is behind output %lld. Press ⌃⌥⌘⎋ to take it off this screen.",
+    ("engine.behindOutput", "Optic is behind output %lld. Press ⌃⌥⌘⎋ to take it off this screen.",
      "A note shown above an output for ten seconds when it covers the app's window. %lld is the output's number; ⌃⌥⌘⎋ is Control-Option-Command-Escape."),
 
     # Quitting (Spec 10 §2, choice U-2)
-    ("quit.title", "Quit Project O? The outputs will stop.", "The question ⌘Q asks."),
+    ("quit.title", "Quit Optic? The outputs will stop.", "The question ⌘Q asks."),
     ("quit.unsaved", ("%lld change isn’t saved yet", "%lld changes aren’t saved yet"), "Added under the quit question while changes are waiting to be saved."),
     ("quit.quit", "Quit", "The quit dialog's button that stops the engine and the outputs, then quits."),
     ("quit.keepOutputs", "Keep outputs running", "The quit dialog's button that quits the app and leaves the engine and the outputs running."),
@@ -56,8 +56,8 @@ ENTRIES = [
     ("common.ok", "OK", "A button that closes a message."),
 
     # First run (Spec 10 §13)
-    ("firstRun.title", "Set up Project O", "The title of the sheet a new Mac shows before anything else."),
-    ("firstRun.intro", "Project O keeps a library and this Mac’s own setup in two folders. Choose where they go.", "The setup sheet's first line."),
+    ("firstRun.title", "Set up Optic", "The title of the sheet a new Mac shows before anything else."),
+    ("firstRun.intro", "Optic keeps a library and this Mac’s own setup in two folders. Choose where they go.", "The setup sheet's first line."),
     ("firstRun.campus", "Campus name", "The label of the field for the campus's name."),
     ("firstRun.campus.placeholder", "The name of this campus", "Placeholder text in the empty campus name field."),
     ("firstRun.newLibrary", "Start a new library", "A choice on the setup sheet: make a new, empty library."),
@@ -113,13 +113,13 @@ ENTRIES = [
     ("lock.tooMany", "Too many wrong passcodes. Try again in %@.", "Under the unlock field after five wrong passcodes in a row. %@ counts down, as 0:42."),
     ("lock.reset.title", "Passcode removed", "The title of what the app says after an administrator removed a forgotten passcode."),
     ("lock.resetDone", "The passcode was removed and the station is unlocked. Locking it needs a new passcode.", "What the app says after an administrator removed a forgotten passcode."),
-    ("lock.authorize.prompt", "Project O wants to remove the station’s passcode and unlock it.", "The line in macOS's administrator dialog that Forgot Passcode… opens."),
+    ("lock.authorize.prompt", "Optic wants to remove the station’s passcode and unlock it.", "The line in macOS's administrator dialog that Forgot Passcode… opens."),
 
     # Menus (Spec 10 §4)
-    ("menu.about", "About Project O", "The app menu's first item."),
-    ("menu.quit", "Quit Project O", "The app menu's last item."),
-    ("about.versions", "Project O %1$@ · engine %2$@", "In the About panel: %1$@ is the app's version, %2$@ the running engine's."),
-    ("about.engineAway", "Project O %@ · the engine is away", "In the About panel while no engine is connected. %@ is the app's version."),
+    ("menu.about", "About Optic", "The app menu's first item."),
+    ("menu.quit", "Quit Optic", "The app menu's last item."),
+    ("about.versions", "Optic %1$@ · engine %2$@", "In the About panel: %1$@ is the app's version, %2$@ the running engine's."),
+    ("about.engineAway", "Optic %@ · the engine is away", "In the About panel while no engine is connected. %@ is the app's version."),
     ("unavailable.later", "Not in this build yet.", "The reason shown on a control that a later build of the app will switch on."),
 
     # The menu bar (Spec 10 §4)
@@ -187,7 +187,7 @@ ENTRIES = [
     ("top.noOutputs", "No outputs", "In the top bar on a Mac with no output configured."),
     ("top.mirrored", "Screens are mirrored: the room sees this window", "In the top bar while macOS mirrors the screens."),
     ("top.remote", "Remote commands", "The label of the dot that lights while commands arrive from outside the app."),
-    ("top.notActive", "Project O isn’t the active app: keys are going to %@. Click here to come back.", "Across the top bar while another app is in front. %@ is that app's name."),
+    ("top.notActive", "Optic isn’t the active app: keys are going to %@. Click here to come back.", "Across the top bar while another app is in front. %@ is that app's name."),
 
     # The left column (Spec 10 §5)
     ("left.playlists", "Playlists", "The title of the playlists tree."),
@@ -612,7 +612,7 @@ ENTRIES = [
     ("keys.ignored.repeated", "“%@” is bound twice. Only its first binding fires.", "The keys overlay: a row of the bindings file on a key an earlier row already binds. %@ is the key as the file has it."),
     ("keys.note.undo", "Undo changes the library, never what is on the screens.", "The keys overlay: a note about undo."),
     ("keys.note.menu", "While a menu is open it takes every key, ⇧⎋ included.", "The keys overlay: a note that no binding fires while a menu is open."),
-    ("keys.note.releaseUnregistered", "macOS didn’t give Project O the key ⌃⌥⌘⎋, so it works only while Project O is the active app. Help ▸ Release Output from This Screen does the same.",
+    ("keys.note.releaseUnregistered", "macOS didn’t give Optic the key ⌃⌥⌘⎋, so it works only while Optic is the active app. Help ▸ Release Output from This Screen does the same.",
      "The keys overlay: a note when the system refused the app's system-wide key."),
     ("keys.close", "Esc or a click closes this.", "The keys overlay: how to close it."),
 
@@ -763,10 +763,10 @@ ENTRIES = [
     ("rejected.noPasscode", "No passcode is set.", "The engine refused a lock request."),
     ("rejected.keychain", "The Keychain can’t be read.", "The engine refused because a Keychain item can't be read."),
     ("rejected.unreadable", "The file can’t be read.", "The engine refused a media file."),
-    ("rejected.unsupported", "Project O can’t play this kind of file.", "The engine refused to import a file."),
+    ("rejected.unsupported", "Optic can’t play this kind of file.", "The engine refused to import a file."),
     ("rejected.changed", "The file changed while it was being copied. Drop it again.", "The engine refused to import a file."),
     ("rejected.notListed", "The file is in the media folder, but the library doesn’t list it.", "The engine refused to import a file."),
-    ("rejected.convertFailed", "It couldn’t be converted, and Project O can’t play it as it is.", "The engine refused to import a file it had to convert first."),
+    ("rejected.convertFailed", "It couldn’t be converted, and Optic can’t play it as it is.", "The engine refused to import a file it had to convert first."),
     ("rejected.canceled", "It was canceled.", "An import or a conversion ended because someone canceled it."),
     ("rejected.badPasscode", "The passcode is wrong.", "The engine refused an unlock or a change of passcode."),
     ("rejected.tooManyAttempts", "Too many wrong passcodes. Wait a minute and try again.", "The engine refused after five wrong passcodes in a row."),
@@ -948,8 +948,8 @@ ENTRIES = [
     ("import.emptyFolder", "%@: there’s nothing in the folder", "A folder dropped on the pool with no files in it. %@ is its name."),
     ("import.useOriginal", "Use the Original", "A button beside a file that waits to be converted or is being converted: brings it in as it is, at once."),
     ("import.useOriginal.label", "Use the original of %@", "VoiceOver: the Use the Original button. %@ is the file's name."),
-    ("import.cannotPlay", "Project O can’t play %@", "Why Use the Original can't be pressed. %@ is a video format, such as AV1."),
-    ("import.cannotPlayOrConvert", "Project O can’t play %@, and it couldn’t be converted.", "Why a file didn't come in. %@ is a video format, such as AV1."),
+    ("import.cannotPlay", "Optic can’t play %@", "Why Use the Original can't be pressed. %@ is a video format, such as AV1."),
+    ("import.cannotPlayOrConvert", "Optic can’t play %@, and it couldn’t be converted.", "Why a file didn't come in. %@ is a video format, such as AV1."),
     ("import.cancel.label", "Cancel converting %@", "VoiceOver: the Cancel button beside a file being converted. %@ is its name."),
     ("reason.hdr", "HDR", "Why a video is converted, in a list such as “HDR, rotated”: its picture is high dynamic range."),
     ("reason.wideColor", "wide color", "Why a video is converted, in a list: its colors are wider than the screens'."),
@@ -958,7 +958,7 @@ ENTRIES = [
     ("reason.pixels", "stretched", "Why a video is converted, in a list: its pixels aren't square."),
     ("reason.size", "over 4096 pixels", "Why a video is converted, in a list: it is wider or taller than 4096 pixels."),
     ("reason.decoder", "no hardware decoder", "Why a video is converted, in a list: this Mac has no hardware to decode it."),
-    ("reason.codec", "another format", "Why a video is converted, in a list: its format is one Project O doesn't play, and it has no name here."),
+    ("reason.codec", "another format", "Why a video is converted, in a list: its format is one Optic doesn't play, and it has no name here."),
     ("reason.heavy", "very large", "Why a video is converted, in a list: its file is very large for its length."),
     ("import.imported", "%@: imported", "A file that came into the pool. %@ is its name."),
     ("import.known", "%@: already in the pool", "A file whose content the pool already had. %@ is its name."),

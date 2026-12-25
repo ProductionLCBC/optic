@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/stacks.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/stacks.schema.json",
   "title": "stacks.json",
   "description": "Spec 1 §3 — Stack: slots (ordered, bottom to top; {channel, preset, opacity 0–1, mute}), base, defaultPreset, gammaBlend. A channel appears at most once per stack; the engine uses the first slot for a channel and reports the rest (Spec 6 §2). A box's offset shows a channel at a later cue (Spec 1 §2).",
   "type": "object",

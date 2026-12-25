@@ -66,16 +66,19 @@ jobs:
           swift --version
           echo "key=$( (xcodebuild -version; swift --version) 2>&1 | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
       # The build folder of the latest run on this branch, or else on main,
-      # made by the same Xcode and Swift. A fresh checkout stamps every file
-      # with the checkout's time, so ci-mtimes.py gives each file unchanged
-      # since that build its timestamp back, and only what changed compiles.
+      # made by the same Xcode and Swift. The key names the package: a folder
+      # built under another package name still holds the engine's bundle under
+      # that name, and would hide a place that asks for it. A fresh checkout
+      # stamps every file with the checkout's time, so ci-mtimes.py gives each
+      # file unchanged since that build its timestamp back, and only what
+      # changed compiles.
       - name: Restore the build folder
         id: cache
         uses: actions/cache/restore@v4
         with:
           path: .build
-          key: build-${{ steps.toolchain.outputs.key }}-${{ github.sha }}
-          restore-keys: build-${{ steps.toolchain.outputs.key }}-
+          key: optic-build-${{ steps.toolchain.outputs.key }}-${{ github.sha }}
+          restore-keys: optic-build-${{ steps.toolchain.outputs.key }}-
       - run: python3 -I scripts/ci-mtimes.py restore
       - run: swift build --build-tests
       # One half saves the build folder, before its tests, so a failing test
@@ -111,7 +114,7 @@ jobs:
   # when there is one) verifies as signed. Nothing is run and no UI test is:
   # those need a screen.
   macos-app:
-    name: macOS — Project O.app
+    name: macOS — Optic.app
     if: github.ref == 'refs/heads/main' || github.event_name != 'push' || contains(github.event.head_commit.message, '[hosted ci]')
     runs-on: macos-latest
     timeout-minutes: 30
@@ -127,18 +130,18 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .build
-          key: build-${{ steps.toolchain.outputs.key }}-${{ github.sha }}
-          restore-keys: build-${{ steps.toolchain.outputs.key }}-
+          key: optic-build-${{ steps.toolchain.outputs.key }}-${{ github.sha }}
+          restore-keys: optic-build-${{ steps.toolchain.outputs.key }}-
       - run: python3 -I scripts/ci-mtimes.py restore
-      - name: Build Project O.app
+      - name: Build Optic.app
         timeout-minutes: 15
         run: |
-          plutil -lint app/ProjectO.xcodeproj/project.pbxproj
-          xcodebuild -project app/ProjectO.xcodeproj -scheme "Project O" -configuration Debug \
+          plutil -lint app/Optic.xcodeproj/project.pbxproj
+          xcodebuild -project app/Optic.xcodeproj -scheme "Optic" -configuration Debug \
             -derivedDataPath .build/xcode OENGINE_CONFIGURATION=debug build
-          APP=".build/xcode/Build/Products/Debug/Project O.app"
+          APP=".build/xcode/Build/Products/Debug/Optic.app"
           test -x "$APP/Contents/Helpers/oengine"
-          test -d "$APP/Contents/Resources/ProjectO_OEngine.bundle"
+          test -d "$APP/Contents/Resources/Optic_OEngine.bundle"
           codesign --verify --deep --strict --verbose=2 "$APP"
 
   # OCore must build and test with no Apple framework in it. A Linux toolchain

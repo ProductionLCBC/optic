@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-o.lcbcchurch.com/schemas/playlist.schema.json",
+  "$id": "https://optic.lcbcchurch.com/schemas/playlist.schema.json",
   "title": "playlists/slug.json",
   "description": "Spec 1 §3, Spec 7 §3 — Playlist: uuid, title (its name on the machine), serviceDate (ISO date or null), serviceTime (HH:MM or null), archived, items. Every item has a uuid, unique within the playlist; a header has a label, a linked item names its list by number and by listUuid, a local item its local copy by uuid. Playlists carry no cues of their own.",
   "type": "object",

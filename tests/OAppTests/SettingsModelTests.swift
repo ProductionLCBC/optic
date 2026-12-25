@@ -38,9 +38,9 @@ final class SettingsModelTests: XCTestCase {
 
     /// Spec 10 §11 as corrected 2026-11-28 — "The media root is sent as the path from the machine root".
     func test_theMediaRootGoesFromTheMachineRoot() {
-        XCTAssertEqual(SettingsEdits.relativePath("/Users/av/Project O/library/media", from: "/Users/av/Project O/machine"), "../library/media")
-        XCTAssertEqual(SettingsEdits.relativePath("/Users/av/Media", from: "/Users/av/Project O/machine"), "../../Media")
-        XCTAssertEqual(text(SettingsEdits.mediaRoot("/Users/av/Shared", machineRoot: "/Users/av/Project O/machine")),
+        XCTAssertEqual(SettingsEdits.relativePath("/Users/av/Sunday Show/library/media", from: "/Users/av/Sunday Show/machine"), "../library/media")
+        XCTAssertEqual(SettingsEdits.relativePath("/Users/av/Media", from: "/Users/av/Sunday Show/machine"), "../../Media")
+        XCTAssertEqual(text(SettingsEdits.mediaRoot("/Users/av/Shared", machineRoot: "/Users/av/Sunday Show/machine")),
                        ["edit machine mediaRoot \"../../Shared\""])
     }
 

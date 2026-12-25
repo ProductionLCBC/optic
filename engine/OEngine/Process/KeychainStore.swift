@@ -3,7 +3,7 @@
 import Foundation
 import Security
 
-/// Spec 10 §12 — "two generic-password items under the service "Project O"
+/// Spec 10 §12 — "two generic-password items under the service "Optic"
 /// ... They are in the login keychain, not the data-protection keychain,
 /// which needs an entitlement only a paid team can grant (ADR 0007)." The
 /// queries name no keychain and don't ask for the data-protection one, so
@@ -44,7 +44,7 @@ public struct KeychainStore: SecretStore {
         guard updated == errSecItemNotFound else { return false }
         var item = match(account)
         item[kSecValueData as String] = value
-        item[kSecAttrLabel as String] = "Project O"
+        item[kSecAttrLabel as String] = "Optic"
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 

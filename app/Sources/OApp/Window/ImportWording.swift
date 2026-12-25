@@ -81,7 +81,7 @@ public enum ImportWording {
         "avc1": "H.264", "avc3": "H.264", "hvc1": "HEVC", "hev1": "HEVC", "avdn": "DNxHD", "avdh": "DNxHR", "cfhd": "CineForm",
     ]
 
-    /// "Project O can't play AV1": the engine's own words for a format that isn't in the table.
+    /// "Optic can't play AV1": the engine's own words for a format that isn't in the table.
     public static func format(_ engine: String) -> String {
         formats[String(engine.lowercased().prefix(4))] ?? engine
     }

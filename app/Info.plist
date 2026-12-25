@@ -29,10 +29,10 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Project O’s engine takes remote control from consoles and apps on this network, and announces itself to them.</string>
+	<string>Optic’s engine takes remote control from consoles and apps on this network, and announces itself to them.</string>
 	<key>NSBonjourServices</key>
 	<array>
-		<string>_projecto._tcp</string>
+		<string>_optic._tcp</string>
 	</array>
 </dict>
 </plist>

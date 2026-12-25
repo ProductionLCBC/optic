@@ -61,7 +61,7 @@ final class EngineContractTests: XCTestCase {
         XCTAssertEqual(hello.pid, getpid(), "the hub runs in this process")
         XCTAssertEqual(hello.machine, engine.machineUUID.uuidString.lowercased())
         XCTAssertEqual(hello.run, engine.run.uuidString.lowercased())
-        XCTAssertEqual(hello.mach, "org.lcbc.projecto.engine." + hello.run)
+        XCTAssertEqual(hello.mach, "org.lcbc.optic.engine." + hello.run)
     }
 
     func test_theQueriesAnswerAsRecorded() throws {
@@ -188,7 +188,7 @@ final class EngineContractTests: XCTestCase {
     func test_theRequestsOfSpec10Section3() throws {
         XCTAssertEqual(try client.ask(.ping), .pong)
         let note = try XCTUnwrap(client.ask(.note(["event": .string("appStarted"), "app": .string(OCore.appVersion), "launched": .bool(false)],
-                                                  text: "Project O connected")).outcome)
+                                                  text: "Optic connected")).outcome)
         XCTAssertEqual(note.kind, .ok)
         XCTAssertNotNil(note.seq, "a note is a line of the command log")
         let group = try XCTUnwrap(client.ask(.group([.playlistLoad(title: "Sunday"), .itemCue(item: 2, cue: 1)], source: .ui)).outcome)

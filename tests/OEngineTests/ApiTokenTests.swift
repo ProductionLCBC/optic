@@ -2,7 +2,7 @@ import XCTest
 import OCore
 @testable import OEngine
 
-/// Spec 10 §12 — "two generic-password items under the service "Project O",
+/// Spec 10 §12 — "two generic-password items under the service "Optic",
 /// with the machine's uuid in their account names, holding ... the API token
 /// (32 random bytes, base64url)"; "It makes the token at first launch".
 /// Spec 10 §2 — "makes the token if there is none". Spec 10 §18, Area 19,
@@ -23,8 +23,8 @@ final class ApiTokenTests: XCTestCase {
         XCTAssertEqual(ApiToken.base64url(Data([0xFF])), "_w", "and the padding goes")
     }
 
-    func test_theItemIsNamedForTheMachineUnderTheServiceProjectO() {
-        XCTAssertEqual(SecretAccount.service, "Project O")
+    func test_theItemIsNamedForTheMachineUnderTheServiceOptic() {
+        XCTAssertEqual(SecretAccount.service, "Optic")
         XCTAssertEqual(SecretAccount.token(machine: machine), "api-token.7a7a0000-0000-4000-8000-000000000001", "the machine's uuid in the account name")
     }
 

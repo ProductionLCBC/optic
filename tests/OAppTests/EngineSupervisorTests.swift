@@ -27,7 +27,7 @@ final class EngineSupervisorTests: XCTestCase {
         let store = ShowStore()
         let supervisor: EngineSupervisor
         var phases: [EngineSupervisor.Phase] = []
-        static let helper = URL(fileURLWithPath: "/Applications/Project O.app/Contents/Helpers/oengine")
+        static let helper = URL(fileURLWithPath: "/Applications/Optic.app/Contents/Helpers/oengine")
 
         init(firstRun: Bool = false, hop: @escaping MainHop = immediateHop) throws {
             folder = FileManager.default.temporaryDirectory.appendingPathComponent("oapp-supervisor-\(UUID().uuidString)")
@@ -363,7 +363,7 @@ final class EngineSupervisorTests: XCTestCase {
     func test_aDifferentApiAsksToRestartAndIsNeverDriven() throws {
         let rig = try rig()
         rig.connector.isListening = true
-        rig.launcher.running(pid: 4182, path: "/old/Project O.app/Contents/Helpers/oengine")
+        rig.launcher.running(pid: 4182, path: "/old/Optic.app/Contents/Helpers/oengine")
         rig.supervisor.start()
         rig.connector.last?.engineSends(Hello.test(api: 2, engine: "0.9.0", pid: 4182).message)
         XCTAssertEqual(rig.supervisor.phase, .wrongAPI(engine: "0.9.0"))
@@ -394,7 +394,7 @@ final class EngineSupervisorTests: XCTestCase {
     func test_noHelloFromAnEngineHoldingTheRootOffersTheRestartByTheLockFilesPid() throws {
         let rig = try rig()
         try Data("5150\n".utf8).write(to: rig.roots.lockFile)
-        rig.launcher.running(pid: 5150, path: "/Applications/Project O.app/Contents/Helpers/oengine")
+        rig.launcher.running(pid: 5150, path: "/Applications/Optic.app/Contents/Helpers/oengine")
         rig.connector.isListening = true
         rig.supervisor.start()
         rig.clock.advance(by: 4.9)
@@ -478,7 +478,7 @@ final class EngineSupervisorTests: XCTestCase {
     /// "Once connected, the app names itself with `app`, giving its bundle's path" — from its bundle only, so no test
     /// and no `swift run` is ever opened again by an engine.
     func test_theAppNamesItselfWithItsBundlesPath() throws {
-        XCTAssertEqual(EngineSupervisor.Settings.appBundle(of: Rig.helper), "/Applications/Project O.app")
+        XCTAssertEqual(EngineSupervisor.Settings.appBundle(of: Rig.helper), "/Applications/Optic.app")
         XCTAssertNil(EngineSupervisor.Settings.appBundle(of: URL(fileURLWithPath: "/nowhere/oengine")))
         XCTAssertNil(EngineSupervisor.Settings.appBundle(of: URL(fileURLWithPath: "/Users/o/project-o/.build/debug/oengine")))
         XCTAssertNil(EngineSupervisor.Settings.appBundle(of: URL(fileURLWithPath: "/Users/o/Thing/Contents/Helpers/oengine")), "not an app")
@@ -498,11 +498,11 @@ final class EngineSupervisorTests: XCTestCase {
         let launcher = FakeLauncher()
         launcher.running(pid: 4182, path: Rig.helper.path)
         let named = EngineSupervisor(roots: roots, store: ShowStore(), launcher: launcher, connector: connector, clock: ManualClock(),
-                                     settings: .init(executable: Rig.helper, appVersion: "0.1.0", appPath: "/Applications/Project O.app"),
+                                     settings: .init(executable: Rig.helper, appVersion: "0.1.0", appPath: "/Applications/Optic.app"),
                                      hop: immediateHop)
         named.start()
         connector.last?.engineSends(Hello.test(pid: 4182).message)
-        XCTAssertEqual(connector.last?.sent("app").map { $0["path"] }, [.string("/Applications/Project O.app")])
+        XCTAssertEqual(connector.last?.sent("app").map { $0["path"] }, [.string("/Applications/Optic.app")])
         let types = connector.last?.sent.compactMap { $0["type"]?.stringValue } ?? []
         XCTAssertLessThan(types.firstIndex(of: "app") ?? .max, types.firstIndex(of: "note") ?? -1, "named before its first note")
         named.leaveEngineRunning()
